@@ -309,6 +309,28 @@ export {
   type RetentionStatus,
 } from './retention/retention';
 export {
+  IMPORT_BATCH_RETENTION_DAYS,
+  OFFBOARD_REFUSALS,
+  REVIEWED_APPLICATION_RETENTION_DAYS,
+  SUPPLIER_AUDIT_PERSONAL_KEYS,
+  SUPPLIER_ERASURE_GRACE_DAYS,
+  UNREVIEWED_APPLICATION_RETENTION_MONTHS,
+  applicationPurgeDue,
+  erasedSupplierPlaceholders,
+  importBatchPurgeDue,
+  offboardRefusals,
+  stripSupplierAuditMetadata,
+  supplierErasureDue,
+  supplierEraseAt,
+  supplierRetentionState,
+  type ApplicationRetentionFacts,
+  type OffboardRefusal,
+  type OffboardingFacts,
+  type OffboardingJob,
+  type SupplierErasureFacts,
+  type SupplierRetentionState,
+} from './retention/tier3';
+export {
   DURATION_BUCKETS,
   PACKAGE_SORTS,
   durationBucket,
