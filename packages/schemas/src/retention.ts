@@ -45,6 +45,23 @@ export const retentionScanResultSchema = z.object({
   invitesDeleted: z.number().int(),
   /** Event requests closed without a booking for 90 days, deleted (M10 D9). */
   eventRequestsDeleted: z.number().int(),
+  /** Supplier applications past retention, deleted (PII Tier 3, T1a). */
+  applicationsDeleted: z.number().int(),
+  /** Import batches unchanged for 30 days, deleted (T2a). */
+  importBatchesDeleted: z.number().int(),
+  /** Off-boarded suppliers whose 30 days ran out, erased (T3a, T5a). */
+  suppliersErased: z.number().int(),
 });
 
 export type RetentionScanResultDto = z.infer<typeof retentionScanResultSchema>;
+
+/** A supplier the desk off-boarded, waiting for erasure (`GET /retention/suppliers`). */
+export const retentionPendingSupplierSchema = z.object({
+  supplierId: z.string().uuid(),
+  fullName: z.string().nullable(),
+  category: z.string(),
+  offboardedAt: z.string(),
+  eraseAt: z.string(),
+});
+
+export type RetentionPendingSupplierDto = z.infer<typeof retentionPendingSupplierSchema>;

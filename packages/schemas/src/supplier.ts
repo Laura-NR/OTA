@@ -71,9 +71,43 @@ export const supplierSchema = z.object({
   isAvailable: z.boolean(),
   /** The earliest expiry of the current documents (W-Credentials V3). */
   credentialExpiresAt: z.string().nullable(),
+  /** When the desk off-boarded the supplier (PII Tier 3, T3a); null while they work with the agency. */
+  offboardedAt: z.string().nullable(),
+  /** When the retention scan erases an off-boarded supplier; null otherwise. */
+  eraseAt: z.string().nullable(),
+  /** When the supplier was erased; the profile then carries no personal data. */
+  erasedAt: z.string().nullable(),
 });
 
 export type SupplierDto = z.infer<typeof supplierSchema>;
+
+/** Why off-boarding is refused (`docs/schema-pii-tier3.md` T4a). */
+export const offboardRefusalSchema = z.enum([
+  'ALREADY_OFFBOARDED',
+  'ERASED',
+  'OPEN_OFFER',
+  'JOB_NOT_ENDED',
+  'UNPAID_JOB',
+  'ACTIVE_CATALOG_ITEM',
+]);
+
+export type OffboardRefusalDto = z.infer<typeof offboardRefusalSchema>;
+
+/** `GET /suppliers/:id/offboarding`: what stands in the way, and when erasure would run. */
+export const supplierOffboardingSchema = z.object({
+  refusals: z.array(offboardRefusalSchema),
+  /** Erasure date if the supplier were off-boarded now, or the date already set. */
+  eraseAt: z.string(),
+});
+
+export type SupplierOffboardingDto = z.infer<typeof supplierOffboardingSchema>;
+
+/** `POST /suppliers/:id/offboard`. */
+export const offboardSupplierSchema = z.object({
+  reason: z.string().trim().min(1).max(500),
+});
+
+export type OffboardSupplierRequest = z.infer<typeof offboardSupplierSchema>;
 
 /** Credential images are shown inline; PDFs are linked. Kept in sync with the
  * key extension so the DTO can report the type without a schema column. */
