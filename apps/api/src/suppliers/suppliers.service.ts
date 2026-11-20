@@ -24,6 +24,7 @@ import {
   longBlockedRun,
   missingCredentials,
   resourcesIssue,
+  supplierEraseAt,
   supplierPower,
   vehicleInsuranceUntil,
   workerToday,
@@ -59,10 +60,14 @@ import { SupplierPayoutsService } from './supplier-payouts.service';
 import { readVehicleJson, writeVehicleJson } from './vehicle-json';
 
 type SupplierWithUser = SupplierProfile & {
-  user: Pick<User, 'email' | 'fullName'>;
+  /** The two dates are absent in tests whose fakes return only the name and email. */
+  user: Pick<User, 'email' | 'fullName'> &
+    Partial<Pick<User, 'deactivatedAt' | 'anonymizedAt'>>;
 };
 
-const userSelect = { select: { email: true, fullName: true } } as const;
+const userSelect = {
+  select: { email: true, fullName: true, deactivatedAt: true, anonymizedAt: true },
+} as const;
 
 /** The register and the inspector read the confirmed resources and who confirmed them. */
 const resourcesInclude = {
@@ -123,6 +128,23 @@ function toDto(supplier: SupplierWithUser): SupplierDto {
     credentialExpiresAt: supplier.credentialExpiresAt
       ? supplier.credentialExpiresAt.toISOString()
       : null,
+    ...offboardingDates(supplier.user),
+  };
+}
+
+/** Off-boarding is the worker account's deactivation; erasure is its anonymization (T3a). */
+function offboardingDates(user: SupplierWithUser['user']): {
+  offboardedAt: string | null;
+  eraseAt: string | null;
+  erasedAt: string | null;
+} {
+  const offboardedAt = user.deactivatedAt ?? null;
+  const erasedAt = user.anonymizedAt ?? null;
+  return {
+    offboardedAt: offboardedAt ? offboardedAt.toISOString() : null,
+    eraseAt:
+      offboardedAt && !erasedAt ? supplierEraseAt(offboardedAt).toISOString() : null,
+    erasedAt: erasedAt ? erasedAt.toISOString() : null,
   };
 }
 

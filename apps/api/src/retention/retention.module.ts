@@ -4,6 +4,7 @@ import { BullmqRetentionScheduler } from './bullmq-retention.scheduler';
 import { RetentionController } from './retention.controller';
 import { NoopRetentionScheduler, RETENTION_SCHEDULER } from './retention.scheduler';
 import { RetentionService } from './retention.service';
+import { SupplierRetentionService } from './supplier-retention.service';
 
 /**
  * GDPR retention lifecycle (spec §3.5). The daily scheduler is a no-op in tests
@@ -13,6 +14,7 @@ import { RetentionService } from './retention.service';
   controllers: [RetentionController],
   providers: [
     RetentionService,
+    SupplierRetentionService,
     {
       provide: RETENTION_SCHEDULER,
       useFactory: () => {

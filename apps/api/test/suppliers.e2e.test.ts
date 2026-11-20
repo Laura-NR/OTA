@@ -341,6 +341,31 @@ function createFakePrisma(
     auditLog: {
       create: vi.fn(async () => ({})),
     },
+    // PII Tier 3 off-boarding: the worker account's dates live on the stored row's user.
+    user: {
+      update: async ({
+        where,
+        data,
+      }: {
+        where: { id: string };
+        data: { deactivatedAt?: Date | null; anonymizedAt?: Date | null };
+      }) => {
+        const row = [...store.values()].find(
+          (candidate) => candidate.userId === where.id,
+        );
+        if (!row) throw new Error(`User ${where.id} not found`);
+        Object.assign(row.user, data);
+        return row.user;
+      },
+    },
+    session: { deleteMany: vi.fn(async () => ({ count: 1 })) },
+    verification: { deleteMany: vi.fn(async () => ({ count: 0 })) },
+    /** Supplier ids that an active catalog item names. */
+    catalogSuppliers: [] as string[],
+    inventoryItem: {
+      count: async ({ where }: { where: { supplierId: string; active: boolean } }) =>
+        fake.catalogSuppliers.filter((id) => id === where.supplierId).length,
+    },
     $transaction: async <T>(fn: (tx: unknown) => Promise<T>): Promise<T> => fn(fake),
     // Row locks (`SELECT … FOR UPDATE`): one request at a time here anyway.
     $queryRaw: async () => [],
@@ -569,6 +594,119 @@ describe('suppliers', () => {
 
     expect(response.status).toBe(200);
     expect(store.get(GUIDE_ID)?.verificationStatus).toBe('SUSPENDED');
+  });
+
+  describe('off-boarding (PII Tier 3, T3a and T4a)', () => {
+    const offboard = (id: string, reason = 'Retired from driving') =>
+      request(app.getHttpServer())
+        .post(`/suppliers/${id}/offboard`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .send({ reason });
+
+    it('deactivates the worker at once, suspends the supplier and dates the erasure 30 days out', async () => {
+      const check = await request(app.getHttpServer())
+        .get(`/suppliers/${DRIVER_ID}/offboarding`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .expect(200);
+      expect(check.body.refusals).toEqual([]);
+
+      const before = Date.now();
+      const response = await offboard(DRIVER_ID).expect(200);
+
+      expect(response.body.verificationStatus).toBe('SUSPENDED');
+      const offboardedAt = Date.parse(response.body.offboardedAt as string);
+      expect(offboardedAt).toBeGreaterThanOrEqual(before);
+      expect(Date.parse(response.body.eraseAt as string) - offboardedAt).toBe(
+        30 * DAY_MS,
+      );
+      expect(response.body.erasedAt).toBeNull();
+      expect(fakePrisma.session.deleteMany).toHaveBeenCalledWith({
+        where: { userId: WORKER.id },
+      });
+      expect(fakePrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          action: 'supplier.offboarded',
+          entityId: DRIVER_ID,
+          metadata: expect.objectContaining({
+            from: 'PENDING_AUDIT',
+            reason: 'Retired from driving',
+          }),
+        }),
+      });
+    });
+
+    it('refuses while a finished job is unpaid or a catalog item names the supplier, listing both', async () => {
+      payoutJobs.push({
+        supplierId: DRIVER_ID,
+        status: 'ACCEPTED',
+        serviceDateEnd: new Date(Date.now() - 2 * DAY_MS),
+        payoutRate: new Prisma.Decimal('50.00'),
+        payoutStatus: 'ACCRUED',
+        reservation: { status: 'COMPLETED' },
+      });
+      fakePrisma.catalogSuppliers.push(DRIVER_ID);
+
+      const response = await offboard(DRIVER_ID).expect(409);
+
+      expect(response.body.refusals).toEqual(['UNPAID_JOB', 'ACTIVE_CATALOG_ITEM']);
+      expect(store.get(DRIVER_ID)?.verificationStatus).toBe('PENDING_AUDIT');
+      expect(fakePrisma.session.deleteMany).not.toHaveBeenCalled();
+    });
+
+    it('needs a reason', async () => {
+      await offboard(DRIVER_ID, '').expect(400);
+    });
+
+    it('holds the status while off-boarded, and cancelling restores the account but not dispatch', async () => {
+      await offboard(DRIVER_ID).expect(200);
+
+      await request(app.getHttpServer())
+        .post(`/suppliers/${DRIVER_ID}/verification`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .send({ status: 'VERIFIED' })
+        .expect(409);
+      await offboard(DRIVER_ID).expect(409);
+
+      const cancelled = await request(app.getHttpServer())
+        .delete(`/suppliers/${DRIVER_ID}/offboard`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .expect(200);
+
+      expect(cancelled.body.offboardedAt).toBeNull();
+      expect(cancelled.body.eraseAt).toBeNull();
+      expect(cancelled.body.verificationStatus).toBe('SUSPENDED');
+      expect(fakePrisma.auditLog.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({ action: 'supplier.offboarding_cancelled' }),
+      });
+      await request(app.getHttpServer())
+        .delete(`/suppliers/${DRIVER_ID}/offboard`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .expect(409);
+    });
+
+    it('refuses desk writes that would put personal data back on an erased supplier', async () => {
+      Object.assign(store.get(GUIDE_ID)!.user, {
+        deactivatedAt: new Date(Date.now() - 40 * DAY_MS),
+        anonymizedAt: new Date(Date.now() - 5 * DAY_MS),
+      });
+
+      await request(app.getHttpServer())
+        .put(`/suppliers/${GUIDE_ID}/availability`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .send({ date: '2027-02-01', isAvailable: false })
+        .expect(409);
+      const check = await request(app.getHttpServer())
+        .get(`/suppliers/${GUIDE_ID}/offboarding`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .expect(200);
+      expect(check.body.refusals).toEqual(['ERASED']);
+      const detail = await request(app.getHttpServer())
+        .get(`/suppliers/${GUIDE_ID}`)
+        .set('x-test-user', SUPER_ADMIN.email)
+        .expect(200);
+      expect(detail.body.erasedAt).not.toBeNull();
+      expect(detail.body.eraseAt).toBeNull();
+    });
   });
 
   it('returns 403 for a traveler', async () => {

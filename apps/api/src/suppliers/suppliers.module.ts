@@ -5,6 +5,7 @@ import { BullmqExpiryAlertScheduler } from './bullmq-expiry-alert.scheduler';
 import { COMPLIANCE_SCHEDULER, NoopComplianceScheduler } from './expiry-alert.scheduler';
 import { ExpiryAlertService } from './expiry-alert.service';
 import { SupplierCredentialsService } from './supplier-credentials.service';
+import { SupplierOffboardingService } from './supplier-offboarding.service';
 import { SupplierPayoutsService } from './supplier-payouts.service';
 import { SupplierVehicleService } from './supplier-vehicle.service';
 import { SuppliersController } from './suppliers.controller';
@@ -19,6 +20,7 @@ import { SuppliersService } from './suppliers.service';
     SupplierPayoutsService,
     SupplierCredentialsService,
     SupplierVehicleService,
+    SupplierOffboardingService,
     ExpiryAlertService,
     {
       provide: COMPLIANCE_SCHEDULER,

@@ -33,6 +33,7 @@ import { OBJECT_STORAGE } from '../storage/storage.module';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
 import { signRetentionToken, verifyRetentionToken } from './retention-token';
 import { RETENTION_SCHEDULER, type RetentionScheduler } from './retention.scheduler';
+import { SupplierRetentionService } from './supplier-retention.service';
 
 const STATUS_ORDER: Record<string, number> = {
   PURGE_DUE: 0,
@@ -109,6 +110,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     @Inject(RETENTION_SCHEDULER) private readonly scheduler: RetentionScheduler,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly settings: OperatingSettingsService,
+    private readonly suppliers: SupplierRetentionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -126,7 +128,8 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
    * notices first, then their one reminder a week before the deadline, then
    * due purges, then the OFAC affidavits whose five years have run out (M3,
    * D6), then staff invitations closed for 90 days (M9), then event requests
-   * closed without a booking for 90 days (M10).
+   * closed without a booking for 90 days (M10), then PII Tier 3: supplier
+   * applications, import batches and off-boarded suppliers past their 30 days.
    */
   async scan(): Promise<RetentionScanResultDto> {
     const now = new Date();
@@ -137,26 +140,26 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     const affidavitsDeleted = await this.sweepAffidavits(now);
     const invitesDeleted = await this.sweepInvites(now);
     const eventRequestsDeleted = await this.sweepEventRequests(now);
-    if (
-      noticed > 0 ||
-      reminded > 0 ||
-      purged > 0 ||
-      affidavitsDeleted > 0 ||
-      invitesDeleted > 0 ||
-      eventRequestsDeleted > 0
-    ) {
-      this.logger.log(
-        `Retention scan: ${noticed} notice(s) sent, ${reminded} reminder(s) sent, ${purged} record(s) anonymized, ${affidavitsDeleted} affidavit(s) past retention deleted, ${invitesDeleted} closed invitation(s) deleted, ${eventRequestsDeleted} closed event request(s) deleted`,
-      );
-    }
-    return {
+    const applicationsDeleted = await this.suppliers.sweepApplications(now);
+    const importBatchesDeleted = await this.suppliers.sweepImportBatches(now);
+    const suppliersErased = await this.suppliers.eraseDueSuppliers(now);
+    const result: RetentionScanResultDto = {
       noticed,
       reminded,
       purged,
       affidavitsDeleted,
       invitesDeleted,
       eventRequestsDeleted,
+      applicationsDeleted,
+      importBatchesDeleted,
+      suppliersErased,
     };
+    if (Object.values(result).some((count) => count > 0)) {
+      this.logger.log(
+        `Retention scan: ${noticed} notice(s) sent, ${reminded} reminder(s) sent, ${purged} record(s) anonymized, ${affidavitsDeleted} affidavit(s) past retention deleted, ${invitesDeleted} closed invitation(s) deleted, ${eventRequestsDeleted} closed event request(s) deleted, ${applicationsDeleted} supplier application(s) deleted, ${importBatchesDeleted} import batch(es) deleted, ${suppliersErased} supplier(s) erased`,
+      );
+    }
+    return result;
   }
 
   /**

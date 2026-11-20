@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -19,6 +20,7 @@ import {
   confirmResourcesSchema,
   expiringSuppliersQuerySchema,
   listSuppliersQuerySchema,
+  offboardSupplierSchema,
   recordSupplierPayoutSchema,
   rejectCredentialSchema,
   rejectVehicleSchema,
@@ -34,6 +36,7 @@ import {
   type ConfirmResourcesRequest,
   type ExpiringSuppliersQuery,
   type ListSuppliersQuery,
+  type OffboardSupplierRequest,
   type RecordSupplierPayoutRequest,
   type RejectCredentialRequest,
   type RejectVehicleRequest,
@@ -43,6 +46,7 @@ import {
   type SupplierCredentialsDto,
   type SupplierDetailDto,
   type SupplierDto,
+  type SupplierOffboardingDto,
   type SupplierPayoutLedgerDto,
   type SupplierRowDto,
   type UploadCredentialRequest,
@@ -57,6 +61,7 @@ import { Roles } from '../common/auth/roles.decorator';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { sendPdf } from '../proposals/proposal-pdf';
 import { SupplierCredentialsService } from './supplier-credentials.service';
+import { SupplierOffboardingService } from './supplier-offboarding.service';
 import { SupplierPayoutsService } from './supplier-payouts.service';
 import { SupplierVehicleService } from './supplier-vehicle.service';
 import { SuppliersService } from './suppliers.service';
@@ -75,6 +80,7 @@ export class SuppliersController {
     private readonly payouts: SupplierPayoutsService,
     private readonly credentials: SupplierCredentialsService,
     private readonly vehicles: SupplierVehicleService,
+    private readonly offboarding: SupplierOffboardingService,
   ) {}
 
   @Get()
@@ -141,11 +147,12 @@ export class SuppliersController {
   @Put(':id/availability')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  setAvailability(
+  async setAvailability(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(setAvailabilitySchema)) body: SetAvailabilityRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<AvailabilityDayDto> {
+    await this.offboarding.assertWritable(id);
     return this.suppliers.setAvailability(id, body, actor);
   }
 
@@ -153,11 +160,12 @@ export class SuppliersController {
   @Put(':id/resources')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  confirmResources(
+  async confirmResources(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(confirmResourcesSchema)) body: ConfirmResourcesRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDetailDto> {
+    await this.offboarding.assertWritable(id);
     return this.suppliers.confirmResources(id, body, actor);
   }
 
@@ -165,11 +173,12 @@ export class SuppliersController {
   @Put(':id/vehicle')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  setVehicle(
+  async setVehicle(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(vehicleDetailsInputSchema)) body: VehicleDetailsRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDetailDto> {
+    await this.offboarding.assertWritable(id);
     return this.suppliers.setVehicle(id, body, actor);
   }
 
@@ -177,10 +186,11 @@ export class SuppliersController {
   @Post(':id/vehicle/approve')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  approveVehicle(
+  async approveVehicle(
     @Param('id', ParseUUIDPipe) id: string,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDetailDto> {
+    await this.offboarding.assertWritable(id);
     return this.vehicles.approve(id, actor);
   }
 
@@ -188,11 +198,12 @@ export class SuppliersController {
   @Post(':id/vehicle/reject')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  rejectVehicle(
+  async rejectVehicle(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(rejectVehicleSchema)) body: RejectVehicleRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDetailDto> {
+    await this.offboarding.assertWritable(id);
     return this.vehicles.reject(id, body, actor);
   }
 
@@ -200,11 +211,12 @@ export class SuppliersController {
   @Put(':id/payout-method')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  setPayoutMethod(
+  async setPayoutMethod(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(setPayoutMethodSchema)) body: SetPayoutMethodRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDetailDto> {
+    await this.offboarding.assertWritable(id);
     return this.suppliers.setPayoutMethod(id, body.method, actor);
   }
 
@@ -219,12 +231,13 @@ export class SuppliersController {
   @Post(':id/payouts')
   @HttpCode(HttpStatus.CREATED)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  recordPayout(
+  async recordPayout(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(recordSupplierPayoutSchema))
     body: RecordSupplierPayoutRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierPayoutLedgerDto> {
+    await this.offboarding.assertWritable(id);
     return this.payouts.record(id, body, actor);
   }
 
@@ -243,23 +256,59 @@ export class SuppliersController {
   @Post(':id/verification')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  setVerification(
+  async setVerification(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(setVerificationSchema)) body: SetVerificationRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierDto> {
+    await this.offboarding.assertWritable(id, { offboarded: true });
     return this.suppliers.setVerification(id, body, actor);
+  }
+
+  /** PII Tier 3 T4a: what stands in the way of off-boarding, and when erasure would run. */
+  @Get(':id/offboarding')
+  @Roles(...READ_ROLES)
+  offboardingCheck(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<SupplierOffboardingDto> {
+    return this.offboarding.check(id);
+  }
+
+  /** T3a: deactivate the worker now; the retention scan erases them 30 days later. */
+  @Post(':id/offboard')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
+  async offboard(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(offboardSupplierSchema)) body: OffboardSupplierRequest,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<SupplierDetailDto> {
+    await this.offboarding.offboard(id, body, actor);
+    return this.suppliers.getById(id);
+  }
+
+  /** T3a: cancel an off-boarding before erasure runs. */
+  @Delete(':id/offboard')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
+  async cancelOffboarding(
+    @Param('id', ParseUUIDPipe) id: string,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<SupplierDetailDto> {
+    await this.offboarding.cancel(id, actor);
+    return this.suppliers.getById(id);
   }
 
   /** A document received by visit, phone or WhatsApp; it waits for review like the worker's. */
   @Post(':id/credential')
   @HttpCode(HttpStatus.OK)
   @Roles(...READ_ROLES)
-  uploadCredential(
+  async uploadCredential(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(uploadCredentialSchema)) body: UploadCredentialRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierCredentialsDto> {
+    await this.offboarding.assertWritable(id);
     const { via, ...upload } = body;
     return this.credentials.uploadForDesk(id, upload, via, actor);
   }
@@ -267,35 +316,38 @@ export class SuppliersController {
   @Post(':id/credentials/identity-card')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  checkIdentityCard(
+  async checkIdentityCard(
     @Param('id', ParseUUIDPipe) id: string,
     @Body(new ZodValidationPipe(checkIdentityCardSchema)) body: CheckIdentityCardRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierCredentialsDto> {
+    await this.offboarding.assertWritable(id);
     return this.credentials.checkIdentityCard(id, body, actor);
   }
 
   @Post(':id/credentials/:credentialId/approve')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  approveCredential(
+  async approveCredential(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
     @Body(new ZodValidationPipe(approveCredentialSchema)) body: ApproveCredentialRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierCredentialsDto> {
+    await this.offboarding.assertWritable(id);
     return this.credentials.approve(id, credentialId, body, actor);
   }
 
   @Post(':id/credentials/:credentialId/reject')
   @HttpCode(HttpStatus.OK)
   @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
-  rejectCredential(
+  async rejectCredential(
     @Param('id', ParseUUIDPipe) id: string,
     @Param('credentialId', ParseUUIDPipe) credentialId: string,
     @Body(new ZodValidationPipe(rejectCredentialSchema)) body: RejectCredentialRequest,
     @CurrentUser() actor: AuthUser,
   ): Promise<SupplierCredentialsDto> {
+    await this.offboarding.assertWritable(id);
     return this.credentials.reject(id, credentialId, body, actor);
   }
 }

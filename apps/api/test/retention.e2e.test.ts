@@ -51,6 +51,28 @@ interface RetentionState {
     reservationId: string | null;
     closedAt: Date | null;
   }[];
+  applications: {
+    id: string;
+    status: 'PENDING' | 'APPROVED' | 'REJECTED';
+    reviewedAt: Date | null;
+    createdAt: Date;
+  }[];
+  importBatches: { id: string; updatedAt: Date }[];
+}
+
+/** An in-memory table whose rows the scan lists and deletes by id. */
+function sweptTable<T extends { id: string }>(
+  rows: () => T[],
+  keep: (rows: T[]) => void,
+) {
+  return {
+    findMany: async () => rows(),
+    deleteMany: async (args: { where: { id: { in: string[] } } }) => {
+      const before = rows().length;
+      keep(rows().filter((row) => !args.where.id.in.includes(row.id)));
+      return { count: before - rows().length };
+    },
+  };
 }
 
 function makeUser(overrides: Partial<FakeUser> = {}): FakeUser {
@@ -102,6 +124,18 @@ function createFakePrisma(state: RetentionState) {
       },
       updateMany: noopWrite,
     },
+    supplierApplication: sweptTable(
+      () => state.applications,
+      (rows) => {
+        state.applications = rows;
+      },
+    ),
+    importBatch: sweptTable(
+      () => state.importBatches,
+      (rows) => {
+        state.importBatches = rows;
+      },
+    ),
     user: {
       findUnique: async (args: { where: { id: string } }) =>
         state.users.find((user) => user.id === args.where.id) ?? null,
@@ -215,6 +249,8 @@ describe('retention API', () => {
       audits: [],
       deleted: { sessions: [], accounts: [], passkeys: [] },
       eventRequests: [],
+      applications: [],
+      importBatches: [],
     };
     mailer = { send: vi.fn(async () => undefined) };
 
@@ -248,6 +284,9 @@ describe('retention API', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
     expect(mailer.send).toHaveBeenCalledTimes(1);
     const email = mailer.send.mock.calls[0][0] as {
@@ -278,6 +317,9 @@ describe('retention API', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
     expect(mailer.send).not.toHaveBeenCalled();
   });
@@ -297,6 +339,9 @@ describe('retention API', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
     const email = mailer.send.mock.calls[0][0] as { subject: string; html: string };
     expect(email.subject).toMatch(/^Reminder: keep your /);
@@ -324,6 +369,9 @@ describe('retention API', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
     const user = state.users[0];
     expect(user.email).toBe(`anonymized+${TRAVELER_ID}@anonymized.invalid`);
@@ -370,6 +418,9 @@ describe('retention API', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
   });
 
@@ -404,6 +455,61 @@ describe('retention API', () => {
 
     expect(response.body.eventRequestsDeleted).toBe(1);
     expect(state.eventRequests.map((row) => row.id)).toEqual(['recent', 'booked']);
+  });
+
+  it('deletes supplier applications 90 days after review, or 12 months after arrival unreviewed (PII Tier 3 T1a)', async () => {
+    state.applications = [
+      {
+        id: 'rejected-old',
+        status: 'REJECTED',
+        reviewedAt: new Date(now - 91 * DAY_MS),
+        createdAt: new Date(now - 100 * DAY_MS),
+      },
+      {
+        id: 'approved-recent',
+        status: 'APPROVED',
+        reviewedAt: new Date(now - 10 * DAY_MS),
+        createdAt: new Date(now - 400 * DAY_MS),
+      },
+      {
+        id: 'pending-stale',
+        status: 'PENDING',
+        reviewedAt: null,
+        createdAt: new Date(now - 370 * DAY_MS),
+      },
+      {
+        id: 'pending-fresh',
+        status: 'PENDING',
+        reviewedAt: null,
+        createdAt: new Date(now - 100 * DAY_MS),
+      },
+    ];
+
+    const response = await request(app.getHttpServer())
+      .post('/retention/scan')
+      .set('x-test-user', SUPER_ADMIN.email)
+      .expect(200);
+
+    expect(response.body.applicationsDeleted).toBe(2);
+    expect(state.applications.map((row) => row.id)).toEqual([
+      'approved-recent',
+      'pending-fresh',
+    ]);
+  });
+
+  it('deletes import batches 30 days after their last change (PII Tier 3 T2a)', async () => {
+    state.importBatches = [
+      { id: 'old', updatedAt: new Date(now - 31 * DAY_MS) },
+      { id: 'recent', updatedAt: new Date(now - 29 * DAY_MS) },
+    ];
+
+    const response = await request(app.getHttpServer())
+      .post('/retention/scan')
+      .set('x-test-user', SUPER_ADMIN.email)
+      .expect(200);
+
+    expect(response.body.importBatchesDeleted).toBe(1);
+    expect(state.importBatches.map((row) => row.id)).toEqual(['recent']);
   });
 
   it('lists pending retention records for operations', async () => {

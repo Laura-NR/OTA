@@ -393,6 +393,10 @@ const ROUTES: Route[] = [
     allowed: 'opsRead',
   },
   { method: 'post', path: `/suppliers/${SUPPLIER}/verification`, allowed: 'opsWrite' },
+  // PII Tier 3 (T3a, T4a): off-boarding, and its cancellation before erasure.
+  { method: 'get', path: `/suppliers/${SUPPLIER}/offboarding`, allowed: 'opsRead' },
+  { method: 'post', path: `/suppliers/${SUPPLIER}/offboard`, allowed: 'opsWrite' },
+  { method: 'delete', path: `/suppliers/${SUPPLIER}/offboard`, allowed: 'opsWrite' },
 
   // Imports, applications, quality.
   { method: 'post', path: '/imports', allowed: 'opsWrite' },
@@ -524,6 +528,7 @@ const ROUTES: Route[] = [
 
   // GDPR retention lifecycle (the keep-alive link itself is public).
   { method: 'get', path: '/retention/pending', allowed: 'opsRead' },
+  { method: 'get', path: '/retention/suppliers', allowed: 'opsRead' },
   { method: 'post', path: '/retention/scan', allowed: 'opsWrite' },
 
   // Customers read model.

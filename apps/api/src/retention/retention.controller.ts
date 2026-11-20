@@ -12,6 +12,7 @@ import { UserRole } from '@ota/domain';
 import {
   listRetentionQuerySchema,
   type ListRetentionQuery,
+  type RetentionPendingSupplierDto,
   type RetentionPendingUserDto,
   type RetentionScanResultDto,
 } from '@ota/schemas';
@@ -23,6 +24,7 @@ import { Roles } from '../common/auth/roles.decorator';
 import { DomainExceptionFilter } from '../common/errors/domain-exception.filter';
 import { ZodValidationPipe } from '../common/validation/zod-validation.pipe';
 import { RetentionService } from './retention.service';
+import { SupplierRetentionService } from './supplier-retention.service';
 
 const READ_ROLES = [
   UserRole.OperationsAdmin,
@@ -40,7 +42,10 @@ const WRITE_ROLES = [UserRole.OperationsAdmin, UserRole.SuperAdmin] as const;
 @Controller()
 @UseFilters(DomainExceptionFilter)
 export class RetentionController {
-  constructor(private readonly retention: RetentionService) {}
+  constructor(
+    private readonly retention: RetentionService,
+    private readonly suppliers: SupplierRetentionService,
+  ) {}
 
   @Get('retention/keep-alive')
   @Public()
@@ -59,6 +64,13 @@ export class RetentionController {
     query: ListRetentionQuery,
   ): Promise<RetentionPendingUserDto[]> {
     return this.retention.listPending(query);
+  }
+
+  /** Off-boarded suppliers waiting for erasure (PII Tier 3, T3a). */
+  @Get('retention/suppliers')
+  @Roles(...READ_ROLES)
+  listPendingSuppliers(): Promise<RetentionPendingSupplierDto[]> {
+    return this.suppliers.listPending();
   }
 
   @Post('retention/scan')

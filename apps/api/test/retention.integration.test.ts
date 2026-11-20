@@ -9,6 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../src/prisma/prisma.service';
 import { NoopRetentionScheduler } from '../src/retention/retention.scheduler';
 import { RetentionService } from '../src/retention/retention.service';
+import { SupplierRetentionService } from '../src/retention/supplier-retention.service';
 import { fakeOperatingSettings } from './fixtures/operating-settings';
 
 // Prisma Client auto-loads packages/db/.env, so DATABASE_URL is always present;
@@ -40,6 +41,10 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
     process.env.AUTH_SECRET ??= 'retention-integration-secret-0123456789';
     prisma = new PrismaClient();
     send = vi.fn(async () => undefined);
+    const storage = createObjectStorage({
+      bucket: 'retention-test',
+      region: 'us-east-1',
+    });
     service = new RetentionService(
       prisma as unknown as PrismaService,
       { send } as unknown as Mailer,
@@ -51,8 +56,9 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
         },
       } as unknown as TenantConfig,
       new NoopRetentionScheduler(),
-      createObjectStorage({ bucket: 'retention-test', region: 'us-east-1' }),
+      storage,
       fakeOperatingSettings(),
+      new SupplierRetentionService(prisma as unknown as PrismaService, storage),
     );
 
     const user = await prisma.user.create({
@@ -289,6 +295,10 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
       affidavitsDeleted: 1,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      // PII Tier 3 sweeps whatever the dev database holds past retention.
+      applicationsDeleted: expect.any(Number),
+      importBatchesDeleted: expect.any(Number),
+      suppliersErased: expect.any(Number),
     });
     expect(
       await prisma.travelerAffidavit.findUnique({ where: { id: expiredAffidavitId } }),
@@ -325,6 +335,9 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
       affidavitsDeleted: 0,
       invitesDeleted: 0,
       eventRequestsDeleted: 0,
+      applicationsDeleted: 0,
+      importBatchesDeleted: 0,
+      suppliersErased: 0,
     });
 
     // M3 D6: the consent log loses who; the affidavit keeps its five years.

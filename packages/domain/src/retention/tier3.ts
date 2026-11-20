@@ -140,7 +140,8 @@ export function offboardRefusals(facts: OffboardingFacts, now: Date): OffboardRe
  * rows about the supplier's profile or account and the rows the worker wrote;
  * the action, actor, entity and time stay. Every audit action written about a
  * supplier or by a worker is listed, with `[]` when nothing in it is personal,
- * so a new action has to be classified here (the API test reads the source).
+ * so a new action has to be classified here (the API test reads the source
+ * for the actions; a new key on a listed action is the author's to add).
  */
 export const SUPPLIER_AUDIT_PERSONAL_KEYS: Readonly<Record<string, readonly string[]>> = {
   'supplier.verification': ['reason'],
@@ -171,6 +172,7 @@ export const SUPPLIER_AUDIT_PERSONAL_KEYS: Readonly<Record<string, readonly stri
   'auth.worker_signed_out': [],
   'incident.reported': [],
   'service_item.step_recorded': [],
+  'service_item.brief_updated': [],
 };
 
 /**
