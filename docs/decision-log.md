@@ -785,3 +785,14 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   photo, since the seed cannot reach the API's object storage. The hold line's "Vedado" is the
   event's province; the casa name is not translated. The hold reminder is one dashboard task
   per hold.
+- 2026-11-20 (later) — the owner picked PII Tier 3 (over the desk "confirmed by phone"
+  action, log redaction G7 and measuring production memory) and approved
+  `docs/schema-pii-tier3.md` T1a–T6a as recommended. The build chose: no migration, since the
+  worker account's `deactivatedAt` (already refused by the guard for every role) marks the
+  off-boarding and `anonymizedAt` the erasure; the erasure in the retention scan's own service
+  (`SupplierRetentionService`) rather than the 826-line `RetentionService`; personal audit keys
+  classified per action in the domain, with a test that reads the API source for actions not
+  yet classified (a key-level scan of the source was too noisy); a verification change refused
+  while off-boarded, so a deactivated worker never goes back into dispatch; desk writes refused
+  for an erased supplier through one `assertWritable` per write route; the e2e erased supplier
+  as a fixture rather than running the scan over the shared dev travelers.

@@ -2143,3 +2143,28 @@ without asking the design team, on the existing tokens and components; no token 
 - **The hold reminder** is one dashboard task per hold, in the existing list ("Room hold at …
   ends …", "Open event"), from three days before its last day to the day after.
 
+## Amendment, 2026-11-20 (later): supplier off-boarding
+
+The owner approved `docs/schema-pii-tier3.md` (PII Tier 3) as recommended. Off-boarding has no
+board, so the build resolved its desk surfaces without asking the design team, on the existing
+tokens and components; no token, migration or dependency was added.
+
+- **Where it lives.** A last panel on the supplier page, "Leaving the network", with a
+  secondary "Off-board…" (Operations and Super Admin only), after the calendar: a rare,
+  irreversible action stays out of the header's everyday ones.
+- **The dialog asks the API first.** It opens on "Checking what is still open…", then either
+  lists every reason it is refused (an open offer, a job not ended, an unpaid job, an active
+  catalog item), each with what to do, and only Close; or explains what closes now and what is
+  erased on which date, with a required reason (the DS 06 field with its hint) and a
+  `destructive` "Off-board". Until a reason is written the button says why it is unavailable
+  (`unavailableReason`), as other waiting actions do.
+- **While it waits,** a `warning` alert under the page title, "Off-boarded on {date}", names the
+  erasure date and carries a secondary "Cancel off-boarding". The status buttons are hidden
+  (the API refuses them), here and on the list.
+- **Erased.** The page drops to its title "Erased supplier" with an `outline` "Erased" badge,
+  the category and provinces, and an `info` alert with the date: no name, phone, email,
+  licence or panels. The list shows "Erased supplier" without the placeholder email, and an
+  `outline` "Erased" or `warning` "Off-boarded" chip beside the status.
+- **Retention** gains a "Suppliers to erase" card in the travelers' table style (supplier
+  linked to its page, category, off-boarded, erased on) and one line naming the other two
+  sweeps with their ages from the domain.

@@ -1,0 +1,75 @@
+# Handoff — vereda — updated 2026-11-20 22:30
+
+## Goal
+
+After the second merge into `main` (PR #2) and the `v0.1.0` tag: fix the first Release run, then
+build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approved T1a–T6a).
+
+## State
+
+- **Release v0.1.0 failed** (run 44810031851): verify, desk and backup images passed; the
+  storefront image failed at "Build and push", so the API image was cancelled. It does **not**
+  reproduce here: `deploy/build-images.sh v0.1.0-repro storefront` from a clean worktree of the
+  tag built (exit 0). The job log needs a signed-in GitHub account (`gh` is not installed and
+  no token is in the environment), so the owner has to paste its last lines. Not fixed.
+- **PII Tier 3 is built**, no migration, no dependency:
+  - domain `packages/domain/src/retention/tier3.ts` (ages, purge-due rules, off-boarding
+    refusals, the audit actions' personal keys);
+  - API `apps/api/src/suppliers/supplier-offboarding.service.ts` (`GET
+    /suppliers/:id/offboarding`, `POST`/`DELETE /suppliers/:id/offboard`, `assertWritable` on
+    the 12 desk write routes) and `apps/api/src/retention/supplier-retention.service.ts` (the
+    scan's three steps, the erasure, `GET /retention/suppliers`);
+  - desk `apps/backoffice/src/components/supplier-offboarding.tsx`, the supplier page and list,
+    `/customers/retention`; en/es/fr in `packages/i18n`.
+- Off-boarding = the worker user's `deactivatedAt`; erasure = its `anonymizedAt`. Nothing else
+  marks either.
+- Docs updated: the doc's §5 As built, ADR 0004, ADR 0006 amendment, PII review (G4/G5/G9
+  closed), runbook, readiness (§1, §4, §5 step 9), known limitations, decision log, design plan.
+
+## Verified
+
+- `pnpm audit --prod`: 4 advisories (uuid, deepmerge-ts, glob, minimatch), all deferred;
+  picomatch no longer listed.
+- CI on PR #2 and on `main` green (GitHub API, runs 44807973630, 44808902328).
+- Domain `test/retention-tier3.test.ts` 19/19; API `retention.e2e` 9/9, `suppliers.e2e` 48/48,
+  `authorization.e2e` 7/7, `supplier-audit-actions` 2/2; live
+  `RUN_DB_INTEGRATION=1 … supplier-erasure.integration.test.ts` 1/1.
+- `pnpm e2e --project=default e2e/supplier-offboarding.spec.ts` 4/4 (against the owner's running
+  dev stack).
+- The full verify of Task 3 is below once run.
+
+## Assumptions & unknowns
+
+- The Tier 3 ages are placeholders for counsel (listed in readiness §4).
+- The worker app after an off-boarding was read, not run: the guard answers 401 and the app's
+  401 branch signs out.
+- The live retention test now also sweeps the dev DB: on 2026-11-20 two dev import batches were
+  older than 30 days and are deleted by the first scan (dev junk; the dev stack's own 05:00 job
+  would do the same).
+
+## Traps
+
+- `withNoSettingsVersion` (`apps/api/test/fixtures/operating-settings.ts`) `Object.assign`s its
+  tables onto a fake, so adding `supplierApplication`/`importBatch` there would overwrite
+  specs' own fakes; `retention.e2e.test.ts` carries its own `sweptTable` fakes instead.
+- A supplier fake whose `findUnique` ignores `select` returns no `user` dates, so
+  `assertWritable` lets the write through: tests of an erased or off-boarded supplier must put
+  `deactivatedAt`/`anonymizedAt` on the stored row's `user`.
+- The e2e must not `POST /retention/scan`: it would notify or anonymize the shared dev
+  travelers. Erasure is proven by the live integration test.
+- The erased e2e fixture's email is the placeholder, so its cleanup finds it by
+  `rtnLicenseNumber` prefix `RTN-E2E-OFFBOARD`.
+
+## Next
+
+1. The owner pastes the "Image storefront › Build and push" log of run 44810031851; fix,
+   then re-run the failed jobs of that run (the tag does not move).
+2. The owner picks the next item from readiness §4.
+
+## Decisions (append-only)
+
+- 2026-11-20 — Tier 3 without a migration: off-boarding and erasure ride on the worker
+  account's `deactivatedAt`/`anonymizedAt`, which the guard and worker codes already honour.
+- 2026-11-20 — the audit-action test checks actions, not keys: extracting metadata keys from
+  the source picked up values (`input`, `null`, constants).
+- 2026-11-20 — the e2e's erased supplier is a fixture rather than a forced scan.

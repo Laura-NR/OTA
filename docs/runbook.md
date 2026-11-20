@@ -46,7 +46,7 @@ these stop; synchronous API traffic continues but readiness fails.
 
 | Queue | Schedule | Job |
 |---|---|---|
-| `retention-lifecycle` | daily 05:00 | send keep-alive notices (6 months after completion), their one reminder at day 23, and anonymize past the 30-day grace |
+| `retention-lifecycle` | daily 05:00 | send keep-alive notices (6 months after completion), their one reminder at day 23, and anonymize past the 30-day grace; then delete supplier applications and import batches past their ages and erase suppliers off-boarded 30 days ago (PII Tier 3) |
 | `compliance-expiry` | daily 06:00 | flag supplier credentials expiring within 30 days (also pauses auto-dispatch) |
 | `payment-reminders` | daily 07:00 | email balance reminders 7, 3 and 1 days before a BALANCE instalment is due (`POST /payments/reminders/scan`) |
 | `payment-window-reminders` | every 15 min | email 24 h and 2 h before a deposit or full payment window closes (`POST /payments/reminders/window-scan`) |
@@ -140,6 +140,15 @@ restart). For a persistent environment, verify the S3 endpoint and bucket.
   valid until the notice + 30 days. After anonymization it returns `409`.
 - Anonymization is irreversible. If a traveler disputes it, there is no PII to
   restore; the reservation and fiscal rows remain.
+- A supplier who leaves: the supplier page's "Off-board…" (Operations or Super
+  Admin, with a reason). It is refused while an offer is open, a job has not
+  ended, a finished job is unpaid or an active catalog item names them. Their
+  account closes at once; the scan erases them 30 days later. Until then the
+  page's "Cancel off-boarding" restores the account (the status stays
+  SUSPENDED). Suppliers waiting are listed on `/customers/retention`.
+- Erasure is irreversible too: the profile keeps its jobs, offers and payouts
+  without a name. After a restore, `retention-scan.js` erases again any
+  supplier off-boarded more than 30 days before.
 
 ## Payments
 

@@ -9,6 +9,19 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **PII Tier 3 (2026-11-20):** the ages (90 days, 12 months, 30 days, 30 days) are
+  placeholders for counsel. Off-boarding takes no row lock, so a dispatch offer racing it can
+  reach a just-deactivated worker; the offer then times out and is re-dispatched as usual.
+  The worker app was not opened after an off-boarding: the API refuses the account (401),
+  which the app treats as signed out, but that path was only read, not run. The e2e never runs
+  the scan (it would notify and anonymize the shared dev travelers); erasure is proven by
+  `apps/api/test/supplier-erasure.integration.test.ts`. Erasure keeps the supplier's
+  incidents' descriptions (a trip's duty-of-care record, scrubbed with the traveler) and
+  their `supplier_resources` row (equipment). Generated PDFs that name the supplier are
+  Tier 2.
+- **Release v0.1.0 (2026-11-20):** the storefront image failed in CI and was not reproduced
+  locally (legacy builder, no BuildKit here); the job log is needed (§5, step 9 of
+  `docs/production-readiness.md`).
 - **Traveler schedule (2026-11-20):** only the staff emails were taken out, as asked. The
   traveler's JSON still carries the refund's `note` (the desk's request note) and each
   approval's `note` (a reject reason); the storefront shows neither. Whether to drop those

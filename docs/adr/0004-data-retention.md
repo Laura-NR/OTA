@@ -86,9 +86,12 @@ stateless tokenized confirmation, and anonymizes in place.**
   inventories it and **Tier 1 (2026-09-26)** now redacts reservation-scoped free
   text (messages, reviews, incidents, decline reasons, `customItineraryPayload`
   notes, PII keys in audit metadata) and deletes Better Auth `Verification` rows
-  during anonymization. Tier 2 (generated PDFs) and Tier 3 (supplier
-  applications, supplier PII/credentials, import batches) are still open — Tier 2
-  needs legal input on fiscal-retention requirements.
+  during anonymization. Tier 2 (generated PDFs) is still open: it needs legal
+  input on fiscal-retention requirements. **Tier 3 (2026-11-20,
+  `docs/schema-pii-tier3.md`)**: the same daily scan deletes supplier
+  applications and import batches past their ages, and erases a supplier 30 days
+  after the desk off-boards them (their account deactivated at once; the
+  anonymized profile keeps jobs, offers and payouts).
 - Since M2 (2026-10-16) the purge also scrubs every `ReservationTraveler` on the
   traveler's bookings (name, date of birth, nationality, passport ciphertext and
   expiry, emergency contact), keeping the party's shape for reporting.

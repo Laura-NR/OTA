@@ -115,3 +115,15 @@ accounts and the reports need stay, attached to an anonymous supplier.
 - Generated PDFs (Tier 2: work orders name the supplier; needs counsel on fiscal retention).
 - The supplier's own request to be erased from the worker app: the desk off-boards on request.
 - Log redaction (G7) and email provider retention (G6).
+
+## 5. As built (2026-11-20)
+
+- `5e6d5df` domain (`packages/domain/src/retention/tier3.ts`), `8b619f8` schemas, `b59cc1e`
+  API (`SupplierOffboardingService`, `SupplierRetentionService`, RBAC +4, the audit-action
+  classification test, the live test `supplier-erasure.integration.test.ts`), `cd48ec5` desk
+  in en/es/fr, `f518179` e2e.
+- Differences from §3: the audit test checks **actions** against the domain's list, not keys
+  (extracting keys from the source was too noisy); a new key on a listed action is the
+  author's to classify. Erasure also deletes the email-keyed Better Auth verification rows,
+  sets the profile unavailable and scrubs the audit rows of the applications it deletes. The
+  e2e's erased supplier is a fixture: the spec never runs the scan over the shared dev data.

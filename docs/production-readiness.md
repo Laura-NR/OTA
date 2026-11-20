@@ -13,15 +13,18 @@
 - **Built and tested:** the storefront (es/en/fr), the desk (back-office) and the API. That
   covers packages, bookings, wire-transfer payments, documents, email, compliance, retention,
   staff security, analytics and events (with room holds and photos), plus Ops Lite on the
-  phone.
+  phone. Since 2026-11-20 also the supplier side of retention (PII Tier 3): off-boarding a
+  supplier, their erasure 30 days later, and the deletion of old applications and imports.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
 - **Built, rehearsed locally:** the deployment stack (A2: images, Compose, Caddy, backups, the
-  Release workflow). The Release workflow has never run (§5, step 9).
+  Release workflow). The first Release run (`v0.1.0`, 2026-11-20) **failed** on the
+  storefront image's "Build and push" (§5, step 9); the same image builds from a clean
+  checkout of the tag here, so the job's log is needed.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
-- **Git:** the second pull request from `vereda` into `main` was opened on 2026-11-20. Merge it
-  with a merge commit; `main` has nothing `vereda` lacks.
+- **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
+  new commits since (PII Tier 3), not yet pushed.
 
 ## 2. What the owner decided on 2026-11-08
 
@@ -118,6 +121,9 @@
 - the legal basis for desk and server telemetry;
 - Plausible data retention;
 - fiscal retention of PDFs;
+- the PII Tier 3 ages (`docs/schema-pii-tier3.md` T6a): supplier applications deleted 90 days
+  after review (12 months if never reviewed), import batches after 30 days, a supplier erased
+  30 days after off-boarding;
 - the documents each supplier category must hold before approval (`REQUIRED_CREDENTIALS`,
   W-Credentials 2026-11-14: a driver's transport licence, technical inspection, liability
   insurance and identity card; a guide's or host's licence and identity card; a translator's
@@ -153,7 +159,7 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - worker ↔ desk messages: translation (needs the AI provider), quick replies (need content),
   a push or SMS to the worker when the desk replies (needs a push service or the SMS provider);
 - Ops Lite: a push to a closed page (a service worker and a push service), quick replies;
-- supplier documents: a retention path (PII review G5) and W-Login's banner.
+- W-Login's credential banner (the supplier documents' retention path was built 2026-11-20).
 
 **Deferred build items:**
 - a real screen-reader pass;
@@ -163,7 +169,7 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - the TropiPay card rail (needs the agency's legal documents);
 - SMS and push;
 - the traveler and admin mobile apps;
-- PII purge Tiers 2–3;
+- PII purge Tier 2 (generated PDFs; Tier 3 was built 2026-11-20);
 - the load test (plan D24);
 - PDFs on S3 (B12);
 - more than one API instance.
@@ -255,6 +261,11 @@ test. It is dev only, but production `next start` memory has not been measured; 
    git tag -a v0.1.0 -m "First release" && git push origin v0.1.0`. Watch the Release workflow
    (its first run) under Actions; never move or reuse a tag. Nothing goes live until
    `deploy/deploy.sh` runs on a server (runbook "Release images" and "Deploy a release").
+   *2026-11-20:* `v0.1.0` was tagged; its run built and pushed the desk and backup images,
+   but the storefront image failed at "Build and push" and the API image was cancelled with
+   it. The agent cannot read the job's log (it needs a signed-in GitHub account): open the run
+   under Actions, then "Image storefront" › "Build and push", and give the agent its last
+   lines. Re-running the failed jobs of that same run is fine (the tag does not move).
 
 **Step 10: the worker app on a phone (Phase 7 field test)**
 1. A machine with the Android SDK and a JDK for the first APK, with our own signing key backed

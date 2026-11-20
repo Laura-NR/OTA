@@ -30,17 +30,17 @@ supplier legal documents. Booking codes, UUIDs, and amounts are pseudonymous.
 | `Verification` (Better Auth) | `identifier` (email), `value` (token) | Untouched | **G3** |
 | `Reservation.customItineraryPayload` | free-text `notes` (≤1000 chars) | Untouched | **G1** |
 | `Message.body` | traveler/ops free text | Untouched | **G1** |
-| `WorkerMessage.body` (worker messages, `docs/schema-w-messages.md`) | worker/desk free text; one naming a job may mention a traveler's first name, health or mobility | A message naming one of the traveler's jobs is **redacted** on anonymization (`[redacted]`, M8); one naming no job is the supplier's own correspondence and stays with the supplier's data | **G5** (the supplier side, with Tier 3) |
+| `WorkerMessage.body` (worker messages, `docs/schema-w-messages.md`) | worker/desk free text; one naming a job may mention a traveler's first name, health or mobility | A message naming one of the traveler's jobs is **redacted** on anonymization (`[redacted]`, M8); one naming no job is the supplier's own correspondence and stays with the supplier's data; every body is **redacted** when the supplier is erased (Tier 3, 2026-11-20) | None |
 | `Review.comment` | traveler free text | Untouched | **G1** |
 | `Incident.description` | free text (often medical/emergency) | Untouched | **G1** |
 | `ServiceItem.declineReason`, `DispatchOffer.declineReason` | supplier free text | Untouched | **G1** |
 | `AuditLog.metadata` | applicant `email`, decline/rejection `reason`/`note` free text | Untouched | **G1/G3** |
 | `Document` + PDFs (`DOCUMENTS_DIR/<bookingCode>/*.pdf`) | traveler name + email, supplier name + phone (`packages/documents/src/data.ts`) | Untouched | **G2** |
-| `SupplierProfile` | `primaryPhone`, `rtnLicenseNumber`, `vehicleDetails` | No retention path | **G5** |
-| `SupplierCredential` + its object (`credentials/<supplierId>/…`) | licence, inspection and insurance photos with their numbers; no identity-card photo is kept (W-Credentials V5a) | Private, API-gated, every desk read audited; a superseded or rejected version's file is deleted (V7a); expiry-scanned | **G5** |
-| `SupplierApplication` | `fullName`, `email`, `phone`, `rtnLicenseNumber`, `message` | No retention path | **G4** |
+| `SupplierProfile` | `primaryPhone`, `rtnLicenseNumber`, `vehicleDetails` | **Erased** 30 days after the desk off-boards the supplier (placeholders, vehicle null; Tier 3, `docs/schema-pii-tier3.md`) | None |
+| `SupplierCredential` + its object (`credentials/<supplierId>/…`) | licence, inspection and insurance photos with their numbers; no identity-card photo is kept (W-Credentials V5a) | Private, API-gated, every desk read audited; a superseded or rejected version's file is deleted (V7a); expiry-scanned; **deleted** with their files when the supplier is erased (Tier 3) | None |
+| `SupplierApplication` | `fullName`, `email`, `phone`, `rtnLicenseNumber`, `message` | **Deleted** by the retention scan 90 days after review, 12 months after arrival if never reviewed, or when the supplier is erased; its audit rows lose the email and reason (Tier 3) | None |
 | `StaffInvite` (M9) | invited work `email` (the token is stored only as a SHA-256 hash) | Deleted by the retention scan 90 days after it closes; the audit log keeps the event | None |
-| `ImportBatch` | `rows` JSON may embed supplier names/emails | No retention path | **G9** |
+| `ImportBatch` | `rows` JSON may embed supplier names/emails | **Deleted** by the retention scan 30 days after its last change (Tier 3) | None |
 | Email content | magic links, message bodies, retention notices | Provider-dependent; Mailpit in dev | **G6** |
 | Application logs | `ConsoleMailer` prints the full email body; expiry scan logs supplier emails; digest logs the recipient | pino; the session cookie, `authorization` and `set-cookie` headers are redacted (2026-10-20), PII is not, no retention | **G7** |
 | `Account`/`Session` IP + user agent | as above | Deleted on purge | None |
@@ -89,10 +89,10 @@ call.
 sessions/accounts/passkeys but not `Verification` (keyed by the old email) or
 `AuditLog` rows referencing the user. Low volume, but a residual identifier.
 
-**G4 — Supplier applications have no retention policy.** Applicant name, email,
+**G4 — Supplier applications have no retention policy.** *Closed 2026-11-20 (Tier 3 T1a).* Applicant name, email,
 phone, RTN, and free-text `message` persist indefinitely.
 
-**G5 — Supplier PII/credentials have no erasure path.** `SupplierProfile` and the
+**G5 — Supplier PII/credentials have no erasure path.** *Closed 2026-11-20 (Tier 3 T3a–T5a: off-boarding, then erasure 30 days later).* `SupplierProfile` and the
 credential object are only subject to the 30-day expiry scan, not to erasure on
 off-boarding.
 
@@ -111,14 +111,14 @@ number (M2, AES-256-GCM, app-level key; key rotation needs a re-encrypt pass tha
 is not built). Billing-address data, when added (spec §8.2), must follow the same
 pattern rather than rely on disk encryption.
 
-**G9 — `ImportBatch.rows` may embed supplier PII** and is kept forever.
+**G9 — `ImportBatch.rows` may embed supplier PII** and is kept forever. *Closed 2026-11-20 (Tier 3 T2a).*
 
 **G10 — TLS is a deployment concern.** Spec §8.2 requires TLS 1.3; the code does
 not enforce it (Caddy/proxy config does). Document it in the runbook.
 
 ## 5. Recommended purge scope
 
-Ordered by risk; Tier 1 is implemented, Tiers 2–3 are recommendations.
+Ordered by risk; Tiers 1 and 3 are implemented, Tier 2 is a recommendation.
 
 **Tier 1 — reservation-scoped free text (implemented 2026-09-26).** During
 anonymization, for every reservation owned by the traveler, overwrite free text
@@ -139,7 +139,7 @@ anonymization, or keep them if fiscal law requires the invoice. Recommended:
 keep the invoice only, delete voucher/work order (they carry supplier PII the
 supplier did not consent to retain indefinitely). **Requires legal input.**
 
-**Tier 3 — separate retention policies (not the traveler lifecycle):**
+**Tier 3 — separate retention policies (not the traveler lifecycle; implemented 2026-11-20 as `docs/schema-pii-tier3.md` T1a–T6a: applications 90 days after review or 12 months unreviewed, import batches after 30 days, a supplier erased 30 days after the desk off-boards them):**
 - `SupplierApplication`: purge rejected/inactive applications after N months.
 - `SupplierProfile` + credentials: erase on verified off-boarding. The M6
   `supplier_resources` row (equipment, not personal data) cascades with the
