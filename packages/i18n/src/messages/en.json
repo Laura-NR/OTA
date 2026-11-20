@@ -2215,7 +2215,10 @@
         "NOT_APPLICABLE": "—",
         "stale": "Confirmed {date} · stale"
       },
-      "noJob": "—"
+      "noJob": "—",
+      "erasedName": "Erased supplier",
+      "offboarded": "Off-boarded",
+      "erased": "Erased"
     },
     "applications": {
       "title": "Applications",
@@ -2653,6 +2656,38 @@
         "open": "Worker app message",
         "title": "Worker app messages",
         "description": "The worker's one thread with the desk, apart from the travelers' messages."
+      },
+      "offboarding": {
+        "title": "Leaving the network",
+        "description": "When a supplier stops working with the agency. Their account closes at once; 30 days later their personal data is erased. Their jobs, offers and payouts stay, without their name.",
+        "open": "Off-board…",
+        "dialogTitle": "Off-board {name}",
+        "checking": "Checking what is still open…",
+        "blocked": "{name} cannot be off-boarded yet:",
+        "refusals": {
+          "OPEN_OFFER": "An offer to them is still open. Re-dispatch it first.",
+          "JOB_NOT_ENDED": "A job they took has not ended. Reassign it, or wait until it ends.",
+          "UNPAID_JOB": "A finished job is not paid yet. Record the payout first.",
+          "ACTIVE_CATALOG_ITEM": "An active catalog item names them. Deactivate it or give it another supplier.",
+          "ALREADY_OFFBOARDED": "They are already off-boarded.",
+          "ERASED": "They have been erased."
+        },
+        "explain": "{name}’s account closes now: the worker app goes back to sign-in and they leave dispatch. On {date} their name, phone, email, licence, vehicle, documents, calendar and messages are erased. You can cancel until then.",
+        "reason": "Reason",
+        "reasonHint": "Kept in the log until the erasure.",
+        "reasonNeeded": "Write the reason first.",
+        "confirm": "Off-board",
+        "cancel": "Cancel",
+        "close": "Close",
+        "failed": "The supplier could not be off-boarded",
+        "bannerTitle": "Off-boarded on {date}",
+        "banner": "{name}’s account is closed and they are out of dispatch. Their personal data is erased on {eraseDate}.",
+        "cancelOffboarding": "Cancel off-boarding",
+        "cancelFailed": "The off-boarding could not be cancelled",
+        "erasedTitle": "Erased supplier",
+        "erased": "Erased on {date}. Their personal data is gone; their jobs, offers and payouts stay in the records without their name.",
+        "erasedBadge": "Erased",
+        "offboardedBadge": "Off-boarded"
       }
     },
     "reports": {
@@ -2885,7 +2920,17 @@
       "lastCompleted": "Last completed",
       "noticeSent": "Notice sent",
       "consent": "Consent",
-      "anonymizes": "Anonymizes"
+      "anonymizes": "Anonymizes",
+      "otherRules": "The same daily scan also deletes supplier applications {reviewedDays} days after their review ({unreviewedMonths} months if nobody reviewed them) and import batches {importDays} days after their last change.",
+      "suppliers": {
+        "title": "Suppliers to erase",
+        "description": "Suppliers the desk off-boarded. Each is erased {days} days after off-boarding unless someone cancels it on the supplier’s page.",
+        "empty": "No supplier is waiting for erasure.",
+        "supplier": "Supplier",
+        "category": "Category",
+        "offboarded": "Off-boarded",
+        "erases": "Erased on"
+      }
     },
     "imports": {
       "title": "Imports",

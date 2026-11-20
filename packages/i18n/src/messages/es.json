@@ -2215,7 +2215,10 @@
         "NOT_APPLICABLE": "—",
         "stale": "Confirmado {date} · desactualizado"
       },
-      "noJob": "—"
+      "noJob": "—",
+      "erasedName": "Proveedor borrado",
+      "offboarded": "Dado de baja",
+      "erased": "Borrado"
     },
     "applications": {
       "title": "Solicitudes",
@@ -2653,6 +2656,38 @@
         "open": "Mensaje por la app",
         "title": "Mensajes de la app de trabajadores",
         "description": "La única conversación del trabajador con la central, aparte de los mensajes de los viajeros."
+      },
+      "offboarding": {
+        "title": "Salida de la red",
+        "description": "Cuando un proveedor deja de trabajar con la agencia. Su cuenta se cierra en el acto; 30 días después se borran sus datos personales. Sus trabajos, ofertas y pagos se conservan, sin su nombre.",
+        "open": "Dar de baja…",
+        "dialogTitle": "Dar de baja a {name}",
+        "checking": "Comprobando lo que sigue abierto…",
+        "blocked": "Todavía no se puede dar de baja a {name}:",
+        "refusals": {
+          "OPEN_OFFER": "Tiene una oferta abierta. Primero hay que volver a despacharla.",
+          "JOB_NOT_ENDED": "Un trabajo que aceptó no ha terminado. Hay que reasignarlo o esperar a que termine.",
+          "UNPAID_JOB": "Un trabajo terminado no está pagado. Primero hay que registrar el pago.",
+          "ACTIVE_CATALOG_ITEM": "Un artículo activo del catálogo lo nombra. Hay que desactivarlo o asignarle otro proveedor.",
+          "ALREADY_OFFBOARDED": "Ya está dado de baja.",
+          "ERASED": "Sus datos ya se borraron."
+        },
+        "explain": "La cuenta de {name} se cierra ahora: la app de colaboradores vuelve a la pantalla de acceso y deja de recibir ofertas. El {date} se borran su nombre, teléfono, correo, licencia, vehículo, documentos, calendario y mensajes. Hasta entonces se puede cancelar.",
+        "reason": "Motivo",
+        "reasonHint": "Se guarda en el registro hasta el borrado.",
+        "reasonNeeded": "Primero hay que escribir el motivo.",
+        "confirm": "Dar de baja",
+        "cancel": "Cancelar",
+        "close": "Cerrar",
+        "failed": "No se pudo dar de baja al proveedor",
+        "bannerTitle": "Dado de baja el {date}",
+        "banner": "La cuenta de {name} está cerrada y no recibe ofertas. Sus datos personales se borran el {eraseDate}.",
+        "cancelOffboarding": "Cancelar la baja",
+        "cancelFailed": "No se pudo cancelar la baja",
+        "erasedTitle": "Proveedor borrado",
+        "erased": "Borrado el {date}. Sus datos personales ya no están; sus trabajos, ofertas y pagos siguen en los registros sin su nombre.",
+        "erasedBadge": "Borrado",
+        "offboardedBadge": "Dado de baja"
       }
     },
     "reports": {
@@ -2885,7 +2920,17 @@
       "lastCompleted": "Última completada",
       "noticeSent": "Aviso enviado",
       "consent": "Consentimiento",
-      "anonymizes": "Anonimiza"
+      "anonymizes": "Anonimiza",
+      "otherRules": "El mismo análisis diario borra también las solicitudes de proveedores {reviewedDays} días después de su revisión ({unreviewedMonths} meses si nadie las revisó) y los lotes de importación {importDays} días después de su último cambio.",
+      "suppliers": {
+        "title": "Proveedores por borrar",
+        "description": "Proveedores dados de baja por la central. Cada uno se borra {days} días después de la baja, salvo que alguien la cancele en su página.",
+        "empty": "Ningún proveedor espera el borrado.",
+        "supplier": "Proveedor",
+        "category": "Categoría",
+        "offboarded": "Dado de baja",
+        "erases": "Se borra el"
+      }
     },
     "imports": {
       "title": "Importaciones",

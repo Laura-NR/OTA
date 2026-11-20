@@ -2215,7 +2215,10 @@
         "NOT_APPLICABLE": "—",
         "stale": "Confirmée le {date} · à revoir"
       },
-      "noJob": "—"
+      "noJob": "—",
+      "erasedName": "Prestataire effacé",
+      "offboarded": "Retiré",
+      "erased": "Effacé"
     },
     "applications": {
       "title": "Candidatures",
@@ -2653,6 +2656,38 @@
         "open": "Message par l'app",
         "title": "Messages de l'app prestataires",
         "description": "La seule conversation du prestataire avec la centrale, à part des messages des voyageurs."
+      },
+      "offboarding": {
+        "title": "Départ du réseau",
+        "description": "Quand un prestataire cesse de travailler avec l’agence. Son compte est fermé tout de suite ; 30 jours plus tard, ses données personnelles sont effacées. Ses missions, offres et paiements restent, sans son nom.",
+        "open": "Retirer du réseau…",
+        "dialogTitle": "Retirer {name} du réseau",
+        "checking": "Vérification de ce qui reste ouvert…",
+        "blocked": "{name} ne peut pas encore être retiré du réseau :",
+        "refusals": {
+          "OPEN_OFFER": "Une offre est encore ouverte. Redispatchez-la d’abord.",
+          "JOB_NOT_ENDED": "Une mission acceptée n’est pas terminée. Réattribuez-la ou attendez qu’elle se termine.",
+          "UNPAID_JOB": "Une mission terminée n’est pas encore payée. Enregistrez d’abord le paiement.",
+          "ACTIVE_CATALOG_ITEM": "Un article actif du catalogue le nomme. Désactivez-le ou attribuez-le à un autre prestataire.",
+          "ALREADY_OFFBOARDED": "Il est déjà retiré du réseau.",
+          "ERASED": "Ses données ont été effacées."
+        },
+        "explain": "Le compte de {name} est fermé maintenant : l’app des prestataires revient à l’écran de connexion et il ne reçoit plus d’offres. Le {date}, son nom, son téléphone, son e-mail, sa licence, son véhicule, ses documents, son calendrier et ses messages sont effacés. Vous pouvez annuler d’ici là.",
+        "reason": "Motif",
+        "reasonHint": "Conservé dans le journal jusqu’à l’effacement.",
+        "reasonNeeded": "Indiquez d’abord le motif.",
+        "confirm": "Retirer du réseau",
+        "cancel": "Annuler",
+        "close": "Fermer",
+        "failed": "Le prestataire n’a pas pu être retiré du réseau",
+        "bannerTitle": "Retiré du réseau le {date}",
+        "banner": "Le compte de {name} est fermé et il ne reçoit plus d’offres. Ses données personnelles sont effacées le {eraseDate}.",
+        "cancelOffboarding": "Annuler le retrait",
+        "cancelFailed": "Le retrait n’a pas pu être annulé",
+        "erasedTitle": "Prestataire effacé",
+        "erased": "Effacé le {date}. Ses données personnelles ont disparu ; ses missions, offres et paiements restent dans les registres sans son nom.",
+        "erasedBadge": "Effacé",
+        "offboardedBadge": "Retiré"
       }
     },
     "reports": {
@@ -2885,7 +2920,17 @@
       "lastCompleted": "Dernière terminée",
       "noticeSent": "Avis envoyé",
       "consent": "Consentement",
-      "anonymizes": "Anonymise"
+      "anonymizes": "Anonymise",
+      "otherRules": "La même analyse quotidienne supprime aussi les candidatures de prestataires {reviewedDays} jours après leur examen ({unreviewedMonths} mois si personne ne les a examinées) et les lots d’import {importDays} jours après leur dernière modification.",
+      "suppliers": {
+        "title": "Prestataires à effacer",
+        "description": "Prestataires retirés du réseau par le bureau. Chacun est effacé {days} jours après son retrait, sauf si quelqu’un l’annule sur sa page.",
+        "empty": "Aucun prestataire n’attend d’effacement.",
+        "supplier": "Prestataire",
+        "category": "Catégorie",
+        "offboarded": "Retiré le",
+        "erases": "Effacé le"
+      }
     },
     "imports": {
       "title": "Importations",

@@ -22,6 +22,7 @@ import { OverrideNotice } from '@/components/override-notice';
 import { deskAccess } from '@/lib/overrides';
 import { AvailabilityCalendar } from '@/components/availability-calendar';
 import { SupplierCredentials } from '@/components/supplier-credentials';
+import { CancelOffboarding, SupplierOffboard } from '@/components/supplier-offboarding';
 import { SupplierPayoutMethod } from '@/components/supplier-payout-method';
 import { SupplierPayoutRecord } from '@/components/supplier-payout-record';
 import { SupplierResourcesForm } from '@/components/supplier-resources-form';
@@ -89,8 +90,10 @@ function Panel({
  * worker app sign-in code (`docs/worker-app-plan.md` W1), the worker's thread
  * with the desk (`docs/schema-w-messages.md` M6), the payouts the
  * worker sees in the app with their method, pay day, payments, receipts and
- * "Record payout…" (W-Earnings, `docs/schema-w-earnings.md`) and the
- * availability calendar. Guide specialities wait (M6 D7).
+ * "Record payout…" (W-Earnings, `docs/schema-w-earnings.md`), the
+ * availability calendar and "Off-board…" (`docs/schema-pii-tier3.md`; an
+ * erased supplier's page shows no personal data). Guide specialities wait
+ * (M6 D7).
  */
 export default async function SupplierDetailPage({
   params,
@@ -118,6 +121,30 @@ export default async function SupplierDetailPage({
       throw error;
     },
   );
+  const offboardingT = await getTranslations('backoffice.supplierDetail.offboarding');
+  if (supplier.erasedAt) {
+    // PII Tier 3 T5a: an erased supplier's page shows no personal data.
+    return (
+      <div className="flex flex-col gap-6">
+        <div className="flex flex-col gap-2">
+          <Link href="/suppliers" className="text-body-sm text-muted hover:text-default">
+            {t('back')}
+          </Link>
+          <div className="flex flex-wrap items-center gap-2">
+            <h1 className="font-display text-h3">{offboardingT('erasedTitle')}</h1>
+            <Badge variant="outline">{offboardingT('erasedBadge')}</Badge>
+          </div>
+          <p className="text-caption text-muted">
+            {supplier.category.replaceAll('_', ' ')} ·{' '}
+            {supplier.provincesActive.join(', ') || '—'}
+          </p>
+        </div>
+        <Alert variant="info">
+          {offboardingT('erased', { date: calendarDate(supplier.erasedAt, locale) })}
+        </Alert>
+      </div>
+    );
+  }
   const ledger = await apiFetch<SupplierPayoutLedgerDto>(`/suppliers/${id}/payouts`);
   const credentials = await apiFetch<SupplierCredentialsDto>(
     `/suppliers/${id}/credentials`,
@@ -280,6 +307,25 @@ export default async function SupplierDetailPage({
 
       <OverrideNotice capability="suppliers" overrides={access.overrides} />
 
+      {supplier.offboardedAt && supplier.eraseAt ? (
+        <Alert
+          variant="warning"
+          title={offboardingT('bannerTitle', {
+            date: calendarDate(supplier.offboardedAt, locale),
+          })}
+        >
+          <div className="flex flex-col gap-3">
+            <p>
+              {offboardingT('banner', {
+                name: supplier.fullName ?? supplier.email,
+                eraseDate: calendarDate(supplier.eraseAt, locale),
+              })}
+            </p>
+            {canVerify ? <CancelOffboarding supplierId={supplier.id} /> : null}
+          </div>
+        </Alert>
+      ) : null}
+
       <div className="grid gap-4 lg:grid-cols-2">
         <Panel title={t('profile')} description={supplier.category.replaceAll('_', ' ')}>
           <dl className="grid grid-cols-2 gap-4 text-body-sm">
@@ -318,7 +364,7 @@ export default async function SupplierDetailPage({
           <VerificationActions
             supplierId={supplier.id}
             status={supplier.verificationStatus}
-            canVerify={canVerify}
+            canVerify={canVerify && !supplier.offboardedAt}
           />
         </Panel>
 
@@ -568,6 +614,15 @@ export default async function SupplierDetailPage({
           <AvailabilityCalendar supplierId={supplier.id} canEdit={canVerify} />
         </div>
       </Panel>
+
+      {canVerify && !supplier.offboardedAt ? (
+        <Panel title={offboardingT('title')} description={offboardingT('description')}>
+          <SupplierOffboard
+            supplierId={supplier.id}
+            name={supplier.fullName ?? supplier.email}
+          />
+        </Panel>
+      ) : null}
     </div>
   );
 }

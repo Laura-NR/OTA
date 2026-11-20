@@ -393,10 +393,12 @@ export default async function SuppliersPage({
                             href={`/suppliers/${supplier.id}`}
                             className="font-medium text-primary-600 underline-offset-4 hover:underline"
                           >
-                            {supplier.fullName ?? supplier.email}
+                            {supplier.erasedAt
+                              ? t('erasedName')
+                              : (supplier.fullName ?? supplier.email)}
                           </Link>
                           <div className="text-caption text-muted">
-                            {supplier.email} ·{' '}
+                            {supplier.erasedAt ? null : <>{supplier.email} · </>}
                             {t(`categories.${categoryKey(supplier.category)}`)}
                           </div>
                           <div className="text-caption text-muted">
@@ -435,12 +437,21 @@ export default async function SuppliersPage({
                           >
                             {supplier.verificationStatus.replaceAll('_', ' ')}
                           </Badge>
+                          {supplier.erasedAt ? (
+                            <Badge variant="outline" className="ml-1">
+                              {t('erased')}
+                            </Badge>
+                          ) : supplier.offboardedAt ? (
+                            <Badge variant="warning" className="ml-1">
+                              {t('offboarded')}
+                            </Badge>
+                          ) : null}
                         </TableCell>
                         <TableCell className="align-top">
                           <VerificationActions
                             supplierId={supplier.id}
                             status={supplier.verificationStatus}
-                            canVerify={canVerify}
+                            canVerify={canVerify && !supplier.offboardedAt}
                           />
                         </TableCell>
                       </TableRow>

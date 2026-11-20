@@ -1,4 +1,10 @@
-import type { RetentionPendingUserDto } from '@ota/schemas';
+import {
+  IMPORT_BATCH_RETENTION_DAYS,
+  REVIEWED_APPLICATION_RETENTION_DAYS,
+  SUPPLIER_ERASURE_GRACE_DAYS,
+  UNREVIEWED_APPLICATION_RETENTION_MONTHS,
+} from '@ota/domain';
+import type { RetentionPendingSupplierDto, RetentionPendingUserDto } from '@ota/schemas';
 import {
   Alert,
   Badge,
@@ -15,6 +21,7 @@ import {
   TableRow,
 } from '@ota/ui';
 import { getTranslations } from 'next-intl/server';
+import Link from 'next/link';
 
 import { getThresholds } from '@/lib/operating';
 import { PageHeader } from '@/components/page-header';
@@ -45,6 +52,9 @@ export default async function RetentionPage() {
   const pending = await apiFetch<RetentionPendingUserDto[]>(
     '/retention/pending?limit=100',
   ).catch(() => []);
+  const suppliers = await apiFetch<RetentionPendingSupplierDto[]>(
+    '/retention/suppliers',
+  ).catch(() => []);
 
   return (
     <div className="space-y-6">
@@ -55,6 +65,13 @@ export default async function RetentionPage() {
           days: thresholds.retentionGraceDays,
         })}
       />
+      <p className="text-body-sm text-secondary">
+        {t('otherRules', {
+          reviewedDays: REVIEWED_APPLICATION_RETENTION_DAYS,
+          unreviewedMonths: UNREVIEWED_APPLICATION_RETENTION_MONTHS,
+          importDays: IMPORT_BATCH_RETENTION_DAYS,
+        })}
+      </p>
 
       <Card>
         <CardHeader>
@@ -89,6 +106,48 @@ export default async function RetentionPage() {
                     <TableCell>{formatDate(row.noticeSentAt)}</TableCell>
                     <TableCell>{formatDate(row.consentGrantedAt)}</TableCell>
                     <TableCell>{formatDate(row.purgeAt)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle>{t('suppliers.title')}</CardTitle>
+          <CardDescription>
+            {t('suppliers.description', { days: SUPPLIER_ERASURE_GRACE_DAYS })}
+          </CardDescription>
+        </CardHeader>
+        <CardContent>
+          {suppliers.length === 0 ? (
+            <Alert>{t('suppliers.empty')}</Alert>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t('suppliers.supplier')}</TableHead>
+                  <TableHead>{t('suppliers.category')}</TableHead>
+                  <TableHead>{t('suppliers.offboarded')}</TableHead>
+                  <TableHead>{t('suppliers.erases')}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {suppliers.map((row) => (
+                  <TableRow key={row.supplierId}>
+                    <TableCell className="font-medium">
+                      <Link
+                        href={`/suppliers/${row.supplierId}`}
+                        className="text-primary-600 underline-offset-4 hover:underline"
+                      >
+                        {row.fullName ?? row.supplierId}
+                      </Link>
+                    </TableCell>
+                    <TableCell>{row.category.replaceAll('_', ' ')}</TableCell>
+                    <TableCell>{formatDate(row.offboardedAt)}</TableCell>
+                    <TableCell>{formatDate(row.eraseAt)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
