@@ -12,6 +12,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 
+import { getTerms } from '@/lib/features';
 import { AccountShell } from '@/components/account/account-shell';
 import { DisruptionChoice } from '@/components/account/disruption-choice';
 import { ApproxPrice } from '@/components/currency/price';
@@ -28,7 +29,6 @@ import { TravelerStatusBadge } from '@/components/traveler-status-badge';
 import { Link } from '@/i18n/navigation';
 import { apiFetch, getServerSession } from '@/lib/api';
 import { formatMoney, plainSpaces } from '@/lib/format';
-import { getTenantConfig } from '@/lib/tenant';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('account');
@@ -84,7 +84,7 @@ export default async function AccountReservationPage({
     getFormatter(),
     getLocale(),
   ]);
-  const tenant = getTenantConfig();
+  const terms = await getTerms();
   const [ofac, schedule, disruptions, eventRequests] = await Promise.all([
     apiFetch<ReservationOfacDto>(`/me/reservations/${id}/ofac?locale=${locale}`).catch(
       () => null,
@@ -114,7 +114,7 @@ export default async function AccountReservationPage({
       name={session.user.name ?? null}
       email={session.user.email}
       counts={{}}
-      emergency={tenant.emergencyContacts[0] ?? null}
+      emergency={terms.emergencyContacts[0] ?? null}
     >
       <TrackEvent
         event="booking_status_viewed"

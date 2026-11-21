@@ -1,8 +1,8 @@
 import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 
+import { getTerms } from '@/lib/features';
 import { RetryButton, SavedTrips } from '@/components/offline/saved-trips';
-import { getTenantConfig } from '@/lib/tenant';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('offline');
@@ -17,7 +17,7 @@ export async function generateMetadata(): Promise<Metadata> {
  */
 export default async function OfflinePage() {
   const t = await getTranslations('offline');
-  const tenant = getTenantConfig();
+  const terms = await getTerms();
 
   return (
     <div className="mx-auto flex max-w-container flex-col gap-8 px-6 py-12 md:px-8 lg:px-10">
@@ -34,7 +34,7 @@ export default async function OfflinePage() {
         <SavedTrips />
       </section>
 
-      {tenant.emergencyContacts.length > 0 ? (
+      {terms.emergencyContacts.length > 0 ? (
         <section
           aria-labelledby="offline-emergency-title"
           className="flex flex-col gap-3 rounded-lg bg-error-100 p-6 text-error-700"
@@ -43,7 +43,7 @@ export default async function OfflinePage() {
             {t('emergencyTitle')}
           </h2>
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {tenant.emergencyContacts.map((contact) => (
+            {terms.emergencyContacts.map((contact) => (
               <div key={contact.label} className="flex flex-wrap gap-x-2">
                 <dt className="font-semibold">{contact.label}</dt>
                 <dd>

@@ -4,6 +4,7 @@ import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 
+import { getTerms } from '@/lib/features';
 import { apiBaseUrl } from '@/lib/api';
 import { getTenantConfig } from '@/lib/tenant';
 
@@ -46,8 +47,9 @@ export default async function WorkerAppPage() {
     headers(),
   ]);
   const tenant = getTenantConfig();
+  const terms = await getTerms();
   const deskPhone =
-    tenant.branding.supportPhone ?? tenant.emergencyContacts[0]?.phone ?? null;
+    tenant.branding.supportPhone ?? terms.emergencyContacts[0]?.phone ?? null;
   const iphone = /iPhone|iPad|iPod/.test(requestHeaders.get('user-agent') ?? '');
   const size = (bytes: number) =>
     `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;

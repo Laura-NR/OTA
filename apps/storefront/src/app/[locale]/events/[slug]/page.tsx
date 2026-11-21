@@ -10,6 +10,7 @@ import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 
+import { getTerms } from '@/lib/features';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { Photo } from '@/components/display/photo';
 import { EventRequestForm } from '@/components/events/event-request-form';
@@ -61,7 +62,8 @@ export default async function EventPage({
     getPageContent('events', eventsPageContentSchema),
   ]);
   const tenant = getTenantConfig();
-  const concierge = tenant.concierge;
+  const terms = await getTerms();
+  const concierge = terms.concierge;
   const fee = plainSpaces(
     browsingPrice(
       concierge.feePerSeat,

@@ -16,7 +16,7 @@ import { apiFetch, getServerSession } from '@/lib/api';
 import { getCatalog } from '@/lib/catalog';
 import { getPageContent } from '@/lib/content';
 import { countryOptions } from '@/lib/countries';
-import { getFeatures } from '@/lib/features';
+import { getFeatures, getTerms } from '@/lib/features';
 import { getGeography, provinceCode, provinceName } from '@/lib/geography';
 import { getTenantConfig } from '@/lib/tenant';
 
@@ -73,6 +73,7 @@ export default async function CustomPage({
     getPageContent('destinations', destinationsContentSchema),
   ]);
   const tenant = getTenantConfig();
+  const terms = await getTerms();
   const geography = getGeography();
 
   const provinces: BuilderProvince[] = (geography?.provinces ?? [])
@@ -171,7 +172,7 @@ export default async function CustomPage({
         start={start}
         provinces={provinces}
         activities={activities}
-        builder={tenant.customBuilder}
+        builder={terms.customBuilder}
         countries={countryOptions(locale)}
         locales={locales}
         todayIso={todayIso}

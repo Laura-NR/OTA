@@ -13,6 +13,7 @@ import { getTranslations } from 'next-intl/server';
 import { notFound } from 'next/navigation';
 import type { ReactNode } from 'react';
 
+import { getTerms } from '@/lib/features';
 import { ContactForm } from '@/components/contact-form';
 import { PageIntro } from '@/components/content/page-intro';
 import { Link } from '@/i18n/navigation';
@@ -31,6 +32,7 @@ export default async function SupportPage() {
     notFound();
   }
   const tenant = getTenantConfig();
+  const terms = await getTerms();
   const t = await getTranslations('pages.support');
   const { whatsappNumber, supportEmail, supportPhone } = tenant.branding;
 
@@ -120,9 +122,9 @@ export default async function SupportPage() {
           {content.emergency.title}
         </h2>
         <p className="max-w-prose text-body">{content.emergency.text}</p>
-        {tenant.emergencyContacts.length > 0 ? (
+        {terms.emergencyContacts.length > 0 ? (
           <dl className="grid gap-x-6 gap-y-2 sm:grid-cols-2">
-            {tenant.emergencyContacts.map((contact) => (
+            {terms.emergencyContacts.map((contact) => (
               <div key={contact.label} className="flex flex-wrap gap-x-2">
                 <dt className="font-semibold">{contact.label}</dt>
                 <dd>

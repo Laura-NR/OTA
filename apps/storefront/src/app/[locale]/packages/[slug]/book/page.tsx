@@ -7,6 +7,7 @@ import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 
+import { getTerms } from '@/lib/features';
 import { AdvisoryNotice } from '@/components/advisory-notice';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { BookingFlow, type BookingLegal } from '@/components/booking/booking-flow';
@@ -16,7 +17,6 @@ import { getPageContent } from '@/lib/content';
 import { countryOptions } from '@/lib/countries';
 import { formatDay, formatMoney, plainSpaces } from '@/lib/format';
 import { getPackage } from '@/lib/packages';
-import { getTenantConfig } from '@/lib/tenant';
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
@@ -66,7 +66,7 @@ export default async function BookPackagePage({
     redirect(`${prefix}/packages/${pkg.slug}/book`);
   }
 
-  const tenant = getTenantConfig();
+  const terms = await getTerms();
   const advisories = advisoriesForProvinces(
     await getActiveAdvisories(locale),
     packageProvinces(pkg),
@@ -123,7 +123,7 @@ export default async function BookPackagePage({
         pkg={pkg}
         length={length}
         departures={departures}
-        pricing={tenant.pricing}
+        pricing={terms.pricing}
         legal={bookingLegal}
         countries={countryOptions(locale)}
         email={session.user.email}

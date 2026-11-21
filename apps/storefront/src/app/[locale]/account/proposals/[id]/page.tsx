@@ -6,6 +6,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 
+import { getTerms } from '@/lib/features';
 import { AccountShell } from '@/components/account/account-shell';
 import { ProposalActions } from '@/components/account/proposal-actions';
 import { ProviderProgress } from '@/components/account/provider-progress';
@@ -13,7 +14,6 @@ import { ApproxPrice } from '@/components/currency/price';
 import { Link } from '@/i18n/navigation';
 import { apiFetch, getServerSession } from '@/lib/api';
 import { formatDay, formatMoney } from '@/lib/format';
-import { getTenantConfig } from '@/lib/tenant';
 
 const VARIANTS: Record<ProposalDto['status'], BadgeVariant> = {
   DRAFT: 'outline',
@@ -58,7 +58,7 @@ export default async function ProposalPage({
     getFormatter(),
     getLocale(),
   ]);
-  const tenant = getTenantConfig();
+  const terms = await getTerms();
   const version = proposal.versions[0];
   const payload = proposal.request.payload;
   const dates = format.dateTimeRange(
@@ -74,7 +74,7 @@ export default async function ProposalPage({
       name={session.user.name ?? null}
       email={session.user.email}
       counts={{}}
-      emergency={tenant.emergencyContacts[0] ?? null}
+      emergency={terms.emergencyContacts[0] ?? null}
     >
       <header className="flex flex-col gap-3">
         <Link

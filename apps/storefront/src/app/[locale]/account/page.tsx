@@ -14,6 +14,7 @@ import type { Metadata } from 'next';
 import { getFormatter, getLocale, getTranslations } from 'next-intl/server';
 import { redirect } from 'next/navigation';
 
+import { getTerms } from '@/lib/features';
 import { AccountShell, type AccountSection } from '@/components/account/account-shell';
 import { NotificationPreferences } from '@/components/account/notification-preferences';
 import { TripProgress } from '@/components/account/trip-progress';
@@ -26,7 +27,6 @@ import { Link } from '@/i18n/navigation';
 import { apiFetch, getServerSession } from '@/lib/api';
 import { getPageContent } from '@/lib/content';
 import { formatMoney } from '@/lib/format';
-import { getTenantConfig } from '@/lib/tenant';
 
 /** Bookings that are over, one way or another, and leave the "next trip" race. */
 const CLOSED = new Set(['COMPLETED', 'CANCELLED']);
@@ -101,7 +101,7 @@ export default async function AccountPage({
     getPageContent('conditions', conditionsContentSchema),
     apiFetch<MyEventRequestDto[]>('/me/event-requests').catch(() => []),
   ]);
-  const tenant = getTenantConfig();
+  const terms = await getTerms();
   const consents =
     current === 'preferences'
       ? await apiFetch<MyConsentDto[]>(`/me/consents?locale=${locale}`).catch(() => [])
@@ -189,7 +189,7 @@ export default async function AccountPage({
         trips: open.length || undefined,
         documents: documents || undefined,
       }}
-      emergency={tenant.emergencyContacts[0] ?? null}
+      emergency={terms.emergencyContacts[0] ?? null}
     >
       {current === 'overview' ? (
         <>
