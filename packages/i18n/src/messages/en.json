@@ -1139,16 +1139,55 @@
         "permissions": "Permissions",
         "locales": "Currencies & languages",
         "manifest": "Manifest & feature flags",
+        "terms": "Business terms",
         "thresholds": "Approvals & thresholds",
         "security": "Security & audit"
       },
       "loadError": "Could not load this section.",
       "manifest": {
-        "readOnly": "The manifest is the fork's file (tenant/agency.config.json): it changes by a commit and a deploy, not here.",
+        "readOnly": "The manifest is the fork's file (tenant/agency.config.json): it changes by a commit and a deploy. Its business terms can also be changed on the desk, under Business terms.",
         "staffDomains": "Staff invitation domains",
         "anyDomain": "any domain",
         "flagsNote": "These are the manifest's defaults. The flags in force, and changes to them, are under Approvals & thresholds.",
-        "previewTitle": "agency.config.json · preview"
+        "previewTitle": "agency.config.json · preview",
+        "termsOverridden": "Changed on the desk, in force over the file: {list}."
+      },
+      "terms": {
+        "title": "Business terms in force",
+        "description": "Prices, policies and service terms the platform reads. A section changed on the desk replaces the manifest file's whole; every other section follows the file.",
+        "fromFile": "From the file",
+        "fromDesk": "Changed on the desk",
+        "fileValue": "The file's value",
+        "sections": {
+          "pricing": "Child bands and fees",
+          "policies": "Deposit and cancellation policies",
+          "proposals": "Custom-trip proposals",
+          "customBuilder": "Custom builder rates",
+          "concierge": "Event concierge",
+          "workerPayouts": "Worker pay office and hours",
+          "cardFeePercent": "Card surcharge (%)",
+          "emergencyContacts": "Emergency contacts"
+        },
+        "changeTitle": "Change business terms",
+        "changeDescription": "Edit a section as the manifest's JSON; each changed section is checked against the manifest's rules. A Super Admin proposes; a second Super Admin applies or rejects. One proposal waits at a time, thresholds included.",
+        "superOnly": "Only Super Admins change business terms.",
+        "json": "{section} (JSON)",
+        "fileHint": "Follows the file. Editing it makes it a desk change.",
+        "overriddenHint": "Changed on the desk, in force over the file.",
+        "invalidJson": "This is not valid JSON: {error}",
+        "backToFile": "Back to the file",
+        "changes": "Sections changed: {list}.",
+        "proposeNote": "Applied terms take effect within a minute. Bookings already made keep their frozen prices; a refund uses the cancellation scale in force on the day it is requested.",
+        "pendingElsewhere": "Version {version} is waiting under Approvals & thresholds and changes no business terms. Business terms can be proposed once it is decided.",
+        "thresholdsLink": "Open Approvals & thresholds",
+        "alsoThresholds": "It also changes thresholds, listed under Approvals & thresholds.",
+        "inForceLabel": "In force",
+        "proposedLabel": "Proposed",
+        "proposedFile": "Proposed: back to the file",
+        "pendingOther": "Applying it puts these terms in force for new prices, payment links, refunds and documents.",
+        "policyInUse": "Not saved: a package or the proposal defaults still name these policies: {list}.",
+        "refused": "Not saved: {list}",
+        "seeDetails": "(see Business terms)"
       },
       "users": {
         "title": "{count, plural, one {# user} other {# users}}",
@@ -1486,7 +1525,8 @@
           "excludesYou": "With this list on, a Super Admin signed in from {address} (your sign-in address) would be refused, and you could not apply it from here.",
           "excludesUnknown": "Your sign-in address is not known, so this list cannot be applied from this session.",
           "applyRefused": "This list would refuse your own sign-in from {address}. Add that address before applying it."
-        }
+        },
+        "termChanges": "Business terms"
       },
       "security": {
         "sessionsTitle": "Sessions and sign-in",
@@ -3417,7 +3457,9 @@
       "seatsBooking": "Choose the booking first.",
       "chooseBookings": "Choose at least one booking first.",
       "disruptionOptions": "Add at least one option first.",
-      "limit": "You can add up to {max}."
+      "limit": "You can add up to {max}.",
+      "termsJson": "Fix the JSON in {section} first.",
+      "termsChange": "Change at least one section first."
     },
     "featureOff": {
       "recruitmentPortal": {

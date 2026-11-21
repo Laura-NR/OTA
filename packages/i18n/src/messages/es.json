@@ -1139,16 +1139,55 @@
         "permissions": "Permisos",
         "locales": "Monedas e idiomas",
         "manifest": "Manifiesto y funciones",
+        "terms": "Condiciones comerciales",
         "thresholds": "Aprobaciones y umbrales",
         "security": "Seguridad y auditoría"
       },
       "loadError": "No se pudo cargar esta sección.",
       "manifest": {
-        "readOnly": "El manifiesto es el archivo de la bifurcación (tenant/agency.config.json): cambia con un commit y un despliegue, no aquí.",
+        "readOnly": "El manifiesto es el archivo de la bifurcación (tenant/agency.config.json): cambia con un commit y un despliegue. Sus condiciones comerciales también se cambian en el escritorio, en Condiciones comerciales.",
         "staffDomains": "Dominios para invitar personal",
         "anyDomain": "cualquier dominio",
         "flagsNote": "Estos son los valores por defecto del manifiesto. Las funciones vigentes, y sus cambios, están en Aprobaciones y umbrales.",
-        "previewTitle": "agency.config.json · vista previa"
+        "previewTitle": "agency.config.json · vista previa",
+        "termsOverridden": "Cambiado en el escritorio, en vigor sobre el archivo: {list}."
+      },
+      "terms": {
+        "title": "Condiciones comerciales en vigor",
+        "description": "Precios, políticas y condiciones de servicio que lee la plataforma. Una sección cambiada en el escritorio sustituye entera a la del manifiesto; las demás siguen el archivo.",
+        "fromFile": "Del archivo",
+        "fromDesk": "Cambiada en el escritorio",
+        "fileValue": "El valor del archivo",
+        "sections": {
+          "pricing": "Tramos infantiles y cargos",
+          "policies": "Políticas de depósito y cancelación",
+          "proposals": "Propuestas de viaje a medida",
+          "customBuilder": "Tarifas del constructor a medida",
+          "concierge": "Conserjería de eventos",
+          "workerPayouts": "Oficina y horario de pago a colaboradores",
+          "cardFeePercent": "Recargo por tarjeta (%)",
+          "emergencyContacts": "Contactos de emergencia"
+        },
+        "changeTitle": "Cambiar condiciones comerciales",
+        "changeDescription": "Edita una sección como el JSON del manifiesto; cada sección cambiada se comprueba con las reglas del manifiesto. Un Super Admin propone; un segundo Super Admin aplica o rechaza. Solo una propuesta espera a la vez, umbrales incluidos.",
+        "superOnly": "Solo los Super Admin cambian las condiciones comerciales.",
+        "json": "{section} (JSON)",
+        "fileHint": "Sigue el archivo. Al editarla pasa a ser un cambio del escritorio.",
+        "overriddenHint": "Cambiada en el escritorio, en vigor sobre el archivo.",
+        "invalidJson": "Esto no es un JSON válido: {error}",
+        "backToFile": "Volver al archivo",
+        "changes": "Secciones cambiadas: {list}.",
+        "proposeNote": "Las condiciones aplicadas rigen en menos de un minuto. Las reservas ya hechas conservan sus precios congelados; un reembolso usa la escala de cancelación vigente el día en que se pide.",
+        "pendingElsewhere": "La versión {version} espera en Aprobaciones y umbrales y no cambia condiciones comerciales. Podrás proponer condiciones cuando se decida.",
+        "thresholdsLink": "Abrir Aprobaciones y umbrales",
+        "alsoThresholds": "También cambia umbrales, listados en Aprobaciones y umbrales.",
+        "inForceLabel": "En vigor",
+        "proposedLabel": "Propuesto",
+        "proposedFile": "Propuesto: volver al archivo",
+        "pendingOther": "Aplicarla pone estas condiciones en vigor para nuevos precios, enlaces de pago, reembolsos y documentos.",
+        "policyInUse": "No se guardó: un paquete o los valores por defecto de las propuestas aún nombran estas políticas: {list}.",
+        "refused": "No se guardó: {list}",
+        "seeDetails": "(ver Condiciones comerciales)"
       },
       "users": {
         "title": "{count, plural, one {# usuario} other {# usuarios}}",
@@ -1486,7 +1525,8 @@
           "excludesYou": "Con esta lista activada, un Super Admin que entre desde {address} (su dirección de acceso) quedaría rechazado, y usted no podría aplicarla desde aquí.",
           "excludesUnknown": "No se conoce su dirección de acceso, así que esta lista no se puede aplicar desde esta sesión.",
           "applyRefused": "Esta lista rechazaría su propio acceso desde {address}. Añada esa dirección antes de aplicarla."
-        }
+        },
+        "termChanges": "Condiciones comerciales"
       },
       "security": {
         "sessionsTitle": "Sesiones y acceso",
@@ -3417,7 +3457,9 @@
       "seatsBooking": "Elige primero la reserva.",
       "chooseBookings": "Elige al menos una reserva primero.",
       "disruptionOptions": "Añade al menos una opción primero.",
-      "limit": "Puedes añadir hasta {max}."
+      "limit": "Puedes añadir hasta {max}.",
+      "termsJson": "Corrige primero el JSON de {section}.",
+      "termsChange": "Cambia al menos una sección primero."
     },
     "featureOff": {
       "recruitmentPortal": {

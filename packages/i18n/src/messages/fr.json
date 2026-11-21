@@ -1139,16 +1139,55 @@
         "permissions": "Permissions",
         "locales": "Devises et langues",
         "manifest": "Manifeste et fonctions",
+        "terms": "Conditions commerciales",
         "thresholds": "Approbations et seuils",
         "security": "Sécurité et audit"
       },
       "loadError": "Impossible de charger cette section.",
       "manifest": {
-        "readOnly": "Le manifeste est le fichier du fork (tenant/agency.config.json) : il change par un commit et un déploiement, pas ici.",
+        "readOnly": "Le manifeste est le fichier du fork (tenant/agency.config.json) : il change par un commit et un déploiement. Ses conditions commerciales se modifient aussi depuis le bureau, sous Conditions commerciales.",
         "staffDomains": "Domaines d'invitation du personnel",
         "anyDomain": "tout domaine",
         "flagsNote": "Ce sont les valeurs par défaut du manifeste. Les fonctions en vigueur, et leurs changements, sont sous Approbations et seuils.",
-        "previewTitle": "agency.config.json · aperçu"
+        "previewTitle": "agency.config.json · aperçu",
+        "termsOverridden": "Modifié depuis le bureau, en vigueur à la place du fichier : {list}."
+      },
+      "terms": {
+        "title": "Conditions commerciales en vigueur",
+        "description": "Prix, politiques et conditions de service que lit la plateforme. Une section modifiée depuis le bureau remplace entièrement celle du manifeste ; les autres suivent le fichier.",
+        "fromFile": "Du fichier",
+        "fromDesk": "Modifiée depuis le bureau",
+        "fileValue": "La valeur du fichier",
+        "sections": {
+          "pricing": "Tranches enfants et frais",
+          "policies": "Politiques d'acompte et d'annulation",
+          "proposals": "Propositions de voyage sur mesure",
+          "customBuilder": "Tarifs du constructeur sur mesure",
+          "concierge": "Conciergerie événements",
+          "workerPayouts": "Bureau et horaires de paie des prestataires",
+          "cardFeePercent": "Supplément carte (%)",
+          "emergencyContacts": "Contacts d'urgence"
+        },
+        "changeTitle": "Modifier les conditions commerciales",
+        "changeDescription": "Modifiez une section comme le JSON du manifeste ; chaque section modifiée est vérifiée selon les règles du manifeste. Un Super Admin propose ; un second Super Admin applique ou rejette. Une seule proposition attend à la fois, seuils compris.",
+        "superOnly": "Seuls les Super Admin modifient les conditions commerciales.",
+        "json": "{section} (JSON)",
+        "fileHint": "Suit le fichier. La modifier en fait un changement du bureau.",
+        "overriddenHint": "Modifiée depuis le bureau, en vigueur à la place du fichier.",
+        "invalidJson": "Ce n'est pas un JSON valide : {error}",
+        "backToFile": "Revenir au fichier",
+        "changes": "Sections modifiées : {list}.",
+        "proposeNote": "Les conditions appliquées prennent effet en moins d'une minute. Les réservations déjà faites gardent leurs prix figés ; un remboursement suit le barème d'annulation en vigueur le jour de la demande.",
+        "pendingElsewhere": "La version {version} attend sous Approbations et seuils et ne modifie aucune condition commerciale. Vous pourrez en proposer une fois décidée.",
+        "thresholdsLink": "Ouvrir Approbations et seuils",
+        "alsoThresholds": "Elle modifie aussi des seuils, listés sous Approbations et seuils.",
+        "inForceLabel": "En vigueur",
+        "proposedLabel": "Proposé",
+        "proposedFile": "Proposé : revenir au fichier",
+        "pendingOther": "L'appliquer met ces conditions en vigueur pour les nouveaux prix, liens de paiement, remboursements et documents.",
+        "policyInUse": "Non enregistré : un forfait ou les valeurs par défaut des propositions nomment encore ces politiques : {list}.",
+        "refused": "Non enregistré : {list}",
+        "seeDetails": "(voir Conditions commerciales)"
       },
       "users": {
         "title": "{count, plural, one {# utilisateur} other {# utilisateurs}}",
@@ -1486,7 +1525,8 @@
           "excludesYou": "Avec cette liste activée, un Super Admin connecté depuis {address} (votre adresse de connexion) serait refusé, et vous ne pourriez pas l'appliquer d'ici.",
           "excludesUnknown": "Votre adresse de connexion n'est pas connue : cette liste ne peut pas être appliquée depuis cette session.",
           "applyRefused": "Cette liste refuserait votre propre connexion depuis {address}. Ajoutez cette adresse avant de l'appliquer."
-        }
+        },
+        "termChanges": "Conditions commerciales"
       },
       "security": {
         "sessionsTitle": "Sessions et connexion",
@@ -3417,7 +3457,9 @@
       "seatsBooking": "Choisissez d'abord la réservation.",
       "chooseBookings": "Choisissez d'abord au moins une réservation.",
       "disruptionOptions": "Ajoutez d'abord au moins une option.",
-      "limit": "Vous pouvez en ajouter jusqu'à {max}."
+      "limit": "Vous pouvez en ajouter jusqu'à {max}.",
+      "termsJson": "Corrigez d'abord le JSON de {section}.",
+      "termsChange": "Modifiez d'abord au moins une section."
     },
     "featureOff": {
       "recruitmentPortal": {
