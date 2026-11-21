@@ -8,6 +8,7 @@ import type { DocumentRenderer } from '../src/documents/document-renderer';
 import type { DocumentStorage } from '../src/documents/document-storage';
 import { DocumentsService } from '../src/documents/documents.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import { fakeOperatingSettings } from './fixtures/operating-settings';
 
 const RESERVATION_ID = 'res-1';
 
@@ -140,7 +141,13 @@ describe('DocumentsService', () => {
   });
 
   it('generates a voucher, work order, and invoice', async () => {
-    const service = new DocumentsService(fakePrisma(), renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      fakePrisma(),
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
 
     const documents = await service.generate(RESERVATION_ID, OPERATOR);
 
@@ -174,7 +181,13 @@ describe('DocumentsService', () => {
       reservation: { findUnique: async () => priced },
     } as unknown as PrismaService;
     const render = vi.fn(async (_html: string) => new Uint8Array([37, 80, 68, 70]));
-    const service = new DocumentsService(prisma, { render }, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      { render },
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
 
     await service.generate(RESERVATION_ID, OPERATOR);
 
@@ -192,7 +205,13 @@ describe('DocumentsService', () => {
       },
       travelerAffidavit: { findMany: async () => [] },
     } as unknown as PrismaService;
-    const service = new DocumentsService(prisma, renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
 
     const documents = await service.generate(RESERVATION_ID, OPERATOR);
 
@@ -201,7 +220,13 @@ describe('DocumentsService', () => {
   });
 
   it('stores documents under the booking code', async () => {
-    const service = new DocumentsService(fakePrisma(), renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      fakePrisma(),
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
 
     await service.generate(RESERVATION_ID, OPERATOR);
 
@@ -212,7 +237,13 @@ describe('DocumentsService', () => {
     const prisma = {
       reservation: { findUnique: async () => null },
     } as unknown as PrismaService;
-    const service = new DocumentsService(prisma, renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
 
     await expect(service.generate('missing', OPERATOR)).rejects.toBeInstanceOf(
       NotFoundException,
@@ -220,7 +251,13 @@ describe('DocumentsService', () => {
   });
 
   it('lets an operations admin read any stored document', async () => {
-    const service = new DocumentsService(fakePrisma(), renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      fakePrisma(),
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
     await service.generate(RESERVATION_ID, OPERATOR);
 
     const result = await service.read('doc-1', OPERATOR);
@@ -238,7 +275,13 @@ describe('DocumentsService', () => {
         }),
       },
     } as unknown as PrismaService;
-    const service = new DocumentsService(prisma, renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
     const traveler: AuthUser = {
       id: 'user-traveler',
       email: 'jane@example.test',
@@ -261,7 +304,13 @@ describe('DocumentsService', () => {
         }),
       },
     } as unknown as PrismaService;
-    const service = new DocumentsService(prisma, renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
     const worker: AuthUser = {
       id: 'user-worker',
       email: 'guide@example.test',
@@ -284,7 +333,13 @@ describe('DocumentsService', () => {
         }),
       },
     } as unknown as PrismaService;
-    const service = new DocumentsService(prisma, renderer, storage, tenantConfig);
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
     const owner: AuthUser = {
       id: 'user-traveler',
       email: 'jane@example.test',

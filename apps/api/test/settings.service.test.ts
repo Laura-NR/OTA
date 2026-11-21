@@ -103,6 +103,27 @@ function fakePrisma() {
         return data;
       },
     },
+    /** The packages' policy keys, read when a proposal removes a policy. */
+    packages: [] as { depositPolicy: string | null; cancellationPolicy: string | null }[],
+    package: {
+      findMany: async ({
+        where,
+      }: {
+        where: {
+          OR: [
+            { depositPolicy: { in: string[] } },
+            { cancellationPolicy: { in: string[] } },
+          ];
+        };
+      }) =>
+        prisma.packages.filter(
+          (row) =>
+            (row.depositPolicy !== null &&
+              where.OR[0].depositPolicy.in.includes(row.depositPolicy)) ||
+            (row.cancellationPolicy !== null &&
+              where.OR[1].cancellationPolicy.in.includes(row.cancellationPolicy)),
+        ),
+    },
     $transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> =>
       work(prisma),
   };
@@ -391,5 +412,151 @@ describe('runtime feature flags on the settings (M9 D8b)', () => {
     ).toEqual(['aiAssistant']);
     expect(await refusal('aiAssistant')).toBeNull();
     expect((await service.overview()).heldOff).toEqual([]);
+  });
+});
+
+describe('business terms from the desk (docs/schema-m9-business-terms.md)', () => {
+  const STANDARD = {
+    percent: 30,
+    minDaysBeforeDeparture: 45,
+    balanceDaysBeforeDeparture: 30,
+  };
+  const SCALE = { bands: [{ fromDays: 0, keepPercent: 100, fee: 0 }] };
+  const terms = parseTenantConfig({
+    tenantId: 'vereda',
+    branding: { agencyName: 'Vereda', licenseNumber: 'MINTUR-TEST' },
+    policies: {
+      deposit: { standard: STANDARD, flexible: STANDARD },
+      cancellation: { standard: SCALE, strict: SCALE },
+    },
+    emergencyContacts: [{ label: 'Desk', phone: '+53 5555 0000' }],
+  });
+  let prisma: ReturnType<typeof fakePrisma>;
+  let service: OperatingSettingsService;
+
+  beforeEach(() => {
+    prisma = fakePrisma();
+    service = new OperatingSettingsService(prisma as unknown as PrismaService, terms);
+  });
+
+  async function apply(next: Record<string, unknown>) {
+    const values = { ...(await service.thresholds()), terms: next };
+    const proposal = await service.propose(DAYANA, { values, reason: 'New terms' });
+    await service.decide(FOUNDER, proposal.id, 'APPLY');
+    return proposal;
+  }
+
+  it('follows the file until two Super Admins apply a section, then that section only', async () => {
+    expect(await service.tenantInForce()).toEqual(terms);
+    const contacts = [{ label: 'Night line', phone: '+53 5555 0101' }];
+    const proposal = await apply({ emergencyContacts: contacts, cardFeePercent: 2 });
+    expect(proposal).toMatchObject({
+      changes: [],
+      termChanges: ['cardFeePercent', 'emergencyContacts'],
+    });
+    expect(prisma.audits.map((entry) => entry.metadata)).toEqual([
+      expect.objectContaining({ termChanges: ['cardFeePercent', 'emergencyContacts'] }),
+      expect.objectContaining({ termChanges: ['cardFeePercent', 'emergencyContacts'] }),
+    ]);
+
+    const inForce = await service.tenantInForce();
+    expect(inForce.emergencyContacts).toEqual(contacts);
+    expect(inForce.payments.cardFeePercent).toBe(2);
+    expect(inForce.policies).toEqual(terms.policies);
+    const overview = await service.overview();
+    expect(overview.terms.file).toMatchObject({
+      emergencyContacts: terms.emergencyContacts,
+    });
+    expect(overview.terms.inForce).toMatchObject({
+      emergencyContacts: contacts,
+      cardFeePercent: 2,
+    });
+  });
+
+  it('keeps the terms in force when a proposal leaves them out, and goes back to the file on {}', async () => {
+    await apply({ cardFeePercent: 2 });
+    const { terms: _omitted, ...thresholds } = await service.thresholds();
+    const kept = await service.propose(DAYANA, {
+      values: { ...thresholds, amberPercent: 80 },
+      reason: 'Thresholds only',
+    });
+    expect(kept).toMatchObject({ changes: ['amberPercent'], termChanges: [] });
+    await service.decide(FOUNDER, kept.id, 'APPLY');
+    expect((await service.tenantInForce()).payments.cardFeePercent).toBe(2);
+
+    await apply({});
+    expect(await service.tenantInForce()).toEqual(terms);
+  });
+
+  it('refuses a section the manifest schema refuses, naming where, and a section that is not editable', async () => {
+    const current = await service.thresholds();
+    const refusal = await service
+      .propose(DAYANA, {
+        values: {
+          ...current,
+          terms: {
+            cardFeePercent: 25,
+            policies: { cancellation: { standard: { bands: [] } } },
+          },
+        },
+        reason: 'Bad terms',
+      })
+      .catch((error: UnprocessableEntityException) => error.getResponse());
+    expect(refusal).toMatchObject({
+      issues: ['TERMS_INVALID'],
+      termErrors: [
+        expect.objectContaining({ section: 'cardFeePercent' }),
+        expect.objectContaining({
+          section: 'policies',
+          path: 'cancellation.standard.bands',
+        }),
+      ],
+    });
+    await expect(
+      service.propose(DAYANA, {
+        values: { ...current, terms: { bankTransfer: { iban: 'X' } } as never },
+        reason: 'Not editable',
+      }),
+    ).rejects.toBeInstanceOf(UnprocessableEntityException);
+    expect(prisma.rows).toHaveLength(0);
+  });
+
+  it('refuses to remove a policy a package or the proposal defaults still name, and allows an unused one', async () => {
+    prisma.packages.push({ depositPolicy: 'flexible', cancellationPolicy: null });
+    const current = await service.thresholds();
+    const refusal = await service
+      .propose(DAYANA, {
+        values: {
+          ...current,
+          terms: {
+            policies: {
+              deposit: { standard: STANDARD },
+              cancellation: { strict: SCALE },
+            },
+          },
+        },
+        reason: 'Fewer policies',
+      })
+      .catch((error: UnprocessableEntityException) => error.getResponse());
+    // `flexible` is a package's; `standard` cancellation is the proposals' default.
+    expect(refusal).toMatchObject({ issues: ['POLICY_IN_USE'] });
+    expect((refusal as { policies: string[] }).policies.sort()).toEqual([
+      'flexible',
+      'standard',
+    ]);
+
+    const allowed = await service.propose(DAYANA, {
+      values: {
+        ...current,
+        terms: {
+          policies: {
+            deposit: { standard: STANDARD, flexible: STANDARD },
+            cancellation: { standard: SCALE },
+          },
+        },
+      },
+      reason: 'Drop the unused strict scale',
+    });
+    expect(allowed.termChanges).toEqual(['policies']);
   });
 });

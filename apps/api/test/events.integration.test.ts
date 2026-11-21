@@ -85,18 +85,19 @@ describe.skipIf(!runIntegration)(
           read: async (key: string) => stored.get(key)!,
         },
         tenant,
+        fakeOperatingSettings({}, tenant),
       );
       events = new EventsService(
         prisma as unknown as PrismaService,
         tenant,
-        fakeOperatingSettings({ conciergeAnswerHours: 24 }),
+        fakeOperatingSettings({ conciergeAnswerHours: 24 }, tenant),
         storage,
       );
       requests = new EventRequestsService(
         prisma as unknown as PrismaService,
         mailer,
         tenant,
-        fakeOperatingSettings(),
+        fakeOperatingSettings({}, tenant),
         documents,
       );
       const make = async (role: AuthUser['role'], email: string) => {
@@ -479,6 +480,7 @@ describe.skipIf(!runIntegration)(
         tenant,
         { render: async () => new TextEncoder().encode('%PDF-test') },
         new InMemoryObjectStorage(),
+        fakeOperatingSettings({}, tenant),
       );
       const trip = (overrides: Record<string, unknown>) =>
         updateCustomRequestSchema.parse({

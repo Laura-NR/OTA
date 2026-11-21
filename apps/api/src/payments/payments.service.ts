@@ -184,6 +184,8 @@ export class PaymentsService {
       );
     }
 
+    // The deposit policy and the card surcharge as the desk set them (M9 business terms).
+    const terms = await this.settings.tenantInForce();
     let schedule: ScheduledInstalment[] | null = null;
     const plan = input.plan ?? 'FULL';
     const policyKey = reservation.package?.depositPolicy ?? null;
@@ -191,7 +193,7 @@ export class PaymentsService {
       schedule = buildSchedule({
         total: Number(reservation.totalAmount),
         plan,
-        policy: depositPolicyFor(this.tenant, policyKey),
+        policy: depositPolicyFor(terms, policyKey),
         departure: reservation.startDate,
         now: new Date(),
         windowHours: (await this.settings.thresholds()).paymentWindowHours,
@@ -207,7 +209,7 @@ export class PaymentsService {
     const amount = Number(due?.amount ?? schedule![0]!.amount);
     const kind = due?.kind ?? schedule![0]!.kind;
     const fee =
-      input.rail === 'CARD' ? cardFee(amount, this.tenant.payments.cardFeePercent) : 0;
+      input.rail === 'CARD' ? cardFee(amount, terms.payments.cardFeePercent) : 0;
 
     const intent = await this.providers[input.rail].createIntent({
       reference: reservation.bookingCode,

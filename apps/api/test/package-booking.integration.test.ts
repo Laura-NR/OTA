@@ -83,8 +83,15 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
     const texts = new LegalTextsService(legal);
     const affidavits = new AffidavitsService(db, texts, new InMemoryObjectStorage());
     const consents = new ConsentsService(db, texts);
-    bookings = new PackageBookingService(db, affidavits, consents, tenant, key);
-    travelers = new TravelersService(db, tenant, key);
+    bookings = new PackageBookingService(
+      db,
+      affidavits,
+      consents,
+      tenant,
+      key,
+      fakeOperatingSettings({}, tenant),
+    );
+    travelers = new TravelersService(db, tenant, key, fakeOperatingSettings({}, tenant));
     me = new MeService(
       db,
       {} as PaymentsService,

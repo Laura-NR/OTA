@@ -107,7 +107,7 @@ function setup(trips: Trip[]) {
     },
     tenant,
     new NoopReminderScheduler(),
-    fakeOperatingSettings(),
+    fakeOperatingSettings({}, tenant),
     { emailReference: async () => null } as unknown as CurrenciesService,
   );
   const scanAt = (at: Date) => {
@@ -225,7 +225,7 @@ describe('E-Invoice with a display currency (M9 C7b)', () => {
       },
       depositTenant,
       new NoopReminderScheduler(),
-      fakeOperatingSettings(),
+      fakeOperatingSettings({}, depositTenant),
       {
         emailReference: async (...args: unknown[]) => {
           asked.push(args);

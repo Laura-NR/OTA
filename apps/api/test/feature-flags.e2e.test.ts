@@ -6,6 +6,7 @@ import {
   type FeatureFlag,
   type FeatureFlagValues,
 } from '@ota/domain';
+import { parseBusinessTermsOverlay, termsInForce, type TenantConfig } from '@ota/config';
 import request from 'supertest';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
@@ -13,6 +14,7 @@ import { AppModule } from '../src/app.module';
 import { AuthService } from '../src/auth/auth.service';
 import { PrismaService } from '../src/prisma/prisma.service';
 import { OperatingSettingsService } from '../src/settings/operating-settings.service';
+import { TENANT_CONFIG } from '../src/tenant/tenant.tokens';
 import {
   fakeOperatingSettings,
   withNoSettingsVersion,
@@ -34,12 +36,16 @@ describe('runtime feature flags (GET /tenant/config and the gated routes)', () =
   let app: INestApplication;
   let flags: FeatureFlagValues;
   let role: string | null;
+  let terms: Record<string, unknown>;
+  let tenant: TenantConfig;
 
   beforeAll(async () => {
-    const values = () => ({ ...DEFAULT_OPERATING_THRESHOLDS, ...flags });
+    const values = () => ({ ...DEFAULT_OPERATING_THRESHOLDS, ...flags, terms });
     const settings = Object.assign(fakeOperatingSettings(), {
       thresholds: async () => values(),
       features: async () => featureFlagsOf(values()),
+      tenantInForce: async () =>
+        termsInForce(tenant, parseBusinessTermsOverlay(terms).overlay),
     });
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
@@ -69,12 +75,14 @@ describe('runtime feature flags (GET /tenant/config and the gated routes)', () =
             : null,
       })
       .compile();
+    tenant = moduleRef.get<TenantConfig>(TENANT_CONFIG);
     app = moduleRef.createNestApplication();
     await app.init();
   });
 
   beforeEach(() => {
     flags = featureFlagsOf(DEFAULT_OPERATING_THRESHOLDS);
+    terms = {};
     role = null;
   });
 
@@ -87,6 +95,20 @@ describe('runtime feature flags (GET /tenant/config and the gated routes)', () =
     const response = await request(app.getHttpServer()).get('/tenant/config');
     expect(response.status).toBe(200);
     expect(response.body.features).toEqual(flags);
+  });
+
+  // docs/schema-m9-business-terms.md B6a
+  it('serves the business terms in force to the public, without the worker pay office', async () => {
+    const contacts = [{ label: 'Night line', phone: '+53 5555 0101' }];
+    terms = { emergencyContacts: contacts, cardFeePercent: 1.5 };
+    const response = await request(app.getHttpServer()).get('/tenant/config');
+    expect(response.status).toBe(200);
+    expect(response.body.terms).toMatchObject({
+      emergencyContacts: contacts,
+      cardFeePercent: 1.5,
+      pricing: JSON.parse(JSON.stringify(tenant.pricing)),
+    });
+    expect(response.body.terms).not.toHaveProperty('workerPayouts');
   });
 
   it('refuses a public application while the recruitment portal is off', async () => {

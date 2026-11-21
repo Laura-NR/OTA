@@ -1040,10 +1040,10 @@ describe("the worker app's earnings (W-Earnings)", () => {
         },
       },
     };
-    const settings = fakeOperatingSettings({
-      reliabilityFloorPercent: 85,
-      reliabilityMinAnswered: 5,
-    });
+    const settings = fakeOperatingSettings(
+      { reliabilityFloorPercent: 85, reliabilityMinAnswered: 5 },
+      TENANT,
+    );
     return new WorkerService(
       prisma as unknown as PrismaService,
       settings,

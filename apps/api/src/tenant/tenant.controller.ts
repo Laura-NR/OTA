@@ -1,5 +1,10 @@
 import { Controller, Get, Inject } from '@nestjs/common';
-import type { TenantConfig } from '@ota/config';
+import {
+  businessTermsOf,
+  publicBusinessTerms,
+  type PublicBusinessTerms,
+  type TenantConfig,
+} from '@ota/config';
 
 import { Public } from '../auth/public.decorator';
 import { OperatingSettingsService } from '../settings/operating-settings.service';
@@ -13,12 +18,19 @@ export interface PublicTenantConfig {
   theme: TenantConfig['theme'];
   features: TenantConfig['features'];
   destinations: TenantConfig['destinations'];
+  /**
+   * The business terms in force for travelers' pages
+   * (`docs/schema-m9-business-terms.md` B6a): the file with the desk's applied
+   * overrides, without the worker pay office and hours.
+   */
+  terms: PublicBusinessTerms;
 }
 
 /**
  * The public agency manifest consumed by the web/mobile clients to brand
  * themselves and toggle modules. Contains no secrets. The features are the
- * flags in force: the manifest's, or an applied settings version's (M9 D8b).
+ * flags in force: the manifest's, or an applied settings version's (M9 D8b);
+ * the terms likewise (business terms, B6a).
  */
 @Controller('tenant')
 export class TenantController {
@@ -38,6 +50,7 @@ export class TenantController {
       theme: this.tenant.theme,
       features: await this.settings.features(),
       destinations: this.tenant.destinations,
+      terms: publicBusinessTerms(businessTermsOf(await this.settings.tenantInForce())),
     };
   }
 }

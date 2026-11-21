@@ -11,6 +11,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { AuthUser } from '../src/common/auth/auth-user';
 import { ProposalsService } from '../src/proposals/proposals.service';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import { OperatingSettingsService } from '../src/settings/operating-settings.service';
 
 // Prisma Client auto-loads packages/db/.env, so require an explicit opt-in.
 const runIntegration = process.env.RUN_DB_INTEGRATION === '1';
@@ -79,6 +80,7 @@ describe.skipIf(!runIntegration)('custom proposals (live Postgres)', () => {
         },
       },
       storage,
+      new OperatingSettingsService(prisma as unknown as PrismaService, tenant),
     );
 
     const user = await prisma.user.create({

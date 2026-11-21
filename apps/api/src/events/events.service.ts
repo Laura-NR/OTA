@@ -190,6 +190,7 @@ export class EventsService {
   }
 
   async create(actor: AuthUser, input: EventWriteRequest): Promise<EventDto> {
+    const { concierge } = await this.settings.tenantInForce();
     await this.assertHoldCasa(input);
     const slug = await this.uniqueSlug(slugify(input.name, 'event'));
     const created = await this.prisma.$transaction(async (tx) => {
@@ -211,7 +212,7 @@ export class EventsService {
               name: category.name,
               description: category.description,
               pricePerSeat: category.pricePerSeat,
-              currency: this.tenant.concierge.currency,
+              currency: concierge.currency,
               position,
             })),
           },
@@ -773,6 +774,7 @@ export class EventsService {
   }
 
   private async writeCategories(tx: Tx, eventId: string, input: EventWriteRequest) {
+    const { concierge } = await this.settings.tenantInForce();
     for (const [position, category] of input.categories.entries()) {
       const data = {
         kind: category.kind,
@@ -785,7 +787,7 @@ export class EventsService {
         await tx.eventSeatCategory.update({ where: { id: category.id }, data });
       } else {
         await tx.eventSeatCategory.create({
-          data: { eventId, currency: this.tenant.concierge.currency, ...data },
+          data: { eventId, currency: concierge.currency, ...data },
         });
       }
     }

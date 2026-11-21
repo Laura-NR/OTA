@@ -3,13 +3,20 @@ import {
   ForbiddenException,
   Inject,
   Injectable,
+  Logger,
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import type { TenantConfig } from '@ota/config';
+import {
+  businessTermsOf,
+  parseBusinessTermsOverlay,
+  termsInForce,
+  type TenantConfig,
+} from '@ota/config';
 import { Prisma } from '@ota/db';
 import {
   DEFAULT_OPERATING_THRESHOLDS,
+  changedTermSections,
   changedThresholds,
   dispatchTimerPolicy,
   featureFlagsOf,
@@ -18,6 +25,7 @@ import {
   settingsDecisionRefusal,
   superAdminIpRefused,
   thresholdsIssues,
+  type BusinessTermsOverlay,
   type DispatchTimers,
   type FeatureFlag,
   type FeatureFlagValues,
@@ -54,6 +62,15 @@ export const FEATURE_OFF_CODE = 'FEATURE_OFF';
  * (`docs/schema-m9-ip-allowlist.md` I4).
  */
 export const IP_ALLOWLIST_EXCLUDES_YOU_CODE = 'IP_ALLOWLIST_EXCLUDES_YOU';
+
+/**
+ * The 422 issues of business terms that cannot be saved
+ * (`docs/schema-m9-business-terms.md`): a section fails the manifest's schema,
+ * or it removes a deposit or cancellation policy a package or the proposal
+ * defaults still name.
+ */
+export const TERMS_INVALID = 'TERMS_INVALID';
+export const POLICY_IN_USE = 'POLICY_IN_USE';
 
 const PERSON = { select: { fullName: true, email: true } } as const;
 
@@ -96,6 +113,7 @@ function isUniqueClash(error: unknown): boolean {
  */
 @Injectable()
 export class OperatingSettingsService {
+  private readonly logger = new Logger(OperatingSettingsService.name);
   private cache: { at: number; current: Current } | null = null;
 
   constructor(
@@ -118,6 +136,26 @@ export class OperatingSettingsService {
   /** The thresholds in force now. */
   async thresholds(): Promise<OperatingThresholds> {
     return (await this.current()).values;
+  }
+
+  /**
+   * The manifest with the business terms in force
+   * (`docs/schema-m9-business-terms.md` B3a, B6a): each applied section in place
+   * of the file's. Read the editable sections (pricing, policies, proposals,
+   * the custom builder, concierge, worker payouts, the card surcharge and the
+   * emergency contacts) through this, never from `TENANT_CONFIG`. A stored
+   * section the manifest schema no longer accepts is left to the file.
+   */
+  async tenantInForce(): Promise<TenantConfig> {
+    const { overlay, issues } = parseBusinessTermsOverlay(
+      (await this.thresholds()).terms,
+    );
+    if (issues.length > 0) {
+      this.logger.warn(
+        `Applied business terms left to the file: ${[...new Set(issues.map((issue) => issue.section))].join(', ')}`,
+      );
+    }
+    return termsInForce(this.tenant, overlay);
   }
 
   /**
@@ -168,6 +206,15 @@ export class OperatingSettingsService {
       appliedByName: current.appliedByName,
       pending: pending ? this.toVersion(pending, current.values) : null,
       heldOff: [...this.heldOff],
+      terms: {
+        file: businessTermsOf(this.tenant),
+        inForce: businessTermsOf(
+          termsInForce(
+            this.tenant,
+            parseBusinessTermsOverlay(current.values.terms).overlay,
+          ),
+        ),
+      },
       ...(actor ? { signInAddress: actor.signInAddress ?? null } : {}),
     };
   }
@@ -190,13 +237,21 @@ export class OperatingSettingsService {
     input: ProposeSettingsRequest,
   ): Promise<SettingsVersionDto> {
     const current = await this.current(true);
-    const issues = thresholdsIssues(input.values, current.values);
+    const proposed: OperatingThresholds = {
+      ...input.values,
+      terms: input.values.terms ?? current.values.terms,
+    };
+    const issues = thresholdsIssues(proposed, current.values);
     if (issues.length > 0) {
       throw new UnprocessableEntityException({
         message: `The proposal cannot be saved: ${issues.join(', ')}`,
         issues,
       });
     }
+    const values: OperatingThresholds = {
+      ...proposed,
+      terms: await this.checkedTerms(proposed.terms, current.values.terms),
+    };
     try {
       const row = await this.prisma.$transaction(async (tx) => {
         const latest = await tx.operatingSettings.findFirst({
@@ -206,7 +261,7 @@ export class OperatingSettingsService {
         const created = await tx.operatingSettings.create({
           data: {
             version: (latest?.version ?? 0) + 1,
-            values: input.values,
+            values: values as unknown as Prisma.InputJsonValue,
             reason: input.reason,
             proposedById: actor.id,
           },
@@ -220,7 +275,8 @@ export class OperatingSettingsService {
             entityId: created.id,
             metadata: {
               version: created.version,
-              changes: changedThresholds(current.values, input.values),
+              changes: changedThresholds(current.values, values),
+              termChanges: changedTermSections(current.values.terms, values.terms),
               reason: input.reason,
             },
           },
@@ -279,6 +335,7 @@ export class OperatingSettingsService {
           issues,
         });
       }
+      await this.checkedTerms(values.terms, current.values.terms);
       const address = actor.signInAddress ?? null;
       if (
         superAdminIpRefused({
@@ -318,12 +375,84 @@ export class OperatingSettingsService {
           metadata: {
             version: row.version,
             changes: changedThresholds(current.values, values),
+            termChanges: changedTermSections(current.values.terms, values.terms),
           },
         },
       });
     });
     this.cache = null;
     return this.overview(actor);
+  }
+
+  /**
+   * The proposed business terms as stored, once each changed section passes
+   * the manifest's schema and no deposit or cancellation policy still named
+   * by a package or the proposal defaults goes away (422 otherwise). Sections
+   * the proposal leaves as they are in force are not re-checked.
+   */
+  private async checkedTerms(
+    next: BusinessTermsOverlay,
+    current: BusinessTermsOverlay,
+  ): Promise<BusinessTermsOverlay> {
+    const changed = changedTermSections(current, next);
+    if (changed.length === 0) return next;
+    const { overlay, issues } = parseBusinessTermsOverlay(next);
+    if (issues.length > 0) {
+      throw new UnprocessableEntityException({
+        statusCode: 422,
+        message: `The business terms cannot be saved: ${issues
+          .map(
+            (issue) =>
+              `${issue.section}${issue.path ? `.${issue.path}` : ''}: ${issue.message}`,
+          )
+          .join('; ')}`,
+        issues: [TERMS_INVALID],
+        termErrors: issues,
+      });
+    }
+    const before = termsInForce(this.tenant, parseBusinessTermsOverlay(current).overlay);
+    const after = termsInForce(this.tenant, overlay);
+    const removed = (kind: 'deposit' | 'cancellation') =>
+      Object.keys(before.policies[kind]).filter((key) => !(key in after.policies[kind]));
+    const removedDeposit = removed('deposit');
+    const removedCancellation = removed('cancellation');
+    if (removedDeposit.length + removedCancellation.length > 0) {
+      const packages = await this.prisma.package.findMany({
+        where: {
+          OR: [
+            { depositPolicy: { in: removedDeposit } },
+            { cancellationPolicy: { in: removedCancellation } },
+          ],
+        },
+        select: { depositPolicy: true, cancellationPolicy: true },
+      });
+      const named = new Set<string>([
+        ...packages.flatMap((row) => [
+          ...(row.depositPolicy && removedDeposit.includes(row.depositPolicy)
+            ? [row.depositPolicy]
+            : []),
+          ...(row.cancellationPolicy &&
+          removedCancellation.includes(row.cancellationPolicy)
+            ? [row.cancellationPolicy]
+            : []),
+        ]),
+        ...[after.proposals.defaultDepositPolicy].filter(
+          (key): key is string => key !== null && removedDeposit.includes(key),
+        ),
+        ...[after.proposals.defaultCancellationPolicy].filter(
+          (key): key is string => key !== null && removedCancellation.includes(key),
+        ),
+      ]);
+      if (named.size > 0) {
+        throw new UnprocessableEntityException({
+          statusCode: 422,
+          message: `These policies are still in use and cannot be removed: ${[...named].join(', ')}`,
+          issues: [POLICY_IN_USE],
+          policies: [...named],
+        });
+      }
+    }
+    return overlay as BusinessTermsOverlay;
   }
 
   private async current(fresh = false): Promise<Current> {
@@ -372,6 +501,7 @@ export class OperatingSettingsService {
       decidedAt: row.decidedAt ? row.decidedAt.toISOString() : null,
       createdAt: row.createdAt.toISOString(),
       changes: changedThresholds(current, values),
+      termChanges: changedTermSections(current.terms, values.terms),
     };
   }
 }

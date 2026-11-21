@@ -9,7 +9,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { TenantConfig } from '@ota/config';
+import type { PricingConfig, TenantConfig } from '@ota/config';
 import type { Prisma } from '@ota/db';
 import {
   isPriceLocked,
@@ -35,6 +35,7 @@ import type {
 import type { AuthUser } from '../common/auth/auth-user';
 import { PrismaService } from '../prisma/prisma.service';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
+import { OperatingSettingsService } from '../settings/operating-settings.service';
 import { claimDepartureSeats, claimPackageChoices } from './departure-seats';
 import { pricePackageChoice, priceLineRows } from './package-pricing';
 import { PASSPORT_KEY } from './travelers.tokens';
@@ -181,6 +182,7 @@ export class TravelersService {
     private readonly prisma: PrismaService,
     @Inject(TENANT_CONFIG) private readonly tenant: TenantConfig,
     @Inject(PASSPORT_KEY) private readonly passportKey: Buffer | null,
+    private readonly settings: OperatingSettingsService,
   ) {}
 
   async getParty(reservationId: string): Promise<ReservationPartyDto> {
@@ -257,13 +259,18 @@ export class TravelersService {
       ? this.requireKey()
       : null;
 
-    const price = this.reprice(row, {
-      tierId: input.tierId,
-      departureId: input.departureId,
-      travelers: input.travelers,
-      singleRooms: input.rooms.filter((room) => room.capacity === 1).length,
-      extras: extraInputs(row.extras),
-    });
+    const { pricing } = await this.settings.tenantInForce();
+    const price = this.reprice(
+      row,
+      {
+        tierId: input.tierId,
+        departureId: input.departureId,
+        travelers: input.travelers,
+        singleRooms: input.rooms.filter((room) => room.capacity === 1).length,
+        extras: extraInputs(row.extras),
+      },
+      pricing,
+    );
 
     const roomIds = input.rooms.map(() => randomUUID());
     const travelerIds = input.travelers.map((traveler) => traveler.id ?? randomUUID());
@@ -409,7 +416,12 @@ export class TravelersService {
     }
 
     const choice = storedChoice(row);
-    const price = this.reprice(row, { ...choice, extras: [...choice.extras, extra] })!;
+    const { pricing } = await this.settings.tenantInForce();
+    const price = this.reprice(
+      row,
+      { ...choice, extras: [...choice.extras, extra] },
+      pricing,
+    )!;
     // The new extra prices last, so its amount is the last extra line.
     const amount = price.lines.filter((line) => line.kind === 'EXTRA').at(-1)!.amount;
 
@@ -472,10 +484,12 @@ export class TravelersService {
     }
 
     const remaining = row.extras.filter((extra) => extra.id !== extraId);
-    const price = this.reprice(row, {
-      ...storedChoice(row),
-      extras: extraInputs(remaining),
-    })!;
+    const { pricing } = await this.settings.tenantInForce();
+    const price = this.reprice(
+      row,
+      { ...storedChoice(row), extras: extraInputs(remaining) },
+      pricing,
+    )!;
 
     await this.prisma.$transaction(async (tx) => {
       await tx.reservationExtra.delete({ where: { id: extraId } });
@@ -604,7 +618,11 @@ export class TravelersService {
    * price: a custom trip, or a locked booking priced before M2 (no lines).
    * A locked booking whose lines would move is refused.
    */
-  private reprice(row: PricingRow, choice: PricingChoice): BookingPrice | null {
+  private reprice(
+    row: PricingRow,
+    choice: PricingChoice,
+    pricing: PricingConfig,
+  ): BookingPrice | null {
     if (!row.package) {
       return null;
     }
@@ -626,7 +644,7 @@ export class TravelersService {
         singleRooms: choice.singleRooms,
         extras: choice.extras,
       },
-      this.tenant.pricing,
+      pricing,
     );
 
     if (!isPriceLocked(row.status as ReservationStatus)) {

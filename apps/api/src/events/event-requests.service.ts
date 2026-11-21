@@ -110,6 +110,7 @@ export class EventRequestsService {
     actor: AuthUser,
     input: CreateEventRequestRequest,
   ): Promise<CreateEventRequestResultDto> {
+    const { concierge } = await this.settings.tenantInForce();
     const now = new Date();
     const event = await this.prisma.event.findFirst({
       where: { slug: input.eventSlug, status: 'PUBLISHED' },
@@ -135,7 +136,7 @@ export class EventRequestsService {
         })),
       },
       choice,
-      this.tenant.concierge.maxSeats,
+      concierge.maxSeats,
       now,
     );
     if (issues.length > 0) {
@@ -252,7 +253,7 @@ export class EventRequestsService {
               reservationId: input.reservationId ?? null,
               locale: input.locale ?? null,
               notes: input.notes ?? null,
-              currency: this.tenant.concierge.currency,
+              currency: concierge.currency,
             },
           });
           await tx.auditLog.create({
@@ -375,6 +376,7 @@ export class EventRequestsService {
   }
 
   async get(id: string): Promise<EventRequestDetailDto> {
+    const { concierge } = await this.settings.tenantInForce();
     const [row, answerHours] = await Promise.all([this.load(id), this.answerHours()]);
     const bookings = row.reservationId
       ? []
@@ -407,7 +409,7 @@ export class EventRequestsService {
       notes: row.notes,
       locale: row.locale,
       indicativePricePerSeat: decimal(row.category.pricePerSeat),
-      feePerSeatDefault: this.tenant.concierge.feePerSeat,
+      feePerSeatDefault: concierge.feePerSeat,
       pricePerSeat: decimal(row.pricePerSeat),
       feePerSeat: decimal(row.feePerSeat),
       total,
@@ -480,6 +482,7 @@ export class EventRequestsService {
     id: string,
     input: ConfirmEventRequestRequest,
   ): Promise<EventRequestDetailDto> {
+    const { concierge } = await this.settings.tenantInForce();
     const row = await this.load(id);
     this.assertMove(row, 'CONFIRMED');
     const reservationId = row.reservationId ?? input.reservationId ?? null;
@@ -510,7 +513,7 @@ export class EventRequestsService {
 
     const now = new Date();
     const tickets = this.tickets(row);
-    const fee = this.tenant.concierge.feePerSeat;
+    const fee = concierge.feePerSeat;
     const charges = ticketCharges(tickets, input.pricePerSeat, fee);
     const locked = isPriceLocked(booking.status as ReservationStatus);
     const label = `${row.event.name} · ${row.category.name}`;
@@ -563,7 +566,7 @@ export class EventRequestsService {
         ]);
         dueAt = ticketInstalmentDueAt(
           now,
-          this.tenant.concierge.ticketPaymentDays,
+          concierge.ticketPaymentDays,
           balance?.dueAt ?? null,
         );
         await tx.paymentInstalment.create({

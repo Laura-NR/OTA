@@ -412,7 +412,7 @@ describe('DisruptionsService', () => {
       {} as AdvisoriesService,
       mailer,
       tenant,
-      fakeOperatingSettings(),
+      fakeOperatingSettings({}, tenant),
     );
   });
 

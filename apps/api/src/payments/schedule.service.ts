@@ -152,7 +152,10 @@ export class ScheduleService {
       .filter((refund) => refund.status === 'SENT')
       .reduce((sum, refund) => sum + Number(refund.amount), 0);
 
-    const thresholds = await this.settings.thresholds();
+    const [thresholds, tenant] = await Promise.all([
+      this.settings.thresholds(),
+      this.settings.tenantInForce(),
+    ]);
     return {
       reservationId: row.id,
       currency: row.totalCurrency,
@@ -162,12 +165,12 @@ export class ScheduleService {
       instalments: row.instalments.map(toInstalmentDto),
       options:
         row.instalments.length === 0 && CHOOSABLE.includes(row.status)
-          ? this.options(row, thresholds.paymentWindowHours)
+          ? this.options(row, thresholds.paymentWindowHours, tenant)
           : null,
       nextInstalmentId:
         row.instalments.find((instalment) => instalment.status === 'DUE')?.id ?? null,
       windowHours: thresholds.paymentWindowHours,
-      cardFeePercent: this.tenant.payments.cardFeePercent,
+      cardFeePercent: tenant.payments.cardFeePercent,
       receipts: row.payments.map((receipt) => ({
         ...toReceiptDto(receipt),
         reference: receipt.gatewayTxId,
@@ -238,9 +241,13 @@ export class ScheduleService {
   }
 
   /** Deposit or full, as the first link would build them now. */
-  private options(row: ScheduleRow, windowHours: number): PaymentScheduleDto['options'] {
+  private options(
+    row: ScheduleRow,
+    windowHours: number,
+    tenant: TenantConfig,
+  ): PaymentScheduleDto['options'] {
     const total = Number(row.totalAmount);
-    const policy = depositPolicyFor(this.tenant, row.package?.depositPolicy);
+    const policy = depositPolicyFor(tenant, row.package?.depositPolicy);
     const deposit = buildSchedule({
       total,
       plan: 'DEPOSIT',

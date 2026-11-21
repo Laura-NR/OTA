@@ -59,6 +59,7 @@ import { MAILER } from '../email/email.module';
 import { PrismaService } from '../prisma/prisma.service';
 import { OBJECT_STORAGE } from '../storage/storage.module';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
+import { OperatingSettingsService } from '../settings/operating-settings.service';
 
 const PROPOSAL_INCLUDE = {
   request: {
@@ -303,14 +304,15 @@ export class ProposalsService {
     @Inject(TENANT_CONFIG) private readonly tenant: TenantConfig,
     @Inject(DOCUMENT_RENDERER) private readonly renderer: DocumentRenderer,
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
+    private readonly settings: OperatingSettingsService,
   ) {}
 
   /**
    * The designed builder's transport and stay styles are the tenant's
    * (`customBuilder` in the manifest); a key it does not offer is refused.
    */
-  private assertBuilderChoices(input: CreateCustomRequestRequest): void {
-    const builder = this.tenant.customBuilder;
+  private async assertBuilderChoices(input: CreateCustomRequestRequest): Promise<void> {
+    const builder = (await this.settings.tenantInForce()).customBuilder;
     const stays = input.route.flatMap((stop) => (stop.stay ? [stop.stay] : []));
     if (!input.transport && stays.length === 0) {
       return;
@@ -386,7 +388,7 @@ export class ProposalsService {
     actor: AuthUser,
     input: CreateCustomRequestRequest,
   ): Promise<CreateCustomRequestResultDto> {
-    this.assertBuilderChoices(input);
+    await this.assertBuilderChoices(input);
     const ids = await this.activeItemIds(input);
     const payload = customRequestPayload(input, ids);
 
@@ -465,7 +467,7 @@ export class ProposalsService {
     if (!owned) {
       throw new NotFoundException(`Proposal ${proposalId} not found`);
     }
-    this.assertBuilderChoices(input);
+    await this.assertBuilderChoices(input);
     const ids = await this.activeItemIds(input);
     const payload = customRequestPayload(input, ids);
 
@@ -639,6 +641,7 @@ export class ProposalsService {
     proposalId: string,
     input: CreateProposalVersionRequest,
   ): Promise<ProposalDto> {
+    const { proposals: proposalTerms } = await this.settings.tenantInForce();
     const proposal = await this.prisma.proposal.findUnique({
       where: { id: proposalId },
       include: {
@@ -681,7 +684,7 @@ export class ProposalsService {
     const version = proposal.currentVersion + 1;
     const validUntil = input.validUntil
       ? endOfUtcDay(input.validUntil)
-      : new Date(Date.now() + this.tenant.proposals.validityDays * DAY_MS);
+      : new Date(Date.now() + proposalTerms.validityDays * DAY_MS);
     const lines = input.lines.map((line, position) => ({
       kind: line.kind,
       unit: line.unit,
@@ -716,11 +719,11 @@ export class ProposalsService {
       ...(input.notes ? { notes: input.notes } : {}),
     });
     const terms = {
-      depositPolicy: this.tenant.proposals.defaultDepositPolicy,
-      cancellationPolicy: this.tenant.proposals.defaultCancellationPolicy,
-      planningFee: this.tenant.proposals.planningFee,
-      validityDays: this.tenant.proposals.validityDays,
-      responseHours: this.tenant.proposals.responseHours,
+      depositPolicy: proposalTerms.defaultDepositPolicy,
+      cancellationPolicy: proposalTerms.defaultCancellationPolicy,
+      planningFee: proposalTerms.planningFee,
+      validityDays: proposalTerms.validityDays,
+      responseHours: proposalTerms.responseHours,
     };
 
     const created = await this.prisma.$transaction(async (tx) => {
@@ -852,6 +855,7 @@ export class ProposalsService {
     portalUrl: string;
     locale: string | null;
   }): Promise<EmailAttachment | null> {
+    const { proposals: terms, emergencyContacts } = await this.settings.tenantInForce();
     try {
       const html = renderProposalHtml(
         {
@@ -878,7 +882,7 @@ export class ProposalsService {
           currency: input.currency,
           total: input.total.toFixed(2),
           perPerson: input.perPerson,
-          planningFee: this.tenant.proposals.planningFee,
+          planningFee: terms.planningFee,
           portalUrl: input.portalUrl,
         },
         {
@@ -887,7 +891,7 @@ export class ProposalsService {
           primaryColor: this.tenant.branding.primaryColor,
           supportEmail: this.tenant.branding.supportEmail,
           supportPhone: this.tenant.branding.supportPhone,
-          emergencyContacts: this.tenant.emergencyContacts,
+          emergencyContacts,
         },
         input.locale,
       );

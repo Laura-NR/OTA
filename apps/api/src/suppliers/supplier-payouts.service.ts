@@ -118,13 +118,16 @@ export class SupplierPayoutsService {
     @Inject(DOCUMENT_RENDERER) private readonly renderer: DocumentRenderer,
   ) {}
 
-  /** E4: the business days from the thresholds, the office's sessions from the manifest. */
+  /** E4: the business days from the thresholds, the office's sessions from the business terms. */
   async terms(): Promise<PayoutTerms> {
-    const thresholds = await this.settings.thresholds();
+    const [thresholds, { workerPayouts }] = await Promise.all([
+      this.settings.thresholds(),
+      this.settings.tenantInForce(),
+    ]);
     return {
       businessDays: thresholds.payoutBusinessDays,
-      sessions: this.tenant.workerPayouts.sessions,
-      office: this.tenant.workerPayouts.office,
+      sessions: workerPayouts.sessions,
+      office: workerPayouts.office,
     };
   }
 
@@ -308,7 +311,8 @@ export class SupplierPayoutsService {
     if (!payout) throw new NotFoundException(`Payment ${payoutId} not found`);
 
     const reference = receiptReference(payout.id);
-    const { branding, emergencyContacts } = this.tenant;
+    const { branding, emergencyContacts, workerPayouts } =
+      await this.settings.tenantInForce();
     const html = renderPayoutReceiptHtml(
       {
         reference,
@@ -316,7 +320,7 @@ export class SupplierPayoutsService {
         workerPhone: payout.supplier.primaryPhone,
         licenseNumber: payout.supplier.rtnLicenseNumber,
         method: payout.method as PayoutMethod,
-        office: this.tenant.workerPayouts.office,
+        office: workerPayouts.office,
         paidAt: payout.paidAt.toISOString().slice(0, 10),
         currency: payout.currency,
         amount: payout.amount.toFixed(2),

@@ -8,7 +8,7 @@ import {
   NotFoundException,
   ServiceUnavailableException,
 } from '@nestjs/common';
-import type { TenantConfig } from '@ota/config';
+import type { PricingConfig, TenantConfig } from '@ota/config';
 import type { Prisma } from '@ota/db';
 import {
   isUsPerson,
@@ -33,6 +33,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
 import { pricePackageChoice, priceLineRows } from '../travelers/package-pricing';
 import { PASSPORT_KEY } from '../travelers/travelers.tokens';
+import { OperatingSettingsService } from '../settings/operating-settings.service';
 
 const PACKAGE_INCLUDE = {
   services: {
@@ -113,6 +114,7 @@ export class PackageBookingService {
     private readonly consents: ConsentsService,
     @Inject(TENANT_CONFIG) private readonly tenant: TenantConfig,
     @Inject(PASSPORT_KEY) private readonly passportKey: Buffer | null,
+    private readonly settings: OperatingSettingsService,
   ) {}
 
   async plan(input: BookPackageRequest): Promise<PackageBookingPlan> {
@@ -150,6 +152,7 @@ export class PackageBookingService {
     }
     const rooms = planRooms(kinds, input.rooming);
 
+    const { pricing } = await this.settings.tenantInForce();
     const { extras, price } = this.priceChoices(
       pkg,
       departure,
@@ -157,6 +160,7 @@ export class PackageBookingService {
       input,
       kinds,
       rooms.singleRooms,
+      pricing,
     );
     if (
       input.expectedTotal !== undefined &&
@@ -354,6 +358,7 @@ export class PackageBookingService {
         ? null
         : (pkg.tiers.find((candidate) => candidate.id === plan.tierId) ?? null);
 
+    const { pricing } = await this.settings.tenantInForce();
     const { price } = this.priceChoices(
       pkg,
       departure,
@@ -361,6 +366,7 @@ export class PackageBookingService {
       input,
       plan.kinds,
       plan.rooms.singleRooms,
+      pricing,
     );
     if (pkg.currency !== plan.pkg.currency || !sameCharge(price, plan.price)) {
       throw priceChanged(price.total, pkg.currency);
@@ -375,6 +381,7 @@ export class PackageBookingService {
     input: BookPackageRequest,
     kinds: TravelerKind[],
     singleRooms: number,
+    pricing: PricingConfig,
   ): { extras: PlannedExtra[]; price: BookingPrice } {
     const extras = input.extras.map((choice): PlannedExtra => {
       const extra = pkg.extras.find(
@@ -407,7 +414,7 @@ export class PackageBookingService {
         singleRooms,
         extras,
       },
-      this.tenant.pricing,
+      pricing,
     );
     return { extras, price };
   }

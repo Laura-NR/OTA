@@ -324,10 +324,12 @@ export class DisruptionsService {
     if (!row) {
       throw new NotFoundException(`Disruption case ${id} not found`);
     }
-    const official = this.tenant.emergencyContacts.map(({ label, phone }) => ({
-      label,
-      phone,
-    }));
+    const official = (await this.settings.tenantInForce()).emergencyContacts.map(
+      ({ label, phone }) => ({
+        label,
+        phone,
+      }),
+    );
     if (!row.province) {
       return { province: null, casas: [], drivers: [], official };
     }

@@ -509,7 +509,7 @@ export class PackagesService {
         cancellationPolicy: input.cancellationPolicy ?? null,
         depositPolicy: input.depositPolicy ?? null,
         media: [],
-        knownPolicyKeys: knownPolicyKeys(this.tenant),
+        knownPolicyKeys: knownPolicyKeys(await this.settings.tenantInForce()),
       });
     }
 
@@ -627,7 +627,7 @@ export class PackagesService {
         depositPolicy:
           input.depositPolicy !== undefined ? input.depositPolicy : current.depositPolicy,
         media: current.media,
-        knownPolicyKeys: knownPolicyKeys(this.tenant),
+        knownPolicyKeys: knownPolicyKeys(await this.settings.tenantInForce()),
       });
     }
     const slugChanged = input.slug !== undefined && input.slug !== existing.slug;

@@ -514,7 +514,7 @@ export class RefundsService {
     // "of the € 590 deposit-plus-balance paid so far"), less what was already
     // refunded on any payment, and drawn from this receipt as far as it goes.
     const policyKey = reservation.package?.cancellationPolicy ?? null;
-    const bands = cancellationBandsFor(this.tenant, policyKey);
+    const bands = cancellationBandsFor(await this.settings.tenantInForce(), policyKey);
     const paidOnBooking = reservation.payments.reduce(
       (sum, payment) => sum + Number(payment.amount),
       0,

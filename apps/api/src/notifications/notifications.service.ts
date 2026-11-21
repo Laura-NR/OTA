@@ -109,7 +109,10 @@ export class NotificationsService implements OnModuleInit, OnModuleDestroy {
         return;
       }
       const total = Number(reservation.totalAmount);
-      const policy = depositPolicyFor(this.tenant, reservation.package?.depositPolicy);
+      const policy = depositPolicyFor(
+        await this.settings.tenantInForce(),
+        reservation.package?.depositPolicy,
+      );
       const plan = policy
         ? buildSchedule({
             total,

@@ -32,6 +32,7 @@ import type { AuthUser } from '../common/auth/auth-user';
 import { loadOfacGate } from '../compliance/ofac-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
+import { OperatingSettingsService } from '../settings/operating-settings.service';
 import { DOCUMENT_RENDERER, type DocumentRenderer } from './document-renderer';
 import { DOCUMENT_STORAGE, type DocumentStorage } from './document-storage';
 
@@ -142,16 +143,18 @@ export class DocumentsService {
     @Inject(DOCUMENT_RENDERER) private readonly renderer: DocumentRenderer,
     @Inject(DOCUMENT_STORAGE) private readonly storage: DocumentStorage,
     @Inject(TENANT_CONFIG) private readonly tenant: TenantConfig,
+    private readonly settings: OperatingSettingsService,
   ) {}
 
-  private branding(): DocumentBranding {
+  private async branding(): Promise<DocumentBranding> {
+    const { emergencyContacts } = await this.settings.tenantInForce();
     return {
       agencyName: this.tenant.branding.agencyName,
       licenseNumber: this.tenant.branding.licenseNumber,
       primaryColor: this.tenant.branding.primaryColor,
       supportEmail: this.tenant.branding.supportEmail,
       supportPhone: this.tenant.branding.supportPhone,
-      emergencyContacts: this.tenant.emergencyContacts,
+      emergencyContacts,
     };
   }
 
@@ -256,7 +259,7 @@ export class DocumentsService {
     }
 
     const input = toDocumentInput(reservation);
-    const branding = this.branding();
+    const branding = await this.branding();
     const gate = await loadOfacGate(this.prisma, reservationId);
     const held = gate.missing.length > 0;
     const artifacts: Array<{ type: DocumentType; html: string }> = [

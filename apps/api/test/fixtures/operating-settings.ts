@@ -1,3 +1,4 @@
+import { parseBusinessTermsOverlay, termsInForce, type TenantConfig } from '@ota/config';
 import {
   DEFAULT_OPERATING_THRESHOLDS,
   dispatchTimerPolicy,
@@ -10,13 +11,24 @@ import { OperatingSettingsService } from '../../src/settings/operating-settings.
 
 /**
  * The M9 settings service for tests that build services by hand: the code's
- * defaults, optionally changed.
+ * defaults, optionally changed. With `tenant`, it also answers the business
+ * terms in force (the manifest with `overrides.terms`); a service that reads
+ * them under a test that passed no manifest fails loudly.
  */
 export function fakeOperatingSettings(
   overrides: Partial<OperatingThresholds> = {},
+  tenant?: TenantConfig,
 ): OperatingSettingsService {
   const values: OperatingThresholds = { ...DEFAULT_OPERATING_THRESHOLDS, ...overrides };
   return {
+    tenantInForce: async () => {
+      if (!tenant) {
+        throw new Error(
+          'fakeOperatingSettings: pass the tenant manifest to read business terms',
+        );
+      }
+      return termsInForce(tenant, parseBusinessTermsOverlay(values.terms).overlay);
+    },
     defaults: () => values,
     thresholds: async () => values,
     dispatchTimers: async () => dispatchTimerPolicy(values),
