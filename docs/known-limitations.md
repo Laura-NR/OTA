@@ -24,6 +24,14 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   (a first-time package created beside three others). Re-running the failed jobs is the fix
   (§5, step 9 of `docs/production-readiness.md`); a local build here uses the legacy builder,
   not CI's BuildKit, so it proves the image, not the job.
+- **Business terms (2026-11-21):** a desk change applies to new prices, links, refunds and
+  documents, not to price lines already frozen; a refund uses the cancellation scale in force
+  on the day it is requested (as a file change always did). Sections are edited as JSON, not
+  forms. A stored section the manifest schema later refuses is left to the file and only
+  logged. The service worker keeps the offline page (and a saved trip's kit) as it was
+  cached, so a phone offline shows the emergency contacts in force when it last cached them.
+- **W-Login's credential step (2026-11-21):** run in the web preview only, like the rest of
+  the worker app; the step shows once per sign-in, never for a resumed session.
 - **Vehicle change (2026-11-20):** a non-driver asking gets 422, as the desk's `PUT
   …/vehicle` answers, not the 409 the doc's §3 named (recorded in §5). Approval supersedes only
   **verified** inspection/insurance: an upload already waiting is kept as possibly the new

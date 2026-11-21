@@ -802,3 +802,13 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   `''`, as the field is a required string, rather than widening it to nullable) and each
   approval's `note` (null) in the owner-scoped read; the desk's read keeps both. A proof's
   `reviewNote` stays: it is what the traveler is told on a rejection.
+- 2026-11-21 — W-Login's credential step reads `GET /worker/credentials` (the W-Credentials
+  summary) rather than a new endpoint, so the two screens cannot disagree; it shows only after
+  a code is accepted, never for a resumed session. No supplier ID line (no field behind it).
+- 2026-11-21 — the owner approved `docs/schema-m9-business-terms.md` B1a–B6a. As built, the
+  section schemas and the merge live in `@ota/config` (beside the manifest schemas) rather
+  than the domain, which cannot import them; a removed policy still named by a package or the
+  proposal defaults is refused (422 `POLICY_IN_USE`), a guard the doc did not list, added
+  because refunds and deposit plans would otherwise find no policy. Sections are JSON editors
+  on the desk (assume-and-flag; structured forms are a follow-up).
+

@@ -94,3 +94,41 @@
 - Bank details, branding, legal and content texts, disruption scenarios (B1).
 - Freezing policies per booking (B4b).
 - Editing terms in the worker app or Ops Lite.
+
+## 5. As built (2026-11-21)
+
+B1a–B6a as approved, no migration, no dependency, no new route (the RBAC matrix is unchanged).
+
+- **Where the rules live.** The section list and the change detection are in `@ota/domain`
+  (`BUSINESS_TERM_SECTIONS`, `changedTermSections`; `changedThresholds` now covers only
+  thresholds and flags). The section schemas, the per-section parser and the merge are in
+  `@ota/config` (`businessTermsSchema`, `parseBusinessTermsOverlay`, `termsInForce`,
+  `publicBusinessTerms`), next to the manifest schemas they reuse: the domain does not import
+  `@ota/config`, and `@ota/schemas` cannot (its `tenant.ts` reads files), so `terms` in the
+  settings document is a section-keyed object there and the API checks it exactly. §3 put
+  `termsInForce` in the domain; that is the one difference.
+- **API.** `OperatingSettingsService.tenantInForce()` is the manifest with the applied
+  sections; the 12 services that read these sections go through it. A proposal without
+  `terms` keeps those in force. A changed section that fails the manifest schema is
+  422 `TERMS_INVALID` with `termErrors` (section, path, message); removing a deposit or
+  cancellation policy that a package or the proposal defaults still name is 422
+  `POLICY_IN_USE` (both on propose and again on apply). A stored section the schema later
+  refuses is left to the file (logged). Versions carry `termChanges`; the audit rows too.
+  `GET /settings/operating` adds `terms.file` and `terms.inForce`; `GET /tenant/config` adds
+  `terms` (all but `workerPayouts`).
+- **Storefront.** `getTerms()` reads `/tenant/config` once per request with the flags (no
+  cache across requests, as the flags; the API's own copy refreshes within a minute and at
+  once in the process that applies). The booking form's pricing, the custom builder, the
+  event concierge and the emergency contacts on six pages use it; the file stands in when the
+  API cannot be reached.
+- **Desk.** Settings › Business terms (en/es/fr): each section in force with "From the file"
+  or "Changed on the desk" and the file's value beside an override; Super Admins edit a
+  section as JSON (checked as they type), "Back to the file", propose, and the other Super
+  Admins see each changed section in force and proposed, with Apply/Reject. The Thresholds
+  panel names the term sections a proposal changes and its "Reset to spec defaults" keeps
+  the terms; the Manifest tab names the overridden sections and shows the contacts in force;
+  the package editor's policy keys are the ones in force.
+- **Tests.** Domain (term changes), config (merge, parser, public share), API (propose,
+  apply, refusals, policy guard, `/tenant/config`), live (a booking prices with the desk's
+  child band), e2e `e2e/business-terms.spec.ts` (apply, refusal, back to the file, with the
+  Support page and the Manifest tab) and the tab in the axe list.

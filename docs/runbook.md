@@ -359,6 +359,14 @@ process exits with code 1. Keep the orchestrator's kill grace period above it
   manifest's payment terms and feature flags). Once any version has applied, the
   flags it holds win over a later edit of the manifest's `features`; change them in
   Settings instead.
+- Business terms (`docs/schema-m9-business-terms.md`: child bands and fees, deposit
+  and cancellation policies, proposal terms, custom-builder rates, concierge, worker
+  pay office and hours, card surcharge, emergency contacts) change in Settings ›
+  Business terms with two Super Admins, on the same one-pending-proposal rule. A
+  section changed there wins over the manifest file until "Back to the file" is
+  applied, so a later edit of that section in `tenant/agency.config.json` has no
+  effect while it is overridden. Bank details, the licence, branding and legal
+  texts stay file-only. A policy still named by a package cannot be removed (422).
 - Permission overrides (`docs/schema-m9-permission-overrides.md`): Administrative
   Support asks, with a reason, to act on a row it can only view (bookings, dispatch,
   suppliers, advisories, disruptions, payments, catalog, customers) from the notice

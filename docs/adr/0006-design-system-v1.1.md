@@ -2191,3 +2191,31 @@ worker app on its existing tokens; the build resolved its gaps without asking th
 - **"Mis credenciales"** keeps W-Home's label for the same action rather than the board's "Ver
   mis credenciales".
 
+## Amendment, 2026-11-21 (later): Settings › Business terms
+
+The owner approved `docs/schema-m9-business-terms.md` B1a–B6a. A-Settings has no board for
+business terms, so the build resolved the tab on existing tokens and components; no token,
+migration or dependency was added.
+
+- **A tab of its own**, "Business terms", between "Manifest & feature flags" and "Approvals &
+  thresholds", read by the whole desk like the thresholds; changing is Super Admin only.
+- **Each section as the manifest's JSON**, in the Manifest tab's preview style
+  (`bg-neutral-50` mono block), with an `outline` "From the file" or `secondary` "Changed on
+  the desk" badge, and the file's value in a disclosure beside an override. Structured forms
+  per section were not built: the sections are nested lists (bands, fees, sessions, rates),
+  they change rarely, and the API checks every one against the manifest's rules. A form per
+  section is a follow-up if the owner wants one.
+- **The proposal form** is one DS 06 field per section (mono textarea, checked as JSON while
+  typing, the parse error as the field's error), a secondary "Back to the file" on an
+  overridden section, the Thresholds form's reason field and the same "Propose · needs a
+  second Super Admin" button with its unavailable reasons (invalid JSON first, then nothing
+  changed, then the reason).
+- **A pending proposal** uses the Thresholds panel (`warning` surface): per changed section,
+  "In force" and "Proposed" (or "Proposed: back to the file") side by side from lg, stacked
+  below; Apply/Reject or Withdraw as on Thresholds. A proposal that changes only thresholds
+  points to that tab; the Thresholds panel lists the term sections with a link here.
+- **Refusals** are the API's, localized: the section label, the path inside it and the
+  manifest schema's message; a policy still in use names the policies.
+- **Manifest tab:** an alert names the overridden sections with a link to the tab, and the
+  emergency contacts card shows the contacts in force.
+

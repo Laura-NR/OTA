@@ -37,6 +37,10 @@ around as data.
 The default tenant (Vereda Expeditions) carries placeholder and mock data until the
 agency publishes real data. Pages marked `"status": "placeholder"` show a
 "Sample content" notice; set `"published"` once the agency has approved the text.
+The manifest's business terms (`pricing`, `policies`, `proposals`, `customBuilder`,
+`concierge`, `workerPayouts`, `payments.cardFeePercent`, `emergencyContacts`) can also be
+set on the desk, Settings › Business terms, with two Super Admins; a section set there wins
+over this file until it goes back to the file (`docs/schema-m9-business-terms.md`).
 
 - `messages/en.json` → `content`: built from the design's copy (handoff v1.2). Its
   policies (deposit, fees, cancellation scale), figures and team are the design's

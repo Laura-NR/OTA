@@ -15,6 +15,10 @@
   staff security, analytics and events (with room holds and photos), plus Ops Lite on the
   phone. Since 2026-11-20 also the supplier side of retention (PII Tier 3): off-boarding a
   supplier, their erasure 30 days later, and the deletion of old applications and imports.
+  Since 2026-11-21 the business terms (child bands and fees, deposit and cancellation
+  policies, proposal terms, builder rates, concierge, worker pay office, card surcharge,
+  emergency contacts) can be changed on the desk by two Super Admins, Settings › Business
+  terms, instead of a deploy.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -157,11 +161,10 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - worker ↔ desk messages: translation (needs the AI provider), quick replies (need content),
   a push or SMS to the worker when the desk replies (needs a push service or the SMS provider);
 - Ops Lite: a push to a closed page (a service worker and a push service), quick replies;
-- W-Login's credential banner (the supplier documents' retention path was built 2026-11-20).
 
 **Deferred build items:**
 - a real screen-reader pass;
-- manifest editing beyond the feature flags.
+- structured forms for the business terms (today each section is edited as JSON).
 
 **Bigger deferred items:**
 - the TropiPay card rail (needs the agency's legal documents);
@@ -193,8 +196,9 @@ test. It is dev only, but production `next start` memory has not been measured; 
 **Step 3: business terms**
 1. Go through "Placeholders to replace before launch" in `tenant/README.md` (§4 above is the
    short version).
-2. For each value: keep it, give a new one, or remove it. Many can later be changed by two
-   Super Admins in Settings › Thresholds; pricing and policies live in the manifest.
+2. For each value: keep it, give a new one, or remove it. Most can later be changed by two
+   Super Admins on the desk: Settings › Approvals & thresholds, and Settings › Business terms
+   for pricing, policies and the other business terms.
 
 **Step 4: back up the passport key (now)**
 1. Open `apps/api/.env` yourself. The agent never reads it.
