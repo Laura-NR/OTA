@@ -1,9 +1,7 @@
 # Business terms from the desk: decisions for review
 
 - **Date:** 2026-11-21
-- **Status:** Proposed. Nothing is built until the owner approves (AGENTS.md Article 2: it
-  changes how prices, refunds and payouts are decided, and what the desk may change at
-  runtime).
+- **Status:** Approved 2026-11-21 by the owner, B1a–B6a as recommended.
 - **Reader:** the owner.
 - **Source:** `docs/production-readiness.md` §4 ("manifest editing beyond the feature flags"),
   `docs/schema-m9-settings.md` D8 (option (b), the flags, was built 2026-10-31; the read-only
