@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-20
+- **Updated:** 2026-11-21
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -20,8 +20,8 @@
   updates. It has never run on a phone (§5, step 10).
 - **Built, rehearsed locally:** the deployment stack (A2: images, Compose, Caddy, backups, the
   Release workflow). The first Release run (`v0.1.0`, 2026-11-20) **failed** on the
-  storefront image's "Build and push" (§5, step 9); the same image builds from a clean
-  checkout of the tag here, so the job's log is needed.
+  storefront image's "Build and push" (§5, step 9): the image built and its layers were
+  pushed, but the registry refused its tag (`denied`). Re-running the failed jobs is the fix.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
   new commits since (PII Tier 3), not yet pushed.
@@ -263,9 +263,13 @@ test. It is dev only, but production `next start` memory has not been measured; 
    `deploy/deploy.sh` runs on a server (runbook "Release images" and "Deploy a release").
    *2026-11-20:* `v0.1.0` was tagged; its run built and pushed the desk and backup images,
    but the storefront image failed at "Build and push" and the API image was cancelled with
-   it. The agent cannot read the job's log (it needs a signed-in GitHub account): open the run
-   under Actions, then "Image storefront" › "Build and push", and give the agent its last
-   lines. Re-running the failed jobs of that same run is fine (the tag does not move).
+   it. *2026-11-21:* its log shows the image built and every layer pushed, then the registry
+   refused the tag (`error from registry: denied`); `ota/storefront` exists, public, with no
+   tag. No code change: on that run, click **Re-run failed jobs** (storefront and api only;
+   the tag does not move). If storefront is refused again: Packages › `ota/storefront` ›
+   Package settings › Manage Actions access, give `Laura-NR/OTA` the Write role (as
+   `ota/desk` has). The packages came out **public** (the repository is): the server needs no
+   registry login, or make them private and keep the runbook's `read:packages` login.
 
 **Step 10: the worker app on a phone (Phase 7 field test)**
 1. A machine with the Android SDK and a JDK for the first APK, with our own signing key backed

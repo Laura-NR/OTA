@@ -601,16 +601,24 @@ founders: the two-person approvals need two Super Admins.
 Pushing a tag `vX.Y.Z` runs `.github/workflows/release.yml`: the CI checks
 (`ci.yml`), then one job per image runs `deploy/build-images.sh` and pushes
 `ghcr.io/<owner>/ota/{api,storefront,desk,backup}:vX.Y.Z`. A failed check
-pushes nothing. A package starts private on its first push; check each one's
-visibility on GitHub after the first release.
+pushes nothing. A package takes the visibility of the repository it is linked
+to: on `v0.1.0` (2026-11-20) the packages came out public, as the repository
+is. Check each one's visibility on GitHub after a first release; only private
+packages need the server login below.
+
+- **A push ends in `denied` after its layers were pushed** (the `storefront`
+  job of `v0.1.0`, a first-time package): re-run the failed jobs of that run.
+  If it is refused again, open the package's settings › Manage Actions access
+  and give this repository the Write role, as the other packages have.
 
 - **Once, on GitHub:** the repository variable `DESK_DOMAIN` (Settings →
   Secrets and variables → Actions → Variables) set to `desk.<domain>`; the
   desk image bakes it in, so changing it needs a new tag.
-- **Once, on the server:** `docker login ghcr.io -u <github user>` with a
-  classic personal access token that has only `read:packages` (the registry
-  takes no fine-grained token), and in `deploy/.env`
-  `OTA_IMAGE_PREFIX=ghcr.io/<owner, lower case>/ota`.
+- **Once, on the server:** in `deploy/.env`
+  `OTA_IMAGE_PREFIX=ghcr.io/<owner, lower case>/ota`; for private packages
+  also `docker login ghcr.io -u <github user>` with a classic personal access
+  token that has only `read:packages` (the registry takes no fine-grained
+  token).
 - Tags are never moved or reused: the server pulls a tag only when it does not
   have it yet.
 - **Build on a machine instead** (no CI, or a rehearsal):
