@@ -18,10 +18,12 @@ const prisma = new PrismaClient();
 
 /**
  * Business terms from the desk (`docs/schema-m9-business-terms.md`), end to
- * end: a Super Admin proposes new emergency contacts on Settings › Business
- * terms, a second applies them, and the traveler's Support page and the
- * Manifest tab follow; a section the manifest refuses is not saved; "Back to
- * the file" restores the manifest's contacts. This spec owns the address above
+ * end: a Super Admin proposes new emergency contacts in the section's form on
+ * Settings › Business terms, a second applies them, and the traveler's Support
+ * page and the Manifest tab follow; a value outside the manifest's rules is
+ * marked in the form and cannot be proposed, and removing a deposit plan a
+ * package still names is refused by the API; "Back to the file" restores the
+ * manifest's contacts. This spec owns the address above
  * and the settings versions whose reason starts with "E2E terms"; `afterAll`
  * puts the file's terms back with the same sessions.
  */
@@ -98,15 +100,21 @@ test.describe('M9 business terms', () => {
     await expect(
       page.getByRole('heading', { name: 'Business terms in force' }),
     ).toBeVisible();
-    const editor = page.getByLabel('Emergency contacts (JSON)');
-    await expect(editor).toHaveValue(/Operations desk \(24\/7\)/);
+    const contacts = page.getByRole('group', { name: 'Emergency contacts' });
+    const first = contacts.getByRole('group', { name: 'Contact 1' });
+    await expect(first.getByLabel('Name')).toHaveValue('Operations desk (24/7)');
 
     await expect(async () => {
-      await editor.fill(JSON.stringify([NIGHT_LINE], null, 2));
+      await first.getByLabel('Name').fill(NIGHT_LINE.label);
       await expect(page.getByText('Sections changed: Emergency contacts.')).toBeVisible({
         timeout: 1_000,
       });
     }).toPass();
+    await first.getByLabel('Phone').fill(NIGHT_LINE.phone);
+    for (const n of [4, 3, 2]) {
+      await contacts.getByRole('button', { name: `Remove Contact ${n}` }).click();
+    }
+    await expect(contacts.getByRole('group', { name: /^Contact \d+$/ })).toHaveCount(1);
     await page.getByLabel('Why').fill('E2E terms: a night line only');
     await page
       .getByRole('button', { name: 'Propose · needs a second Super Admin' })
@@ -146,23 +154,46 @@ test.describe('M9 business terms', () => {
     ).toBeVisible();
   });
 
-  test('refuses a section the manifest refuses and says where', async () => {
+  test('marks a value outside the rules, and the API refuses a plan in use', async () => {
     const { page } = proposer;
     await page.goto('/settings?tab=terms');
-    const editor = page.getByLabel('Card surcharge (%) (JSON)');
+    const surcharge = page.getByLabel('Card surcharge (%)');
     await expect(async () => {
-      await editor.fill('25');
-      await expect(page.getByText('Sections changed: Card surcharge (%).')).toBeVisible({
-        timeout: 1_000,
-      });
+      await surcharge.fill('25');
+      await expect(page.getByText('Enter 10 or less.')).toBeVisible({ timeout: 1_000 });
     }).toPass();
     await page.getByLabel('Why').fill('E2E terms: too much');
+    const propose = page.getByRole('button', {
+      name: 'Propose · needs a second Super Admin',
+    });
+    await expect(propose).toHaveAttribute('aria-disabled', 'true');
+    await expect(
+      page.getByText('Fix the marked fields in Card surcharge (%) first.'),
+    ).toBeVisible();
+    await surcharge.fill('0');
+    await expect(page.getByText('Nothing changed yet.')).toBeVisible();
+
+    // The form cannot know which packages name a plan; the API refuses it.
     await page
-      .getByRole('button', { name: 'Propose · needs a second Super Admin' })
+      .getByRole('group', { name: 'Deposit plans' })
+      .getByRole('button', { name: 'Remove standard' })
       .click();
-    await expect(page.getByText(/^Not saved: Card surcharge \(%\): /)).toBeVisible();
+    await expect(
+      page.getByText('Sections changed: Deposit and cancellation policies.'),
+    ).toBeVisible();
+    await expect(
+      page.getByLabel('Default deposit plan').locator('option:checked'),
+    ).toHaveText('standard (removed)');
+    await propose.click();
+    await expect(
+      page.getByText(
+        'Not saved: a package or the proposal defaults still name these policies: standard.',
+      ),
+    ).toBeVisible();
     expect(
-      await prisma.operatingSettings.count({ where: { reason: 'E2E terms: too much' } }),
+      await prisma.operatingSettings.count({
+        where: { reason: { startsWith: 'E2E terms: too much' } },
+      }),
     ).toBe(0);
   });
 
@@ -172,11 +203,11 @@ test.describe('M9 business terms', () => {
     const contacts = page.getByRole('group', { name: 'Emergency contacts' });
     await expect(async () => {
       await contacts.getByRole('button', { name: 'Back to the file' }).click();
-      await expect(page.getByLabel('Emergency contacts (JSON)')).toHaveValue(
-        /Operations desk \(24\/7\)/,
-        { timeout: 1_000 },
-      );
+      await expect(
+        contacts.getByRole('group', { name: 'Contact 1' }).getByLabel('Name'),
+      ).toHaveValue('Operations desk (24/7)', { timeout: 1_000 });
     }).toPass();
+    await expect(contacts.getByRole('group', { name: /^Contact \d+$/ })).toHaveCount(4);
     await page.getByLabel('Why').fill('E2E terms: back to the file');
     await page
       .getByRole('button', { name: 'Propose · needs a second Super Admin' })
