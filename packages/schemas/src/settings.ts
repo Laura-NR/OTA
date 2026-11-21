@@ -1,5 +1,6 @@
 import {
   ADVISORY_DUAL_APPROVAL_LEVELS,
+  BUSINESS_TERM_SECTIONS,
   FEATURE_FLAGS,
   FX_LOCK_POINTS,
   FX_SPREAD_PERCENT,
@@ -13,6 +14,7 @@ import {
   ipRangeIssue,
   parseIpRange,
   type AdvisoryDualApprovalLevel,
+  type BusinessTermSection,
   type FeatureFlag,
   type FxLockPoint,
   type InviteState,
@@ -121,12 +123,28 @@ export const operatingThresholdsSchema = z.object({
   directBankTransferRail: z.boolean(),
   creditCardGatewayRail: z.boolean(),
   aiAssistant: z.boolean(),
+  /**
+   * Business terms over the manifest (`docs/schema-m9-business-terms.md`), by
+   * section; the API checks each with the manifest's own schema.
+   */
+  terms: z
+    .partialRecord(
+      z.enum([...BUSINESS_TERM_SECTIONS] as [
+        BusinessTermSection,
+        ...BusinessTermSection[],
+      ]),
+      z.unknown(),
+    )
+    .default({}),
 });
 
 export type OperatingThresholdsDto = z.infer<typeof operatingThresholdsSchema>;
 
+/** Without `terms`, a proposal keeps the business terms in force. */
 export const proposeSettingsSchema = z.object({
-  values: operatingThresholdsSchema,
+  values: operatingThresholdsSchema.extend({
+    terms: operatingThresholdsSchema.shape.terms.unwrap().optional(),
+  }),
   reason: z.string().trim().min(3).max(500),
 });
 
@@ -148,8 +166,10 @@ export const settingsVersionSchema = z.object({
   decidedByName: z.string().nullable(),
   decidedAt: z.string().nullable(),
   createdAt: z.string(),
-  /** The keys this version changes against the one applied when it was read. */
+  /** The thresholds and flags this version changes against the one applied when it was read. */
   changes: z.array(z.string()),
+  /** The business-term sections it changes, in the same comparison. */
+  termChanges: z.array(z.string()),
 });
 
 export type SettingsVersionDto = z.infer<typeof settingsVersionSchema>;
@@ -173,6 +193,14 @@ export const operatingSettingsSchema = z.object({
    * production on the mock provider (A4, 2026-11-09).
    */
   heldOff: z.array(z.enum([...FEATURE_FLAGS] as [FeatureFlag, ...FeatureFlag[]])),
+  /**
+   * The business terms by section: the manifest file's, and those in force
+   * (the file with the applied overrides).
+   */
+  terms: z.object({
+    file: z.record(z.string(), z.unknown()),
+    inForce: z.record(z.string(), z.unknown()),
+  }),
 });
 
 export type OperatingSettingsDto = z.infer<typeof operatingSettingsSchema>;
