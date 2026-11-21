@@ -18,7 +18,7 @@
   Since 2026-11-21 the business terms (child bands and fees, deposit and cancellation
   policies, proposal terms, builder rates, concierge, worker pay office, card surcharge,
   emergency contacts) can be changed on the desk by two Super Admins, Settings › Business
-  terms, instead of a deploy.
+  terms, instead of a deploy; each section is a form checked as you type (2026-11-21).
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -163,8 +163,7 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - Ops Lite: a push to a closed page (a service worker and a push service), quick replies;
 
 **Deferred build items:**
-- a real screen-reader pass;
-- structured forms for the business terms (today each section is edited as JSON).
+- a real screen-reader pass.
 
 **Bigger deferred items:**
 - the TropiPay card rail (needs the agency's legal documents);

@@ -811,4 +811,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   proposal defaults is refused (422 `POLICY_IN_USE`), a guard the doc did not list, added
   because refunds and deposit plans would otherwise find no policy. Sections are JSON editors
   on the desk (assume-and-flag; structured forms are a follow-up).
-
+- 2026-11-21 — business-term forms (the owner's next pick, no migration, no
+  dependency): the term-section schemas moved to a browser-safe `@ota/config/terms` entry so
+  the desk checks each field with the manifest's own rules, rather than a second set of rules
+  in the desk that could drift from the API's. The schemas' three own rules carry a `kind`
+  in their refine `params` so the desk words them without matching English messages.
+- 2026-11-21 — in the forms, a deposit plan or cancellation scale is added by key and removed,
+  not renamed: packages name a plan by its key, and an edited key would merge two plans while
+  typing. The builder offers only options with words for travelers in the catalog, since
+  the storefront labels an option by its key.
+- 2026-11-21 — the summaries show fields in a fixed order and policy keys by name: a stored
+  section comes back from `jsonb` with its keys reordered, so "In force" and "Proposed"
+  would not line up otherwise.

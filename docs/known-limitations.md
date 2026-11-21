@@ -27,8 +27,9 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   the job.
 - **Business terms (2026-11-21):** a desk change applies to new prices, links, refunds and
   documents, not to price lines already frozen; a refund uses the cancellation scale in force
-  on the day it is requested (as a file change always did). Sections are edited as JSON, not
-  forms. A stored section the manifest schema later refuses is left to the file and only
+  on the day it is requested (as a file change always did). The forms offer only the builder
+  transports and stay styles that have words in the catalog (a new one needs a catalog
+  change first), and add or remove a policy key but never rename it. A stored section the manifest schema later refuses is left to the file and only
   logged. The service worker keeps the offline page (and a saved trip's kit) as it was
   cached, so a phone offline shows the emergency contacts in force when it last cached them.
 - **W-Login's credential step (2026-11-21):** run in the web preview only, like the rest of

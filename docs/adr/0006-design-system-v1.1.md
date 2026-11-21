@@ -2219,3 +2219,35 @@ migration or dependency was added.
 - **Manifest tab:** an alert names the overridden sections with a link to the tab, and the
   emergency contacts card shows the contacts in force.
 
+## Amendment, 2026-11-21 (forms): Business terms as forms
+
+The owner picked the follow-up of the amendment above: the business-term sections are forms
+now, and the JSON blocks and textareas are gone. Still no board, so the build resolved it on
+existing tokens and components; no token, migration or dependency was added. This replaces
+the "each section as the manifest's JSON" and "the proposal form" bullets above; the tab,
+badges, pending panel, refusals and Manifest tab stay as they were.
+
+- **Reading a section** (the in-force card, the file's value, the pending panel): labelled
+  values in the Settings `dl` style (two columns on a phone too, `3fr`/`2fr`), a table per
+  list (`border-b` rows, `body-sm`, `th` in `text-secondary`), a mono heading per deposit plan
+  or cancellation scale, the builder's options by their traveler names. A value that differs
+  from the other version is `bg-primary-100` / `text-primary-700` semibold, with a visually
+  hidden "(changed)"; an overridden section marks it against the file. Fields keep a fixed
+  order, so two versions line up whatever order `jsonb` stored.
+- **Editing a section**: DS 06 fields (`Field`, `Input`, `Select`, `Checkbox`), number fields
+  as text with `inputMode` (a comma is read as a decimal point; a child's rate shows as a
+  percent). A list is one row per item: from `sm` the row is a grid of its fields and a
+  tertiary "Remove", with the column labels on the first row only (later rows keep them for
+  screen readers) and paddings that line the button up with the inputs; on a phone the row
+  stacks under its visible legend ("Band 2") with a rule between rows. Each row is a named
+  `fieldset`. Deposit plans and cancellation scales are bordered groups with a "Remove
+  <key>" and a key field plus "Add the plan"/"Add the scale" (Enter adds, it never submits
+  the proposal). The builder's switch is a `Checkbox`; its transports and stay styles are
+  rows named by option, added from a `Select` of the options with catalog words.
+- **Errors** are the field's DS 06 error, worded per kind in en/es/fr ("Enter 10 or less."),
+  bounds scaled with the field (a rate's 1 reads 100); a row's own rule (a session's order, a
+  deposit window) sits under the row. The propose button's unavailable reason names the
+  first section to fix. Its label wraps on a phone (`whitespace-normal`): in Spanish it was
+  380 px and pushed the page wider at 390 (the Thresholds tab's same button still does,
+  noted in the handoff).
+

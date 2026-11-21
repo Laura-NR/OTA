@@ -123,12 +123,23 @@ B1a–B6a as approved, no migration, no dependency, no new route (the RBAC matri
   API cannot be reached.
 - **Desk.** Settings › Business terms (en/es/fr): each section in force with "From the file"
   or "Changed on the desk" and the file's value beside an override; Super Admins edit a
-  section as JSON (checked as they type), "Back to the file", propose, and the other Super
-  Admins see each changed section in force and proposed, with Apply/Reject. The Thresholds
+  section in a form, "Back to the file", propose, and the other Super Admins see each changed
+  section in force and proposed, with Apply/Reject. *Forms since 2026-11-21 (later; JSON
+  editors before):* the in-force view, the file's value and the pending panel read as
+  labelled values and tables with the changed values marked; each form is checked as the
+  person types with the manifest's own schemas (`@ota/config/terms`, browser-safe, and
+  `termSectionIssues`, which turns a failure into a kind the desk words in its language).
+  Lists (bands, fees, sessions, contacts) add and remove rows; deposit plans and cancellation
+  scales are added by key and removed, never renamed; the builder offers only the transports
+  and stay styles that have words for travelers in the catalog (`build.transport.options`,
+  `build.stays.styles`); the proposal defaults choose among the draft's policy keys. Whether
+  a package still names a removed policy is the API's check (422 `POLICY_IN_USE`). The Thresholds
   panel names the term sections a proposal changes and its "Reset to spec defaults" keeps
   the terms; the Manifest tab names the overridden sections and shows the contacts in force;
   the package editor's policy keys are the ones in force.
-- **Tests.** Domain (term changes), config (merge, parser, public share), API (propose,
-  apply, refusals, policy guard, `/tenant/config`), live (a booking prices with the desk's
-  child band), e2e `e2e/business-terms.spec.ts` (apply, refusal, back to the file, with the
-  Support page and the Manifest tab) and the tab in the axe list.
+- **Tests.** Domain (term changes), config (merge, parser, public share, the per-field
+  kinds), API (propose, apply, refusals, policy guard, `/tenant/config`), live (a booking
+  prices with the desk's child band), e2e `e2e/business-terms.spec.ts` (apply through the
+  contacts form, a value outside the rules marked and not proposable, a plan in use refused
+  by the API, back to the file, with the Support page and the Manifest tab) and the tab in
+  the axe list.
