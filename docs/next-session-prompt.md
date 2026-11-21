@@ -21,9 +21,8 @@ raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are i
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
 Last session (2026-11-21) got the v0.1.0 Release published (a re-run of the jobs the registry
-refused), then built the schedule's desk notes, W-Login's
-credential step and business terms from the desk (no migration). The owner picks the next
-item.
+refused), then built the schedule's desk notes, W-Login's credential step and business terms
+from the desk (no migration). The owner picks the next item.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
@@ -32,9 +31,8 @@ is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-1
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
-tag. A page's own 404
-is settled (leave as is). The four deferred advisories stay deferred (settled); re-run
-`pnpm audit --prod` and ask only about a new advisory.
+tag. A page's own 404 is settled (leave as is). The four deferred advisories stay deferred
+(settled); re-run `pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the
 authorization matrix, desk surfaces in en/es/fr, an e2e. Write a migration doc and get it
