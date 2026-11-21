@@ -99,12 +99,20 @@ export function toRefundDto(row: RefundRow, limits: RefundThresholds): RefundDto
   };
 }
 
-/** The traveler's copy of a refund: who asked and who voted stay on the desk. */
-function withoutStaffEmails(refund: RefundDto): RefundDto {
+/**
+ * The traveler's copy of a refund: who asked, who voted and what the desk
+ * wrote (the refund's note, each vote's note) stay on the desk.
+ */
+function travelerRefund(refund: RefundDto): RefundDto {
   return {
     ...refund,
+    note: '',
     requestedByEmail: null,
-    approvals: refund.approvals.map((approval) => ({ ...approval, approverEmail: null })),
+    approvals: refund.approvals.map((approval) => ({
+      ...approval,
+      approverEmail: null,
+      note: null,
+    })),
   };
 }
 
@@ -112,7 +120,7 @@ function withoutStaffEmails(refund: RefundDto): RefundDto {
  * The M4 payment schedule of a booking (`docs/schema-m4-payment-schedule.md`):
  * its instalments, what the traveler may still choose, the receipts with
  * their proofs, and the refunds. Read by the desk and, scoped to the owner, by
- * the traveler, whose copy carries no staff email addresses.
+ * the traveler, whose copy carries no staff email addresses or desk notes.
  */
 @Injectable()
 export class ScheduleService {
@@ -177,7 +185,7 @@ export class ScheduleService {
           singleUpTo: thresholds.refundSingleUpTo,
           dualUpTo: thresholds.refundDualUpTo,
         });
-        return options.ownerId ? withoutStaffEmails(dto) : dto;
+        return options.ownerId ? travelerRefund(dto) : dto;
       }),
       rateLock: rateLockOf(row),
     };

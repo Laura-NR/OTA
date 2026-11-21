@@ -71,7 +71,7 @@ export const scheduleReceiptSchema = paymentReceiptSchema.extend({
 export type ScheduleReceiptDto = z.infer<typeof scheduleReceiptSchema>;
 
 export const refundApprovalSchema = z.object({
-  /** Null in the traveler's schedule (`GET /me/reservations/:id/schedule`). */
+  /** Null in the traveler's schedule (`GET /me/reservations/:id/schedule`), as is `note`. */
   approverEmail: z.string().nullable(),
   approve: z.boolean(),
   note: z.string().nullable(),
@@ -97,6 +97,7 @@ export const refundSchema = z.object({
   amount: z.string(),
   currency: z.string(),
   reason: refundReasonSchema,
+  /** The desk's note; empty in the traveler's schedule. */
   note: z.string(),
   /** The cancellation band it was computed with; null for an amount set by hand. */
   rule: z

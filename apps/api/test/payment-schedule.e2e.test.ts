@@ -876,10 +876,15 @@ describe('M4 payment schedule API', () => {
       expect((await nudge('ops')).status).toBe(409);
     });
 
-    it('keeps staff email addresses out of the traveler’s schedule, not the desk’s', async () => {
+    it('keeps staff email addresses and desk notes out of the traveler’s schedule, not the desk’s', async () => {
+      const deskNote = 'Desk only: storm cancelled the ferry';
+      const voteNote = 'Desk only: checked with the casa';
       const receiptId = await paidDeposit();
-      const refund = await create({ receiptId, reason: 'FORCE_MAJEURE', note: 'Storm' });
-      await vote(refund.body.id, 'ops');
+      const refund = await create({ receiptId, reason: 'FORCE_MAJEURE', note: deskNote });
+      await http()
+        .post(`/refunds/${refund.body.id}/approve`)
+        .set(as('ops'))
+        .send({ note: voteNote });
 
       const traveler = await http()
         .get(`/me/reservations/${BOOKING}/schedule`)
@@ -888,15 +893,19 @@ describe('M4 payment schedule API', () => {
       expect(traveler.body.refunds).toHaveLength(1);
       expect(traveler.body.refunds[0]).toMatchObject({
         amount: refund.body.amount,
+        note: '',
         requestedByEmail: null,
-        approvals: [{ approverEmail: null, approve: true }],
+        approvals: [{ approverEmail: null, approve: true, note: null }],
       });
-      expect(JSON.stringify(traveler.body)).not.toContain(USERS.ops.email);
+      const travelerJson = JSON.stringify(traveler.body);
+      expect(travelerJson).not.toContain(USERS.ops.email);
+      expect(travelerJson).not.toContain('Desk only');
 
       const desk = await http().get(`/reservations/${BOOKING}/schedule`).set(as('ops'));
       expect(desk.body.refunds[0]).toMatchObject({
+        note: deskNote,
         requestedByEmail: USERS.ops.email,
-        approvals: [{ approverEmail: USERS.ops.email }],
+        approvals: [{ approverEmail: USERS.ops.email, note: voteNote }],
       });
     });
 
