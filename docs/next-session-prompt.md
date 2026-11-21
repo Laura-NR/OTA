@@ -31,10 +31,10 @@ signalling turbo (`@turbo/linux-64/bin/turbo run dev`) before any verify. First 
 is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18).
 
 TASK 1 — The v0.1.0 Release run failed on the storefront image (docs/handoff/vereda.md, State).
-If the owner pasted its "Build and push" log, fix it first; re-run the failed jobs of that run,
-never move or reuse the tag. A
-page's own 404 is settled (leave as is). The four deferred advisories stay deferred (settled);
-re-run `pnpm audit --prod` and ask only about a new advisory.
+If the owner pasted its "Build and push" log, fix it first. The owner re-runs the failed jobs
+of that run on GitHub (no `gh` or token here); never move or reuse the tag. A page's own 404
+is settled (leave as is). The four deferred advisories stay deferred (settled); re-run
+`pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the
 authorization matrix, desk surfaces in en/es/fr, an e2e. Write a migration doc and get it
