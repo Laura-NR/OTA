@@ -158,7 +158,12 @@ export function TermsProposal({
                   <p className="text-caption font-medium text-secondary">
                     {t('inForceLabel')}
                   </p>
-                  <pre className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption">
+                  <pre
+                    className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption"
+                    role="region"
+                    aria-label={`${label(section)} · ${t('inForceLabel')}`}
+                    tabIndex={0}
+                  >
                     {pretty(inForce[section])}
                   </pre>
                 </div>
@@ -166,7 +171,12 @@ export function TermsProposal({
                   <p className="text-caption font-medium text-secondary">
                     {toFile ? t('proposedFile') : t('proposedLabel')}
                   </p>
-                  <pre className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption">
+                  <pre
+                    className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption"
+                    role="region"
+                    aria-label={`${label(section)} · ${toFile ? t('proposedFile') : t('proposedLabel')}`}
+                    tabIndex={0}
+                  >
                     {pretty(toFile ? file[section] : proposed[key])}
                   </pre>
                 </div>

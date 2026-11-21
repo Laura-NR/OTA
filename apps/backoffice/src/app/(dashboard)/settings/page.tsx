@@ -808,7 +808,13 @@ async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: strin
                   {overridden.has(section) ? t('terms.fromDesk') : t('terms.fromFile')}
                 </Badge>
               </div>
-              <pre className={block}>
+              {/* A scroll box: named and reachable from the keyboard (axe scrollable-region-focusable). */}
+              <pre
+                className={block}
+                role="region"
+                aria-label={`${t(`terms.sections.${section}`)} · ${t('terms.inForceLabel')}`}
+                tabIndex={0}
+              >
                 {JSON.stringify(settings.terms.inForce[section] ?? null, null, 2)}
               </pre>
               {overridden.has(section) ? (
@@ -816,7 +822,12 @@ async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: strin
                   <summary className="cursor-pointer text-body-sm text-secondary">
                     {t('terms.fileValue')}
                   </summary>
-                  <pre className={cn(block, 'mt-2')}>
+                  <pre
+                    className={cn(block, 'mt-2')}
+                    role="region"
+                    aria-label={`${t(`terms.sections.${section}`)} · ${t('terms.fileValue')}`}
+                    tabIndex={0}
+                  >
                     {JSON.stringify(settings.terms.file[section] ?? null, null, 2)}
                   </pre>
                 </details>
