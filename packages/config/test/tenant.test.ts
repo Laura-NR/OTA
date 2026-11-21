@@ -1,10 +1,15 @@
 import { describe, expect, it } from 'vitest';
 
 import {
+  businessTermsOf,
+  businessTermsSchema,
   buildTenantManifest,
   isFeatureEnabled,
+  parseBusinessTermsOverlay,
   parseTenantConfig,
+  publicBusinessTerms,
   slugifyTenantId,
+  termsInForce,
 } from '../src';
 
 const minimal = {
@@ -365,5 +370,60 @@ describe('worker payout sessions (W-Earnings E4)', () => {
     expect(() =>
       parseTenantConfig(at({ weekday: 6, from: '9:00', to: '13:00' })),
     ).toThrow();
+  });
+});
+
+describe('business terms from the desk (docs/schema-m9-business-terms.md)', () => {
+  const file = parseTenantConfig({
+    ...minimal,
+    payments: { cardFeePercent: 0 },
+    emergencyContacts: [{ label: 'Desk', phone: '+53 5555 0000' }],
+  });
+
+  it('keeps every section the overlay leaves out, and replaces the ones it names whole', () => {
+    const contacts = [{ label: 'Night line', phone: '+53 5555 0101' }];
+    const merged = termsInForce(file, {
+      cardFeePercent: 2.5,
+      emergencyContacts: contacts,
+      customBuilder: null,
+    });
+    expect(merged.emergencyContacts).toEqual(contacts);
+    expect(merged.payments).toEqual({ ...file.payments, cardFeePercent: 2.5 });
+    expect(merged.customBuilder).toBeNull();
+    expect(merged.pricing).toBe(file.pricing);
+    expect(merged.branding).toBe(file.branding);
+    expect(termsInForce(file, {})).toEqual(file);
+  });
+
+  it('accepts the sections that pass the manifest schema and names each one that does not', () => {
+    const { overlay, issues } = parseBusinessTermsOverlay({
+      proposals: { planningFee: 120 },
+      cardFeePercent: 25,
+      bankTransfer: { iban: 'X' },
+      policies: { cancellation: { standard: { bands: [] } } },
+    });
+    expect(overlay).toEqual({
+      proposals: expect.objectContaining({ planningFee: 120, validityDays: 21 }),
+    });
+    expect(issues.map((issue) => issue.section)).toEqual([
+      'cardFeePercent',
+      'bankTransfer',
+      'policies',
+    ]);
+    expect(issues.find((issue) => issue.section === 'policies')?.path).toBe(
+      'cancellation.standard.bands',
+    );
+    expect(issues.find((issue) => issue.section === 'bankTransfer')?.message).toBe(
+      'Not an editable business term',
+    );
+  });
+
+  it('reads the file as a complete set of terms, and gives travelers all but the pay office', () => {
+    const terms = businessTermsOf(file);
+    expect(businessTermsSchema.parse(terms)).toEqual(terms);
+    expect(terms.cardFeePercent).toBe(0);
+    const travelers = publicBusinessTerms(terms);
+    expect(travelers).not.toHaveProperty('workerPayouts');
+    expect(Object.keys(travelers)).toHaveLength(Object.keys(terms).length - 1);
   });
 });

@@ -364,6 +364,134 @@ export function knownPolicyKeys(config: Pick<TenantConfig, 'policies'>): string[
 }
 
 /**
+ * The business terms the desk may override at runtime
+ * (`docs/schema-m9-business-terms.md` B1a), each with the manifest's own
+ * schema, so a desk change meets the same bounds as the file. The keys follow
+ * `BUSINESS_TERM_SECTIONS` in `@ota/domain`; `cardFeePercent` is
+ * `payments.cardFeePercent`.
+ */
+export const businessTermsSchema = z.object({
+  pricing: pricingSchema,
+  policies: policiesSchema,
+  proposals: proposalsSchema,
+  customBuilder: customBuilderSchema.nullable(),
+  concierge: conciergeSchema,
+  workerPayouts: workerPayoutsSchema,
+  cardFeePercent: paymentsSchema.shape.cardFeePercent.unwrap(),
+  emergencyContacts: z.array(emergencyContactSchema),
+});
+
+export type BusinessTerms = z.infer<typeof businessTermsSchema>;
+export type BusinessTermsSection = keyof BusinessTerms;
+
+/** The overridden sections only (B3a): a section left out follows the file. */
+export type BusinessTermsOverlayConfig = Partial<BusinessTerms>;
+
+/**
+ * What travelers' pages read (B6a): every term but where and when the office
+ * pays workers, which only workers and the desk read, signed in.
+ */
+export const publicBusinessTermsSchema = businessTermsSchema.omit({
+  workerPayouts: true,
+});
+export type PublicBusinessTerms = z.infer<typeof publicBusinessTermsSchema>;
+
+/** A section of an override that fails the manifest's schema, for the desk. */
+export interface BusinessTermsIssue {
+  section: string;
+  /** Inside the section, `bands.0.fromDays`; empty for the section itself. */
+  path: string;
+  message: string;
+}
+
+/**
+ * Parse a stored or proposed override section by section: the sections that
+ * pass, and an issue for each one that does not (or is not editable at all),
+ * so one bad section never hides the others.
+ */
+export function parseBusinessTermsOverlay(raw: unknown): {
+  overlay: BusinessTermsOverlayConfig;
+  issues: BusinessTermsIssue[];
+} {
+  const overlay: Record<string, unknown> = {};
+  const issues: BusinessTermsIssue[] = [];
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { overlay, issues: [{ section: '', path: '', message: 'Not an object' }] };
+  }
+  const shape = businessTermsSchema.shape as Record<string, z.ZodType>;
+  for (const [section, value] of Object.entries(raw)) {
+    const schema = shape[section];
+    if (!schema) {
+      issues.push({ section, path: '', message: 'Not an editable business term' });
+      continue;
+    }
+    if (value === undefined) continue;
+    const parsed = schema.safeParse(value);
+    if (parsed.success) {
+      overlay[section] = parsed.data;
+    } else {
+      issues.push(
+        ...parsed.error.issues.map((issue) => ({
+          section,
+          path: issue.path.join('.'),
+          message: issue.message,
+        })),
+      );
+    }
+  }
+  return { overlay: overlay as BusinessTermsOverlayConfig, issues };
+}
+
+/** The manifest's business terms, as the desk compares an override with them. */
+export function businessTermsOf(config: TenantConfig): BusinessTerms {
+  return {
+    pricing: config.pricing,
+    policies: config.policies,
+    proposals: config.proposals,
+    customBuilder: config.customBuilder,
+    concierge: config.concierge,
+    workerPayouts: config.workerPayouts,
+    cardFeePercent: config.payments.cardFeePercent,
+    emergencyContacts: config.emergencyContacts,
+  };
+}
+
+/** The travelers' share of the terms (B6a). */
+export function publicBusinessTerms(terms: BusinessTerms): PublicBusinessTerms {
+  return {
+    pricing: terms.pricing,
+    policies: terms.policies,
+    proposals: terms.proposals,
+    customBuilder: terms.customBuilder,
+    concierge: terms.concierge,
+    cardFeePercent: terms.cardFeePercent,
+    emergencyContacts: terms.emergencyContacts,
+  };
+}
+
+/**
+ * The manifest with each overridden section in place of the file's (B3a). An
+ * overridden `customBuilder` may be null: the desk switched the estimate off.
+ */
+export function termsInForce(
+  config: TenantConfig,
+  overlay: BusinessTermsOverlayConfig,
+): TenantConfig {
+  const { cardFeePercent, ...sections } = overlay;
+  const replaced = Object.fromEntries(
+    Object.entries(sections).filter(([, value]) => value !== undefined),
+  ) as Partial<TenantConfig>;
+  return {
+    ...config,
+    ...replaced,
+    payments:
+      cardFeePercent === undefined
+        ? config.payments
+        : { ...config.payments, cardFeePercent },
+  };
+}
+
+/**
  * Validate a tenant manifest. This is the fork-specific `agency.config` — the
  * only file (with assets and `.env`) that differs between agency deployments.
  */
