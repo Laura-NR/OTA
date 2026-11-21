@@ -7,15 +7,13 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
 
 ## State
 
-- **Release v0.1.0 failed** (run 44810031851): verify, desk and backup images passed; the
-  storefront image failed at "Build and push", so the API image was cancelled. It does **not**
-  reproduce here: `deploy/build-images.sh v0.1.0-repro storefront` from a clean worktree of the
-  tag built (exit 0). The job log needs a signed-in GitHub account (`gh` is not installed and
-  no token is in the environment), so the owner has to paste its last lines. Not fixed.
-  The local repro ran on Docker's **legacy builder** (no buildx here); GitHub's runners build
-  with **BuildKit**, which runs `web.Dockerfile`'s `build` and `deps` stages in parallel, so the
-  repro never exercised the builder CI uses. The failure is storefront-only (the desk image
-  builds from the same Dockerfile and passed) and came 2 min 20 s into the step.
+- **Release v0.1.0 failed, diagnosed** (run 44810031851): the owner's log of "Image
+  storefront › Build and push" shows the image **built** and every layer **pushed**, then
+  `error from registry: denied` on the tag; the API job was cancelled with it. Anonymous GHCR
+  reads: `ota/desk` and `ota/backup` public with `v0.1.0`, `ota/storefront` public with **no
+  tag**, `ota/api` absent. No code change; the owner re-runs the failed jobs (then Manage
+  Actions access › Write if refused again). Runbook "Release images" and readiness step 9
+  updated; the runbook's "a package starts private" was wrong (they came out public).
 - **PII Tier 3 is built**, no migration, no dependency:
   - domain `packages/domain/src/retention/tier3.ts` (ages, purge-due rules, off-boarding
     refusals, the audit actions' personal keys);
@@ -80,14 +78,15 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
 - `deploy/build-images.sh` here runs the legacy builder (no buildx), CI runs BuildKit: a local
   image build passing does not prove the Release job passes. The job log endpoint answers 403
   without admin rights; the annotations endpoint does not need a token but carries no log.
+  GHCR's tag list answers an anonymous token for public packages, which is how to check a push.
 - The erased e2e fixture's email is the placeholder, so its cleanup finds it by
   `rtnLicenseNumber` prefix `RTN-E2E-OFFBOARD`.
 
 ## Next
 
-1. The owner pastes the "Image storefront › Build and push" log of run 44810031851; fix,
-   then re-run the failed jobs of that run (the tag does not move). Without the log, the
-   next repro is under BuildKit (needs the buildx plugin user-level, owner's yes).
+1. The owner re-runs the failed jobs of run 44810031851; confirm with an anonymous read of
+   `https://ghcr.io/v2/laura-nr/ota/{storefront,api}/tags/list` (token from
+   `ghcr.io/token?scope=repository:laura-nr/ota/<img>:pull`) that both carry `v0.1.0`.
 2. The owner picks the next item from readiness §4.
 3. Proposed AGENTS.md §C line for the owner (not added; agents never edit AGENTS.md):
    `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
@@ -105,3 +104,5 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
 - 2026-11-20 — the audit-action test checks actions, not keys: extracting metadata keys from
   the source picked up values (`input`, `null`, constants).
 - 2026-11-20 — the e2e's erased supplier is a fixture rather than a forced scan.
+- 2026-11-21 — no workflow change for the `denied` push (no retry): the cause is on GHCR's
+  side and unproven; a retry would hide it. The owner re-runs the failed jobs.
