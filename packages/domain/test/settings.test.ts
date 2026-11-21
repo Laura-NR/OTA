@@ -6,6 +6,7 @@ import {
   advisoryApprovalDecision,
   advisoryApprovalRefusal,
   canAutoDispatch,
+  changedTermSections,
   changedThresholds,
   dispatchTimerPolicy,
   emailDomainAllowed,
@@ -68,6 +69,46 @@ describe('operating thresholds (M9 D1–D3)', () => {
         refundDualUpTo: 2500,
       }),
     ).toEqual(['amberPercent', 'refundDualUpTo']);
+  });
+
+  it('keeps the business terms out of the threshold keys and lists them by section', () => {
+    const withTerms = {
+      ...defaults,
+      terms: { cardFeePercent: 3, pricing: { childBands: [], fees: [] } },
+    };
+    expect(changedThresholds(defaults, withTerms)).toEqual([]);
+    expect(changedTermSections(defaults.terms, withTerms.terms)).toEqual([
+      'pricing',
+      'cardFeePercent',
+    ]);
+    // A proposal that only changes terms is a change.
+    expect(thresholdsIssues(withTerms, defaults)).toEqual([]);
+  });
+
+  it('compares a section by its content, not its key order, and sees "back to the file"', () => {
+    const a = { proposals: { planningFee: 140, validityDays: 21 } };
+    const b = { proposals: { validityDays: 21, planningFee: 140 } };
+    expect(changedTermSections(a, b)).toEqual([]);
+    expect(
+      changedTermSections(a, { proposals: { validityDays: 21, planningFee: 150 } }),
+    ).toEqual(['proposals']);
+    expect(changedTermSections(a, {})).toEqual(['proposals']);
+    expect(
+      changedTermSections(
+        {
+          emergencyContacts: [
+            { label: 'A', phone: '1' },
+            { label: 'B', phone: '2' },
+          ],
+        },
+        {
+          emergencyContacts: [
+            { label: 'B', phone: '2' },
+            { label: 'A', phone: '1' },
+          ],
+        },
+      ),
+    ).toEqual(['emergencyContacts']);
   });
 
   it('lets a second Super Admin apply or reject, and only the proposer withdraw', () => {

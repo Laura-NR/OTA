@@ -23,6 +23,32 @@ import { OVERRIDE_EXPIRY_HOURS } from './overrides';
 export const ADVISORY_DUAL_APPROVAL_LEVELS = ['CAUTION', 'CRITICAL'] as const;
 export type AdvisoryDualApprovalLevel = (typeof ADVISORY_DUAL_APPROVAL_LEVELS)[number];
 
+/**
+ * The manifest sections the desk may override at runtime
+ * (`docs/schema-m9-business-terms.md` B1a). `cardFeePercent` is the manifest's
+ * `payments.cardFeePercent`; the rest are top-level sections.
+ */
+export const BUSINESS_TERM_SECTIONS = [
+  'pricing',
+  'policies',
+  'proposals',
+  'customBuilder',
+  'concierge',
+  'workerPayouts',
+  'cardFeePercent',
+  'emergencyContacts',
+] as const;
+export type BusinessTermSection = (typeof BUSINESS_TERM_SECTIONS)[number];
+
+/**
+ * The overridden sections, each replacing the manifest's whole (B3a); a
+ * section left out follows the file. The API validates each section with the
+ * manifest's own schema (`@ota/config`), which the domain does not import.
+ */
+export type BusinessTermsOverlay = Readonly<
+  Partial<Record<BusinessTermSection, unknown>>
+>;
+
 export interface OperatingThresholds extends FeatureFlagValues, DisplayCurrencySwitches {
   /** Minutes a worker has to accept a standard offer. */
   dispatchTimeoutMinutes: number;
@@ -72,7 +98,12 @@ export interface OperatingThresholds extends FeatureFlagValues, DisplayCurrencyS
   fxSpreadPercent: number;
   /** When a booking locks its display rate (C6). */
   fxLockAt: FxLockPoint;
+  /** Business terms over the manifest; empty follows the file throughout. */
+  terms: BusinessTermsOverlay;
 }
+
+/** A threshold or flag: every key of the document but the business terms. */
+export type ThresholdKey = Exclude<keyof OperatingThresholds, 'terms'>;
 
 export const DEFAULT_OPERATING_THRESHOLDS: OperatingThresholds = {
   dispatchTimeoutMinutes: 120,
@@ -102,11 +133,12 @@ export const DEFAULT_OPERATING_THRESHOLDS: OperatingThresholds = {
   fxSpreadPercent: FX_SPREAD_PERCENT.default,
   fxLockAt: 'DEPOSIT',
   ...DEFAULT_FEATURE_FLAGS,
+  terms: {},
 };
 
-export const OPERATING_THRESHOLD_KEYS = Object.keys(
-  DEFAULT_OPERATING_THRESHOLDS,
-) as (keyof OperatingThresholds)[];
+export const OPERATING_THRESHOLD_KEYS = Object.keys(DEFAULT_OPERATING_THRESHOLDS).filter(
+  (key) => key !== 'terms',
+) as ThresholdKey[];
 
 export type ThresholdsIssue =
   | 'REFUND_DUAL_BELOW_SINGLE'
@@ -133,19 +165,53 @@ export function thresholdsIssues(
   if (next.superAdminIpAllowlistOn && next.superAdminIpAllowlist.length === 0) {
     issues.push('IP_ALLOWLIST_EMPTY');
   }
-  if (changedThresholds(current, next).length === 0) issues.push('NOTHING_CHANGED');
+  if (
+    changedThresholds(current, next).length === 0 &&
+    changedTermSections(current.terms, next.terms).length === 0
+  ) {
+    issues.push('NOTHING_CHANGED');
+  }
   return issues;
 }
 
 /**
- * The keys whose value differs between two documents, in document order. A
- * list (the IP allowlist) differs when any entry or their order does.
+ * The thresholds and flags whose value differs between two documents, in
+ * document order; the business terms are `changedTermSections`. A list (the
+ * IP allowlist) differs when any entry or their order does.
  */
 export function changedThresholds(
   before: OperatingThresholds,
   after: OperatingThresholds,
-): (keyof OperatingThresholds)[] {
+): ThresholdKey[] {
   return OPERATING_THRESHOLD_KEYS.filter((key) => !sameValue(before[key], after[key]));
+}
+
+/**
+ * The business-term sections whose override differs, in `BUSINESS_TERM_SECTIONS`
+ * order: one added, removed ("back to the file") or changed anywhere inside.
+ */
+export function changedTermSections(
+  before: BusinessTermsOverlay,
+  after: BusinessTermsOverlay,
+): BusinessTermSection[] {
+  return BUSINESS_TERM_SECTIONS.filter(
+    (section) => canonicalJson(before[section]) !== canonicalJson(after[section]),
+  );
+}
+
+/** JSON with object keys sorted, so two equal values compare equal whatever their key order. */
+function canonicalJson(value: unknown): string {
+  return (
+    JSON.stringify(value, (_key, inner: unknown) =>
+      inner && typeof inner === 'object' && !Array.isArray(inner)
+        ? Object.fromEntries(
+            Object.entries(inner as Record<string, unknown>).sort(([a], [b]) =>
+              a < b ? -1 : a > b ? 1 : 0,
+            ),
+          )
+        : inner,
+    ) ?? 'undefined'
+  );
 }
 
 function sameValue(a: unknown, b: unknown): boolean {
