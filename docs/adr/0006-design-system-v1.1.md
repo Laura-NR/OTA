@@ -2168,3 +2168,26 @@ tokens and components; no token, migration or dependency was added.
 - **Retention** gains a "Suppliers to erase" card in the travelers' table style (supplier
   linked to its page, category, off-boarded, erased on) and one line naming the other two
   sweeps with their ages from the domain.
+
+## Amendment, 2026-11-21: W-Login's credential step
+
+The W-Login board's third step ("Hola, Reinier" with the credential status) is built in the
+worker app on its existing tokens; the build resolved its gaps without asking the design team.
+
+- **Four states, not three.** The board's "activa", "en revisión" and "vence" map to the
+  summary's ACTIVE (`success`), IN_REVIEW and EXPIRING (`warning`, the board's amber); the
+  summary's SUSPENDED, which the board does not draw, is `danger`: "Tu {documento} venció el
+  {día}" for an expired document, or "Cuenta suspendida" when the desk suspended the supplier,
+  which outranks an expired document as the summary's own order does.
+- **No supplier ID.** The board's "ID SUP-0098" has no field behind it (suppliers have no
+  public code), so the line under the name is category · first province.
+- **No initials avatar.** The app has only the first name; the heading carries the name.
+- **Document lines** list every required document, not only dated ones: "Licencia de guía
+  LG-0042 · vence 12 jun 2027", or its W-Credentials chip ("Falta", "En revisión") with no dated
+  version, so a missing document is visible at sign-in.
+- **The dispatch line** reads "Asignación automática: activa · fiabilidad {n}" only once
+  reliability exists (five answers); "pendiente de revisión" replaces the board's "pendiente de
+  auditoría" for both a first audit and a renewal under review.
+- **"Mis credenciales"** keeps W-Home's label for the same action rather than the board's "Ver
+  mis credenciales".
+

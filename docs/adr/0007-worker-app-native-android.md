@@ -335,6 +335,17 @@ Each decision goes out by SMS, as a document review does, and a refusal's reason
 card until the worker asks again. The vehicle's insurance date is now the insurance
 document's, not a date the desk types.
 
+## Amendment, 2026-11-21: W-Login's credential step
+
+The owner picked W-Login's credential banner (readiness §4 follow-up; no migration, no
+dependency, no API change). After a code is accepted, the app shows the board's last W-Login
+step once before W-Home: "Hola, {name}", the category and province, the credential card, each
+required document's line and what dispatch does with the worker, then "Continuar", "Mis
+credenciales" and "No soy yo" (signs this phone out). A session resumed from the phone goes
+straight to W-Home, so the step is never in the way of a job. It reads the same
+`GET /worker/credentials` summary as W-Credentials, so the two screens cannot disagree; if that
+read fails, the step says where to look and still lets the worker continue.
+
 ## Sources (read 2026-10-14)
 
 - Twilio Cuba guidelines: https://www.twilio.com/en-us/guidelines/cu/sms
