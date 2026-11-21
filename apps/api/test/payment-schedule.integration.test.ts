@@ -98,7 +98,7 @@ describe.skipIf(!runIntegration)('M4 payment schedule (live Postgres)', () => {
       reservations,
       providers,
       tenant,
-      fakeOperatingSettings(),
+      fakeOperatingSettings({}, tenant),
       telemetry,
       // M9 display currencies: the mock's rates, written to the live table on first read.
       new CurrenciesService(
@@ -108,9 +108,15 @@ describe.skipIf(!runIntegration)('M4 payment schedule (live Postgres)', () => {
         new NoopFxRateScheduler(),
       ),
     );
-    schedule = new ScheduleService(db, tenant, fakeOperatingSettings());
+    schedule = new ScheduleService(db, tenant, fakeOperatingSettings({}, tenant));
     proofs = new ProofsService(db, new InMemoryObjectStorage());
-    refunds = new RefundsService(db, tenant, providers, fakeOperatingSettings(), mailer);
+    refunds = new RefundsService(
+      db,
+      tenant,
+      providers,
+      fakeOperatingSettings({}, tenant),
+      mailer,
+    );
 
     const user = (role: string, name: string) =>
       prisma.user.create({

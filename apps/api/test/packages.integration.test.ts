@@ -9,6 +9,11 @@ import { PackagesService } from '../src/packages/packages.service';
 import { claimPackageChoices } from '../src/travelers/departure-seats';
 import { fakeOperatingSettings } from './fixtures/operating-settings';
 
+const tenant = parseTenantConfig({
+  tenantId: 'test-agency',
+  branding: { agencyName: 'Test Agency', licenseNumber: 'MINTUR-TEST-1234' },
+});
+
 // Prisma Client auto-loads packages/db/.env, so DATABASE_URL is present; require
 // an explicit opt-in so the default unit suite stays database-free.
 const runIntegration = process.env.RUN_DB_INTEGRATION === '1';
@@ -38,11 +43,8 @@ describe.skipIf(!runIntegration)('PackagesService (live Postgres)', () => {
     service = new PackagesService(
       prisma as unknown as PrismaService,
       new InMemoryObjectStorage(),
-      parseTenantConfig({
-        tenantId: 'test-agency',
-        branding: { agencyName: 'Test Agency', licenseNumber: 'MINTUR-TEST-1234' },
-      }),
-      fakeOperatingSettings(),
+      tenant,
+      fakeOperatingSettings({}, tenant),
     );
 
     const user = await prisma.user.create({
