@@ -1,4 +1,4 @@
-# Handoff — vereda — updated 2026-11-21 12:00
+# Handoff — vereda — updated 2026-11-21 23:40
 
 ## Goal
 
@@ -12,6 +12,10 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
   reproduce here: `deploy/build-images.sh v0.1.0-repro storefront` from a clean worktree of the
   tag built (exit 0). The job log needs a signed-in GitHub account (`gh` is not installed and
   no token is in the environment), so the owner has to paste its last lines. Not fixed.
+  The local repro ran on Docker's **legacy builder** (no buildx here); GitHub's runners build
+  with **BuildKit**, which runs `web.Dockerfile`'s `build` and `deps` stages in parallel, so the
+  repro never exercised the builder CI uses. The failure is storefront-only (the desk image
+  builds from the same Dockerfile and passed) and came 2 min 20 s into the step.
 - **PII Tier 3 is built**, no migration, no dependency:
   - domain `packages/domain/src/retention/tier3.ts` (ages, purge-due rules, off-boarding
     refusals, the audit actions' personal keys);
@@ -28,8 +32,11 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
 
 ## Verified
 
-- `pnpm audit --prod`: 4 advisories (uuid, deepmerge-ts, glob, minimatch), all deferred;
-  picomatch no longer listed.
+- `pnpm audit --prod` (re-run 2026-11-21 evening): 4 advisories (uuid, deepmerge-ts, glob,
+  minimatch), all deferred; picomatch no longer listed.
+- Public GitHub API, no token (2026-11-21 evening): run 44810031851's jobs and steps
+  (`/actions/runs/<id>/jobs`) and check-run annotations (`/check-runs/<job>/annotations`)
+  answer; the storefront job's only annotation is "Process completed with exit code 1".
 - CI on PR #2 and on `main` green (GitHub API, runs 44807973630, 44808902328).
 - Domain `test/retention-tier3.test.ts` 19/19; API `retention.e2e` 9/9, `suppliers.e2e` 48/48,
   `authorization.e2e` 7/7, `supplier-audit-actions` 2/2; live
@@ -70,13 +77,17 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
   `deactivatedAt`/`anonymizedAt` on the stored row's `user`.
 - The e2e must not `POST /retention/scan`: it would notify or anonymize the shared dev
   travelers. Erasure is proven by the live integration test.
+- `deploy/build-images.sh` here runs the legacy builder (no buildx), CI runs BuildKit: a local
+  image build passing does not prove the Release job passes. The job log endpoint answers 403
+  without admin rights; the annotations endpoint does not need a token but carries no log.
 - The erased e2e fixture's email is the placeholder, so its cleanup finds it by
   `rtnLicenseNumber` prefix `RTN-E2E-OFFBOARD`.
 
 ## Next
 
 1. The owner pastes the "Image storefront › Build and push" log of run 44810031851; fix,
-   then re-run the failed jobs of that run (the tag does not move).
+   then re-run the failed jobs of that run (the tag does not move). Without the log, the
+   next repro is under BuildKit (needs the buildx plugin user-level, owner's yes).
 2. The owner picks the next item from readiness §4.
 3. Proposed AGENTS.md §C line for the owner (not added; agents never edit AGENTS.md):
    `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
