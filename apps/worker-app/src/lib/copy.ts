@@ -37,6 +37,40 @@ export const copy = {
     session:
       'Sesión de 30 días en este teléfono. Si cambias de número, avisa a la central para no perder las ofertas.',
   },
+  /** W-Login's last step: who signed in and where their documents stand. */
+  welcome: {
+    who: (category: string, province: string | null) =>
+      province ? `${category} · ${province}` : category,
+    activeTitle: 'Credencial activa',
+    activeText:
+      'Recibes ofertas automáticas. Tus documentos están verificados por la central.',
+    reviewTitle: 'Credencial en revisión',
+    reviewText: (uploaded: string | null) =>
+      `${uploaded ? `La central está revisando tu documento (subido el ${uploaded}).` : 'La central está revisando tu alta.'} No recibirás ofertas automáticas hasta que la aprueben; suele tardar 1–2 días.`,
+    expiringTitle: (kind: string, day: string, days: number) =>
+      `Tu ${kind} vence el ${day} · ${days === 0 ? 'hoy' : days === 1 ? '1 día' : `${days} días`}`,
+    expiringText: (window: number) =>
+      `Desde los ${window} días antes del vencimiento no entras en la asignación automática. Sube la renovación en cuanto la tengas y vuelves a recibir ofertas.`,
+    expiredTitle: (kind: string, day: string) => `Tu ${kind} venció el ${day}`,
+    expiredText:
+      'No recibes ofertas automáticas. Sube la renovación y, cuando la central la apruebe, vuelves a recibirlas.',
+    suspendedTitle: 'Cuenta suspendida',
+    suspendedText: 'No recibes ofertas. Llama a la central para saber cómo seguir.',
+    dispatchOn: (reliability: number | null) =>
+      reliability === null
+        ? 'Asignación automática: activa'
+        : `Asignación automática: activa · fiabilidad ${reliability}`,
+    dispatchReview: 'Asignación automática: en pausa · pendiente de revisión',
+    dispatchExpiring:
+      'Asignación automática: en pausa por vencimiento · la central puede asignarte a mano',
+    dispatchSuspended: 'Asignación automática: suspendida',
+    expires: (day: string) => `vence ${day}`,
+    expired: (day: string) => `venció ${day}`,
+    unread:
+      'No se pudo leer el estado de tus documentos. Lo verás en «Mis credenciales».',
+    continue: 'Continuar',
+    notMe: 'No soy yo',
+  },
   home: {
     hello: (name: string | null) => (name ? `Hola, ${name}` : 'Hola'),
     synced: 'Sincronizado',

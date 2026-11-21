@@ -55,6 +55,7 @@ import { LoginScreen } from './screens/LoginScreen';
 import { MessagesScreen } from './screens/MessagesScreen';
 import { OfferScreen, type OfferOutcome } from './screens/OfferScreen';
 import { UpdateScreen } from './screens/UpdateScreen';
+import { WelcomeScreen } from './screens/WelcomeScreen';
 import { TabBar, colors, type Tab } from './ui';
 
 const api = createWorkerApi(settings.apiUrl);
@@ -112,6 +113,8 @@ function keepResendingInBackground(on: boolean) {
 type Screen =
   | { name: 'loading' }
   | { name: 'login' }
+  /** W-Login's last step, once after a code is accepted. */
+  | { name: 'welcome' }
   | { name: 'home' }
   | { name: 'calendar' }
   | { name: 'earnings' }
@@ -212,6 +215,12 @@ export function App() {
     setNotice(message);
     setScreen({ name: 'login' });
   }, []);
+
+  // Stable, so a screen that loads on mount does not reload on every tick.
+  const onSessionEnded = useCallback(
+    () => void signedOut(copy.home.signedOut),
+    [signedOut],
+  );
 
   const runSync = useCallback(
     async (current: string) => {
@@ -355,7 +364,7 @@ export function App() {
     await tokenStore.set(fresh);
     setToken(fresh);
     setNotice(null);
-    setScreen({ name: 'home' });
+    setScreen({ name: 'welcome' });
     await sync(fresh);
   }
 
@@ -546,6 +555,17 @@ export function App() {
             api={api}
             notice={notice}
             onSignedIn={(fresh) => void signIn(fresh)}
+          />
+        ) : screen.name === 'welcome' && token && home ? (
+          <WelcomeScreen
+            api={api}
+            token={token}
+            home={home}
+            now={serverNow}
+            onContinue={() => setScreen({ name: 'home' })}
+            onOpenCredentials={() => setScreen({ name: 'credentials' })}
+            onNotMe={() => void signOut()}
+            onSignedOut={onSessionEnded}
           />
         ) : screen.name === 'calendar' && token ? (
           <CalendarScreen

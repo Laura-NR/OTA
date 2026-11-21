@@ -1,5 +1,12 @@
 import { workerToday, type CredentialKind } from '@ota/domain';
-import type { CredentialSlotDto } from '@ota/schemas';
+import type {
+  CredentialSlotDto,
+  WorkerCredentialsDto,
+  WorkerHomeDto,
+} from '@ota/schemas';
+
+import { copy } from './copy';
+import { calendarDate } from './format';
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
@@ -68,6 +75,112 @@ export function slotBadge(
         : { text: feminine ? 'Verificada' : 'Verificado', tone: 'success' };
     }
   }
+}
+
+/** A `YYYY-MM-DD` day as the app writes dates: "2 nov 2026". */
+function documentDay(day: string): string {
+  return calendarDate(`${day}T00:00:00Z`);
+}
+
+/** W-Login's status card after sign-in, the board's three states plus a suspension. */
+export interface SignInStatus {
+  tone: BadgeTone;
+  title: string;
+  text: string;
+  /** What dispatch does with the worker: "Asignación automática: activa · fiabilidad 95". */
+  dispatch: string;
+}
+
+/**
+ * Where the worker's documents leave them, read from the same summary as
+ * W-Credentials. A suspension by the desk outranks an expired document, as
+ * the summary's own order does.
+ */
+export function signInStatus(
+  credentials: Pick<WorkerCredentialsDto, 'summary' | 'slots' | 'windowDays'>,
+  worker: Pick<WorkerHomeDto['worker'], 'verificationStatus' | 'reliability'>,
+  now: number,
+): SignInStatus {
+  const { summary, slots, windowDays } = credentials;
+  const words = copy.welcome;
+  switch (summary.state) {
+    case 'ACTIVE':
+      return {
+        tone: 'success',
+        title: words.activeTitle,
+        text: words.activeText,
+        dispatch: words.dispatchOn(worker.reliability),
+      };
+    case 'IN_REVIEW': {
+      const uploaded = slots
+        .map((slot) => slot.pending?.uploadedAt ?? null)
+        .filter((at): at is string => at !== null)
+        .sort()
+        .at(-1);
+      return {
+        tone: 'warning',
+        title: words.reviewTitle,
+        text: words.reviewText(uploaded ? calendarDate(uploaded) : null),
+        dispatch: words.dispatchReview,
+      };
+    }
+    case 'EXPIRING': {
+      const next = summary.nextExpiry;
+      return {
+        tone: 'warning',
+        title: next
+          ? words.expiringTitle(
+              kindNameInline(next.kind),
+              documentDay(next.expiresOn),
+              Math.max(0, daysLeft(next.expiresOn, now)),
+            )
+          : copy.credentials.state.EXPIRING,
+        text: words.expiringText(windowDays),
+        dispatch: words.dispatchExpiring,
+      };
+    }
+    case 'SUSPENDED': {
+      const expired = slots.find(
+        (slot) => slot.state === 'EXPIRED' && slot.current?.expiresOn,
+      );
+      if (worker.verificationStatus === 'VERIFIED' && expired?.current?.expiresOn) {
+        return {
+          tone: 'danger',
+          title: words.expiredTitle(
+            kindNameInline(expired.kind),
+            documentDay(expired.current.expiresOn),
+          ),
+          text: words.expiredText,
+          dispatch: words.dispatchSuspended,
+        };
+      }
+      return {
+        tone: 'danger',
+        title: words.suspendedTitle,
+        text: words.suspendedText,
+        dispatch: words.dispatchSuspended,
+      };
+    }
+  }
+}
+
+/**
+ * A document's line under the card: "Licencia de guía LG-0042 · vence 12 jun 2027",
+ * or its chip ("Falta", "En revisión") when there is no dated version.
+ */
+export function documentLine(
+  slot: Pick<CredentialSlotDto, 'kind' | 'state' | 'current' | 'pending'>,
+  now: number,
+  windowDays: number,
+): string {
+  const number = slot.current?.number ? ` ${slot.current.number}` : '';
+  const expiresOn = slot.current?.expiresOn ?? null;
+  const status = expiresOn
+    ? slot.state === 'EXPIRED'
+      ? copy.welcome.expired(documentDay(expiresOn))
+      : copy.welcome.expires(documentDay(expiresOn))
+    : slotBadge(slot, now, windowDays).text;
+  return `${kindName(slot.kind)}${number} · ${status}`;
 }
 
 function expiringText(days: number): string {
