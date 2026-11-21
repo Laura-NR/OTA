@@ -233,6 +233,7 @@ test.describe('accessibility audit (WCAG 2.2 AA, axe)', () => {
       '/content/events',
       '/reports',
       '/settings',
+      '/settings?tab=terms',
       '/passkeys',
       '/lite/alerts',
       '/lite/pipeline',
