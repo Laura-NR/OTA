@@ -1,3 +1,4 @@
+import { businessTermsOf, businessTermsSchema, type BusinessTerms } from '@ota/config';
 import {
   DEFAULT_OPERATING_THRESHOLDS,
   featureFlagsOf,
@@ -33,6 +34,16 @@ export async function getFeaturesInForce(): Promise<FeatureFlagValues> {
   return settings
     ? featuresInForce(featureFlagsOf(settings.values), settings.heldOff)
     : featureFlagsOf(manifestThresholds());
+}
+
+/**
+ * The business terms in force (`docs/schema-m9-business-terms.md`): the file
+ * with the desk's applied overrides, or the file's when the API cannot answer.
+ */
+export async function getBusinessTermsInForce(): Promise<BusinessTerms> {
+  const settings = await getOperatingSettings();
+  const parsed = businessTermsSchema.safeParse(settings?.terms.inForce);
+  return parsed.success ? parsed.data : businessTermsOf(getTenantConfig());
 }
 
 function manifestThresholds(): OperatingThresholds {

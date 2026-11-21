@@ -1,5 +1,6 @@
 import { SUPPORTED_LOCALES, loadMessages } from '@ota/i18n';
 import {
+  BUSINESS_TERM_SECTIONS,
   PERMISSION_MATRIX,
   UserRole,
   changedThresholds,
@@ -44,10 +45,11 @@ import {
   InviteForm,
   StaffActions,
 } from '@/components/settings/staff-actions';
+import { TermsProposal } from '@/components/settings/terms-proposal';
 import { ThresholdsProposal } from '@/components/settings/thresholds-proposal';
 import { apiFetch, getServerSession } from '@/lib/api';
 import { calendarDate, opsDate, opsTime } from '@/lib/ops-format';
-import { getThresholds } from '@/lib/operating';
+import { getOperatingSettings, getThresholds } from '@/lib/operating';
 import { THRESHOLD_GROUPS, thresholdText } from '@/lib/threshold-fields';
 import { getTenantConfig } from '@/lib/tenant';
 
@@ -56,6 +58,7 @@ const TABS = [
   'permissions',
   'locales',
   'manifest',
+  'terms',
   'thresholds',
   'security',
 ] as const;
@@ -105,7 +108,7 @@ function leaves(tree: unknown, prefix = ''): string[] {
 /**
  * A-Settings (M9, `docs/schema-m9-settings.md`): users and invitations,
  * the permission matrix, currencies and languages, the manifest and its
- * flags, the operating thresholds with their second-Super-Admin changes,
+ * flags, the business terms over the manifest, the operating thresholds with their second-Super-Admin changes,
  * and security with the audit log. Users, permissions and security are for
  * Super Admins; the rest is read by the whole desk.
  */
@@ -156,6 +159,9 @@ export default async function SettingsPage({
       {tab === 'permissions' ? <PermissionsTab locale={locale} /> : null}
       {tab === 'locales' ? <LocalesTab /> : null}
       {tab === 'manifest' ? <ManifestTab /> : null}
+      {tab === 'terms' ? (
+        <TermsTab isSuper={isSuper} actorId={session?.user.id ?? ''} />
+      ) : null}
       {tab === 'thresholds' ? (
         <ThresholdsTab
           isSuper={isSuper}
@@ -640,6 +646,10 @@ async function LocalesTab() {
 async function ManifestTab() {
   const t = await getTranslations('backoffice.settings');
   const tenant = getTenantConfig();
+  const settings = await getOperatingSettings();
+  const overridden = settings ? Object.keys(settings.values.terms) : [];
+  const emergencyContacts = (settings?.terms.inForce.emergencyContacts ??
+    tenant.emergencyContacts) as { label: string; phone: string }[];
   const yes = t('yes');
   const no = t('no');
   const preview = {
@@ -659,6 +669,18 @@ async function ManifestTab() {
   return (
     <div className="flex flex-col gap-6">
       <Alert>{t('manifest.readOnly')}</Alert>
+      {overridden.length > 0 ? (
+        <Alert>
+          {t('manifest.termsOverridden', {
+            list: BUSINESS_TERM_SECTIONS.filter((section) => overridden.includes(section))
+              .map((section) => t(`terms.sections.${section}`))
+              .join(', '),
+          })}{' '}
+          <Link className="font-medium underline" href="/settings?tab=terms">
+            {t('tabs.terms')}
+          </Link>
+        </Alert>
+      ) : null}
       <div className="grid gap-6 xl:grid-cols-2 xl:items-start">
         <Card className="min-w-0">
           <CardHeader>
@@ -738,18 +760,91 @@ async function ManifestTab() {
           <CardTitle>{t('emergency')}</CardTitle>
         </CardHeader>
         <CardContent>
-          {tenant.emergencyContacts.length === 0 ? (
+          {emergencyContacts.length === 0 ? (
             <p className="text-body-sm text-muted">—</p>
           ) : (
             <Facts
-              rows={tenant.emergencyContacts.map((contact) => [
-                contact.label,
-                contact.phone,
-              ])}
+              rows={emergencyContacts.map((contact) => [contact.label, contact.phone])}
             />
           )}
         </CardContent>
       </Card>
+    </div>
+  );
+}
+
+/**
+ * Business terms over the manifest (`docs/schema-m9-business-terms.md`): each
+ * section in force, marked as the file's or the desk's, with the file's value
+ * beside an override; Super Admins propose changes.
+ */
+async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: string }) {
+  const [t, settings] = await Promise.all([
+    getTranslations('backoffice.settings'),
+    getOperatingSettings(),
+  ]);
+  if (!settings) {
+    return <Alert variant="destructive">{t('loadError')}</Alert>;
+  }
+  const overridden = new Set(Object.keys(settings.values.terms));
+  const block =
+    'max-h-72 overflow-auto rounded-md bg-neutral-50 p-4 font-mono text-caption';
+
+  return (
+    <div className="flex flex-col gap-6">
+      <Card className="min-w-0">
+        <CardHeader>
+          <CardTitle>{t('terms.title')}</CardTitle>
+          <CardDescription>{t('terms.description')}</CardDescription>
+        </CardHeader>
+        <CardContent className="flex flex-col gap-5">
+          {BUSINESS_TERM_SECTIONS.map((section) => (
+            <section key={section} className="flex min-w-0 flex-col gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <h3 className="text-body font-semibold">
+                  {t(`terms.sections.${section}`)}
+                </h3>
+                <Badge variant={overridden.has(section) ? 'secondary' : 'outline'}>
+                  {overridden.has(section) ? t('terms.fromDesk') : t('terms.fromFile')}
+                </Badge>
+              </div>
+              <pre className={block}>
+                {JSON.stringify(settings.terms.inForce[section] ?? null, null, 2)}
+              </pre>
+              {overridden.has(section) ? (
+                <details>
+                  <summary className="cursor-pointer text-body-sm text-secondary">
+                    {t('terms.fileValue')}
+                  </summary>
+                  <pre className={cn(block, 'mt-2')}>
+                    {JSON.stringify(settings.terms.file[section] ?? null, null, 2)}
+                  </pre>
+                </details>
+              ) : null}
+            </section>
+          ))}
+        </CardContent>
+      </Card>
+      {isSuper ? (
+        <Card className="min-w-0">
+          <CardHeader>
+            <CardTitle>{t('terms.changeTitle')}</CardTitle>
+            <CardDescription>{t('terms.changeDescription')}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <TermsProposal
+              key={`${settings.version}-${settings.pending?.id ?? 'none'}`}
+              current={settings.values}
+              file={settings.terms.file}
+              inForce={settings.terms.inForce}
+              pending={settings.pending}
+              actorId={actorId}
+            />
+          </CardContent>
+        </Card>
+      ) : (
+        <Alert>{t('terms.superOnly')}</Alert>
+      )}
     </div>
   );
 }

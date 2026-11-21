@@ -6,11 +6,13 @@ import {
   changedThresholds,
   ipAddressText,
   ipInRanges,
+  type BusinessTermSection,
   type OperatingThresholds,
 } from '@ota/domain';
 import type { SettingsVersionDto } from '@ota/schemas';
 import { Alert, Button, Field, Input, Select, Textarea } from '@ota/ui';
 import { useLocale, useTranslations } from 'next-intl';
+import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useId, useState, type FormEvent } from 'react';
 
@@ -60,6 +62,7 @@ export function ThresholdsProposal({
   const why = useTranslations('backoffice.unavailable');
   const units = useTranslations('backoffice.settings.thresholds.units');
   const levels = useTranslations('advisoriesDesk.severities');
+  const terms = useTranslations('backoffice.settings.terms');
   const locale = useLocale();
   const router = useRouter();
   const id = useId();
@@ -160,6 +163,18 @@ export function ThresholdsProposal({
               </li>
             );
           })}
+          {pending.termChanges.length > 0 ? (
+            <li>
+              <span className="font-medium">{t('termChanges')}</span>
+              {': '}
+              {pending.termChanges
+                .map((section) => terms(`sections.${section as BusinessTermSection}`))
+                .join(', ')}{' '}
+              <Link className="underline" href="/settings?tab=terms">
+                {terms('seeDetails')}
+              </Link>
+            </li>
+          ) : null}
         </ul>
         {passkeyWarning(pending.values)}
         {ipWarning(pending.values)}
@@ -344,7 +359,12 @@ export function ThresholdsProposal({
         >
           {t('propose')}
         </Button>
-        <Button type="button" variant="secondary" onClick={() => setValues(defaults)}>
+        <Button
+          type="button"
+          variant="secondary"
+          // The business terms are not thresholds: they keep what is in force.
+          onClick={() => setValues({ ...defaults, terms: values.terms })}
+        >
           {t('reset')}
         </Button>
       </div>

@@ -10,6 +10,7 @@ import { PackageTranslations } from '@/components/package-translations';
 import { PageHeader } from '@/components/page-header';
 import { apiFetch } from '@/lib/api';
 import { ApiError } from '@/lib/errors';
+import { getBusinessTermsInForce } from '@/lib/operating';
 import { getTenantConfig } from '@/lib/tenant';
 
 export default async function PackageDetailPage({
@@ -46,7 +47,7 @@ export default async function PackageDetailPage({
           <PackageEditForm
             package={pkg}
             items={items}
-            policyKeys={knownPolicyKeys(getTenantConfig())}
+            policyKeys={knownPolicyKeys(await getBusinessTermsInForce())}
           />
         }
         photos={<PackageMediaManager packageId={pkg.id} media={pkg.media} />}

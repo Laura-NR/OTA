@@ -5,6 +5,7 @@ import {
   displayCurrencySwitchKey,
   type IpAllowlistEntry,
   type OperatingThresholds,
+  type ThresholdKey,
 } from '@ota/domain';
 
 // Client-safe: the thresholds form and the server table share it.
@@ -23,7 +24,7 @@ export type ThresholdUnit =
   | 'ipList';
 
 export interface ThresholdField {
-  key: keyof OperatingThresholds;
+  key: ThresholdKey;
   unit: ThresholdUnit;
   min?: number;
   max?: number;
