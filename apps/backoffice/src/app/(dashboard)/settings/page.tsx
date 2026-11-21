@@ -46,6 +46,7 @@ import {
   StaffActions,
 } from '@/components/settings/staff-actions';
 import { TermsProposal } from '@/components/settings/terms-proposal';
+import { TermSummary } from '@/components/settings/term-summary';
 import { ThresholdsProposal } from '@/components/settings/thresholds-proposal';
 import { apiFetch, getServerSession } from '@/lib/api';
 import { calendarDate, opsDate, opsTime } from '@/lib/ops-format';
@@ -787,8 +788,6 @@ async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: strin
     return <Alert variant="destructive">{t('loadError')}</Alert>;
   }
   const overridden = new Set(Object.keys(settings.values.terms));
-  const block =
-    'max-h-72 overflow-auto rounded-md bg-neutral-50 p-4 font-mono text-caption';
 
   return (
     <div className="flex flex-col gap-6">
@@ -799,7 +798,10 @@ async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: strin
         </CardHeader>
         <CardContent className="flex flex-col gap-5">
           {BUSINESS_TERM_SECTIONS.map((section) => (
-            <section key={section} className="flex min-w-0 flex-col gap-2">
+            <section
+              key={section}
+              className="flex min-w-0 flex-col gap-2 border-t pt-4 first:border-t-0 first:pt-0"
+            >
               <div className="flex flex-wrap items-center gap-2">
                 <h3 className="text-body font-semibold">
                   {t(`terms.sections.${section}`)}
@@ -808,28 +810,25 @@ async function TermsTab({ isSuper, actorId }: { isSuper: boolean; actorId: strin
                   {overridden.has(section) ? t('terms.fromDesk') : t('terms.fromFile')}
                 </Badge>
               </div>
-              {/* A scroll box: named and reachable from the keyboard (axe scrollable-region-focusable). */}
-              <pre
-                className={block}
-                role="region"
-                aria-label={`${t(`terms.sections.${section}`)} · ${t('terms.inForceLabel')}`}
-                tabIndex={0}
-              >
-                {JSON.stringify(settings.terms.inForce[section] ?? null, null, 2)}
-              </pre>
+              <TermSummary
+                section={section}
+                value={settings.terms.inForce[section]}
+                {...(overridden.has(section)
+                  ? { compareTo: settings.terms.file[section] }
+                  : {})}
+              />
               {overridden.has(section) ? (
                 <details>
                   <summary className="cursor-pointer text-body-sm text-secondary">
                     {t('terms.fileValue')}
                   </summary>
-                  <pre
-                    className={cn(block, 'mt-2')}
-                    role="region"
-                    aria-label={`${t(`terms.sections.${section}`)} · ${t('terms.fileValue')}`}
-                    tabIndex={0}
-                  >
-                    {JSON.stringify(settings.terms.file[section] ?? null, null, 2)}
-                  </pre>
+                  <div className="mt-2 rounded-md bg-neutral-50 p-3">
+                    <TermSummary
+                      section={section}
+                      value={settings.terms.file[section]}
+                      compareTo={settings.terms.inForce[section]}
+                    />
+                  </div>
                 </details>
               ) : null}
             </section>

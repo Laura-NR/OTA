@@ -1,5 +1,6 @@
 'use client';
 
+import { termSectionIssues, type BusinessTerms, type TermIssue } from '@ota/config/terms';
 import {
   BUSINESS_TERM_SECTIONS,
   changedTermSections,
@@ -12,10 +13,13 @@ import { Alert, Button, Field, Textarea } from '@ota/ui';
 import { useTranslations } from 'next-intl';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { useId, useState, type FormEvent } from 'react';
+import { useId, useMemo, useState, type FormEvent } from 'react';
 
 import { apiRequest } from '@/lib/client-api';
 import { ApiError } from '@/lib/errors';
+
+import { TermSectionForm } from './term-section-form';
+import { TermSummary } from './term-summary';
 
 export interface TermsProposalProps {
   /** The document in force, its `terms` the applied overrides. */
@@ -28,9 +32,21 @@ export interface TermsProposalProps {
   actorId: string;
 }
 
-function pretty(value: unknown): string {
-  return JSON.stringify(value ?? null, null, 2);
-}
+type Builder = NonNullable<BusinessTerms['customBuilder']>;
+
+/** What the builder switch turns on when neither the file nor the desk has a builder. */
+const EMPTY_BUILDER: Builder = {
+  status: 'placeholder',
+  currency: 'EUR',
+  transports: [],
+  stayStyles: [],
+  defaultStayStyle: '',
+  guiding: { sharedPerPersonDay: Number.NaN, privatePerGroupDay: Number.NaN },
+  interpreterPerGroupDay: Number.NaN,
+  offsetPerNight: Number.NaN,
+  feePercent: Number.NaN,
+  spreadPercent: 6,
+};
 
 function same(section: BusinessTermSection, a: unknown, b: unknown): boolean {
   return changedTermSections({ [section]: a }, { [section]: b }).length === 0;
@@ -38,12 +54,13 @@ function same(section: BusinessTermSection, a: unknown, b: unknown): boolean {
 
 /**
  * A-Settings' business-terms changes (`docs/schema-m9-business-terms.md`), for
- * Super Admins. Each section is edited as the manifest's JSON; a changed
- * section replaces the file's whole, and "Back to the file" drops the
- * override (B3a). The API checks every changed section against the manifest's
- * rules and refuses to remove a policy still in use. It rides on the same
- * proposal as the thresholds (B2a): one waits at a time, a second Super Admin
- * applies or rejects it, and its author may withdraw it.
+ * Super Admins. Each section is a form checked with the manifest's own rules
+ * as the person types (`termSectionIssues`); a changed section replaces the
+ * file's whole, and "Back to the file" drops the override (B3a). The API
+ * checks every changed section again and refuses to remove a policy still in
+ * use. It rides on the same proposal as the thresholds (B2a): one waits at a
+ * time, a second Super Admin applies or rejects it, and its author may
+ * withdraw it.
  */
 export function TermsProposal({
   current,
@@ -58,17 +75,25 @@ export function TermsProposal({
   const router = useRouter();
   const id = useId();
   const [overlay, setOverlay] = useState<BusinessTermsOverlay>(current.terms);
-  const [drafts, setDrafts] = useState<Record<string, string>>(() =>
+  const [drafts, setDrafts] = useState<Record<string, unknown>>(() =>
     Object.fromEntries(
-      BUSINESS_TERM_SECTIONS.map((section) => [section, pretty(inForce[section])]),
+      BUSINESS_TERM_SECTIONS.map((section) => [section, inForce[section]]),
     ),
-  );
-  const [invalid, setInvalid] = useState<Partial<Record<BusinessTermSection, string>>>(
-    {},
   );
   const [reason, setReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const issues = useMemo(
+    () =>
+      Object.fromEntries(
+        BUSINESS_TERM_SECTIONS.map((section) => [
+          section,
+          termSectionIssues(section, drafts[section]),
+        ]),
+      ) as Record<BusinessTermSection, TermIssue[]>,
+    [drafts],
+  );
 
   const label = (section: string) =>
     (BUSINESS_TERM_SECTIONS as readonly string[]).includes(section)
@@ -95,11 +120,11 @@ export function TermsProposal({
                 }
               | undefined)
           : undefined;
-      const issues = Array.isArray(details?.issues) ? details.issues : [];
+      const refusals = Array.isArray(details?.issues) ? details.issues : [];
       setError(
-        issues.includes('POLICY_IN_USE') && Array.isArray(details?.policies)
+        refusals.includes('POLICY_IN_USE') && Array.isArray(details?.policies)
           ? t('policyInUse', { list: details.policies.join(', ') })
-          : issues.includes('TERMS_INVALID') && details?.termErrors
+          : refusals.includes('TERMS_INVALID') && details?.termErrors
             ? t('refused', {
                 list: details.termErrors
                   .map(
@@ -150,35 +175,22 @@ export function TermsProposal({
         {pending.termChanges.map((section) => {
           const key = section as BusinessTermSection;
           const toFile = !(key in proposed);
+          const next = toFile ? file[section] : proposed[key];
           return (
             <div key={section} className="flex min-w-0 flex-col gap-2">
               <h4 className="text-body font-semibold">{label(section)}</h4>
               <div className="grid min-w-0 gap-3 lg:grid-cols-2">
-                <div className="min-w-0">
+                <div className="flex min-w-0 flex-col gap-1 rounded-md bg-surface p-3">
                   <p className="text-caption font-medium text-secondary">
                     {t('inForceLabel')}
                   </p>
-                  <pre
-                    className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption"
-                    role="region"
-                    aria-label={`${label(section)} · ${t('inForceLabel')}`}
-                    tabIndex={0}
-                  >
-                    {pretty(inForce[section])}
-                  </pre>
+                  <TermSummary section={key} value={inForce[section]} compareTo={next} />
                 </div>
-                <div className="min-w-0">
+                <div className="flex min-w-0 flex-col gap-1 rounded-md bg-surface p-3">
                   <p className="text-caption font-medium text-secondary">
                     {toFile ? t('proposedFile') : t('proposedLabel')}
                   </p>
-                  <pre
-                    className="max-h-72 overflow-auto rounded-md bg-surface p-3 font-mono text-caption"
-                    role="region"
-                    aria-label={`${label(section)} · ${toFile ? t('proposedFile') : t('proposedLabel')}`}
-                    tabIndex={0}
-                  >
-                    {pretty(toFile ? file[section] : proposed[key])}
-                  </pre>
+                  <TermSummary section={key} value={next} compareTo={inForce[section]} />
                 </div>
               </div>
             </div>
@@ -226,28 +238,23 @@ export function TermsProposal({
   }
 
   const changes = changedTermSections(current.terms, overlay);
-  const firstInvalid = BUSINESS_TERM_SECTIONS.find((section) => invalid[section]);
+  const firstInvalid = BUSINESS_TERM_SECTIONS.find(
+    (section) => issues[section].length > 0,
+  );
+  const policies = drafts.policies as BusinessTerms['policies'];
+  const builderFallback = (inForce.customBuilder ??
+    file.customBuilder ??
+    EMPTY_BUILDER) as Builder;
 
-  function edit(section: BusinessTermSection, text: string) {
-    setDrafts({ ...drafts, [section]: text });
-    let parsed: unknown;
-    try {
-      parsed = JSON.parse(text);
-    } catch (parseError) {
-      setInvalid({
-        ...invalid,
-        [section]: parseError instanceof Error ? parseError.message : String(parseError),
-      });
-      return;
-    }
-    setInvalid({ ...invalid, [section]: undefined });
+  function edit(section: BusinessTermSection, value: unknown) {
+    setDrafts({ ...drafts, [section]: value });
     const next: Record<string, unknown> = { ...overlay };
-    if (same(section, parsed, inForce[section])) {
+    if (same(section, value, inForce[section])) {
       // Unchanged: keep the section as it is in force, overridden or not.
       if (section in current.terms) next[section] = current.terms[section];
       else delete next[section];
     } else {
-      next[section] = parsed;
+      next[section] = value;
     }
     setOverlay(next);
   }
@@ -256,8 +263,7 @@ export function TermsProposal({
     const next: Record<string, unknown> = { ...overlay };
     delete next[section];
     setOverlay(next);
-    setDrafts({ ...drafts, [section]: pretty(file[section]) });
-    setInvalid({ ...invalid, [section]: undefined });
+    setDrafts({ ...drafts, [section]: file[section] });
   }
 
   function submit(event: FormEvent<HTMLFormElement>) {
@@ -273,42 +279,38 @@ export function TermsProposal({
       {BUSINESS_TERM_SECTIONS.map((section) => {
         const overridden = section in overlay;
         return (
-          <fieldset key={section} className="flex min-w-0 flex-col gap-2">
-            <legend className="pb-1 text-body font-semibold">{label(section)}</legend>
-            <Field
-              id={`${id}-${section}`}
-              label={t('json', { section: label(section) })}
-              hint={overridden ? t('overriddenHint') : t('fileHint')}
-              error={
-                invalid[section]
-                  ? t('invalidJson', { error: invalid[section]! })
-                  : undefined
-              }
-            >
-              {(control) => (
-                <Textarea
-                  {...control}
-                  rows={Math.min(14, Math.max(3, drafts[section]!.split('\n').length))}
-                  spellCheck={false}
-                  className="font-mono text-caption"
-                  value={drafts[section]}
-                  onChange={(event) => edit(section, event.target.value)}
-                />
-              )}
-            </Field>
-            {overridden ? (
-              <div>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => backToFile(section)}
-                >
-                  {t('backToFile')}
-                </Button>
-              </div>
-            ) : null}
-          </fieldset>
+          <div key={section} className="border-t pt-4 first:border-t-0 first:pt-0">
+            <fieldset className="flex min-w-0 flex-col gap-3">
+              <legend className="pb-1 text-body font-semibold">{label(section)}</legend>
+              <p className="-mt-2 text-caption text-muted">
+                {section in current.terms ? t('overriddenHint') : t('fileHint')}
+              </p>
+              <TermSectionForm
+                section={section}
+                value={drafts[section]}
+                onChange={(value) => edit(section, value)}
+                issues={issues[section]}
+                policyKeys={{
+                  deposit: Object.keys(policies.deposit),
+                  cancellation: Object.keys(policies.cancellation),
+                }}
+                builderFallback={builderFallback}
+                idPrefix={id}
+              />
+              {overridden ? (
+                <div>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={() => backToFile(section)}
+                  >
+                    {t('backToFile')}
+                  </Button>
+                </div>
+              ) : null}
+            </fieldset>
+          </div>
         );
       })}
       <Field id={`${id}-reason`} label={th('reason')} hint={th('reasonHint')} required>
@@ -332,9 +334,11 @@ export function TermsProposal({
         <Button
           type="submit"
           disabled={busy}
+          // The label is long in Spanish and French: let it wrap on a phone.
+          className="h-auto min-h-10 whitespace-normal py-2 text-left"
           unavailableReason={
             firstInvalid
-              ? why('termsJson', { section: label(firstInvalid) })
+              ? why('termsInvalid', { section: label(firstInvalid) })
               : changes.length === 0
                 ? why('termsChange')
                 : reason.trim().length < 3
