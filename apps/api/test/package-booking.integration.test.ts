@@ -312,6 +312,61 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
     expect(await prisma.reservation.count({ where: { userId: actor.id } })).toBe(before);
   });
 
+  // docs/schema-m9-business-terms.md: the desk's applied child band, not the file's.
+  it('prices a booking with the business terms in force', async () => {
+    const db = prisma as unknown as PrismaService;
+    const settings = fakeOperatingSettings(
+      {
+        terms: {
+          pricing: {
+            childBands: [
+              { maxAge: 1, rate: 0 },
+              { maxAge: 12, rate: 0.5 },
+            ],
+            fees: tenant.pricing.fees,
+          },
+        },
+      },
+      tenant,
+    );
+    const texts = new LegalTextsService(legal);
+    const desked = new PackageBookingService(
+      db,
+      new AffidavitsService(db, texts, new InMemoryObjectStorage()),
+      new ConsentsService(db, texts),
+      tenant,
+      key,
+      settings,
+    );
+    const meInForce = new MeService(
+      db,
+      {} as PaymentsService,
+      new CurrenciesService(
+        db,
+        fakeOperatingSettings(),
+        new MockFxRateProvider(),
+        new NoopFxRateScheduler(),
+      ),
+      desked,
+      { send: async () => undefined },
+      tenant,
+    );
+    // A date no other test here books.
+    const departure = await prisma.packageDeparture.create({
+      data: { packageId, startDate: new Date('2027-07-10T00:00:00Z'), capacity: 4 },
+    });
+
+    const booked = await meInForce.bookPackage(
+      actor,
+      request({ departureId: departure.id }),
+      client,
+    );
+
+    // 1000 + 120 adult, 50 % (not the file's 60 %) of 1120 for the child, 70 horseback, 100 fee.
+    const row = await prisma.reservation.findUniqueOrThrow({ where: { id: booked.id } });
+    expect(row.totalAmount.toString()).toBe('1850');
+  });
+
   describe("a departure's last places", () => {
     const addDeparture = (startDate: string, capacity: number) =>
       prisma.packageDeparture.create({
