@@ -237,6 +237,10 @@ code, the code wins; correct or delete the entry. The short rules every session 
   `[ds07-414]` responsive (`ERR_CONNECTION_RESET`) and `worker-app.spec.ts:576` (the desk's
   refresh after Approve took over 15 s). A serial describe (`display-currencies`) leaves its
   later tests unrun after a failure: rerun the whole file, not just the failed line.
+  2026-11-21 (PII Tier 3 run, 1.5 h): `display-currencies` GBP deposit again, `[ds07-375]`
+  responsive with larger text (`goto` timeout) and `[ds07-1024]` desk pages
+  (`net::ERR_NETWORK_IO_SUSPENDED` on `/bookings`, a network stall, not a layout failure); all
+  three passed alone on a fresh stack.
 - **Better Auth bearer (2026-11-09):** the stock `bearer()` plugin's after-hook puts every new
   session's token in a readable `set-auth-token` header (staff ones too), so only its
   before-hook is used. User hooks run before plugin hooks, so the session gate never sees a

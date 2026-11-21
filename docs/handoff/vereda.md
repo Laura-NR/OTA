@@ -1,4 +1,4 @@
-# Handoff — vereda — updated 2026-11-20 22:30
+# Handoff — vereda — updated 2026-11-21 12:00
 
 ## Goal
 
@@ -36,7 +36,20 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
   `RUN_DB_INTEGRATION=1 … supplier-erasure.integration.test.ts` 1/1.
 - `pnpm e2e --project=default e2e/supplier-offboarding.spec.ts` 4/4 (against the owner's running
   dev stack).
-- The full verify of Task 3 is below once run.
+- Full verify, 2026-11-21, dev stack stopped: `pnpm lint`, `pnpm format:check`,
+  `TURBO_FORCE=true pnpm typecheck` (34/34), `TURBO_FORCE=true pnpm test` (31/31 tasks; domain
+  703, api 596 + 73 skipped), `TURBO_FORCE=true pnpm build` (19/19) all exit 0.
+- `pnpm e2e` (seven projects, 1.5 h): 201 passed, 3 failed, 3 skipped, 1 did not run. The three
+  failures are late-run stalls (docs/dev-traps.md, 2026-11-21) and passed alone on a fresh stack:
+  `display-currencies.spec.ts` 3/3; `responsive.spec.ts` larger text at ds07-375 and ds07-1024,
+  desk pages at ds07-1024, 3 passed.
+- Live: from apps/api, `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379` on the 19
+  `test/*.integration.test.ts` files, 73/73.
+- Browser, 390/1024/1280 against the dev stack (a throwaway spec, deleted): the supplier page's
+  "Leaving the network" panel and dialog (full width at 390, 640 px centred above; Off-board
+  `aria-disabled` until a reason is written), the off-boarded warning banner, the erased view,
+  the list and `/customers/retention`; `scrollWidth == clientWidth` on every page at every
+  width. Fixtures cleaned (0 left).
 
 ## Assumptions & unknowns
 
@@ -65,6 +78,14 @@ build the owner's pick, PII Tier 3 retention (`docs/schema-pii-tier3.md`, approv
 1. The owner pastes the "Image storefront › Build and push" log of run 44810031851; fix,
    then re-run the failed jobs of that run (the tag does not move).
 2. The owner picks the next item from readiness §4.
+3. Proposed AGENTS.md §C line for the owner (not added; agents never edit AGENTS.md):
+   `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
+   worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
+   offboardRefusals) and erasure its anonymizedAt, set only by SupplierRetentionService 30 days
+   later in the daily retention scan, which also deletes supplier applications and import
+   batches past their ages (packages/domain/src/retention/tier3.ts). Every desk write on a
+   supplier calls SupplierOffboardingService.assertWritable first; a new audit action carrying
+   a supplier's personal data must be added to SUPPLIER_AUDIT_PERSONAL_KEYS.>`
 
 ## Decisions (append-only)
 
