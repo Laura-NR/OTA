@@ -147,11 +147,12 @@ async function phoneContext(
 }
 
 /**
- * Signs in on the worker app at phone width, as a phone with no desk cookies;
- * with `geolocation`, the phone has granted the position (W-Job J7); with
- * `release`, a newer APK is published.
+ * Types the phone and the code on the worker app at phone width, as a phone
+ * with no desk cookies, and stops on W-Login's last step (the credential
+ * status); with `geolocation`, the phone has granted the position (W-Job J7);
+ * with `release`, a newer APK is published.
  */
-async function signInOnApp(
+async function enterCode(
   browser: Browser,
   code: string,
   geolocation?: { latitude: number; longitude: number; accuracy: number },
@@ -167,6 +168,22 @@ async function signInOnApp(
   ).toBeVisible();
   await app.getByLabel('Código de 6 cifras').fill(code);
   await app.getByRole('button', { name: 'Confirmar' }).click();
+  await expect(app.getByRole('heading', { name: 'Hola, Reinier' })).toBeVisible();
+  await expect(app.getByRole('button', { name: 'Continuar' })).toBeVisible();
+  return app;
+}
+
+/** Signs in on the worker app and continues past the credential status to W-Home. */
+async function signInOnApp(
+  browser: Browser,
+  code: string,
+  geolocation?: { latitude: number; longitude: number; accuracy: number },
+  release?: ReturnType<typeof publishedRelease>,
+): Promise<Page> {
+  const app = await enterCode(browser, code, geolocation, release);
+  await expect(app.getByText('Credencial activa', { exact: true })).toBeVisible();
+  await app.getByRole('button', { name: 'Continuar' }).click();
+  await expect(app.getByRole('button', { name: 'Continuar' })).toHaveCount(0);
   await expect(app.getByRole('heading', { name: 'Hola, Reinier' })).toBeVisible();
   return app;
 }
@@ -280,6 +297,35 @@ test.describe('the worker app (Phase 7, docs/worker-app-plan.md)', () => {
     await app.getByRole('button', { name: 'Volver al inicio' }).click();
     await expect(app.getByRole('heading', { name: 'Ofertas' })).toBeVisible();
     await expect(app.getByText(`€ 45 · ${BOOKING_CODE}`, { exact: false })).toBeVisible();
+    await app.context().close();
+  });
+
+  // W-Login's last step: who signed in and where their documents leave them.
+  test('after the code, shows who signed in and their credential status, and "No soy yo" signs out', async ({
+    page,
+    browser,
+  }) => {
+    const code = await codeFromDesk(page);
+    const app = await enterCode(browser, code);
+
+    await expect(app.getByText('Guía · La Habana', { exact: true })).toBeVisible();
+    await expect(app.getByText('Credencial activa', { exact: true })).toBeVisible();
+    // The fixture guide is verified but has no document rows (pre-W-Credentials).
+    await expect(app.getByText('Licencia de guía · Falta')).toBeVisible();
+    await expect(app.getByText('Carnet de identidad · Falta')).toBeVisible();
+    // Reliability is null before five answers, so it is left out.
+    await expect(
+      app.getByText('Asignación automática: activa', { exact: true }),
+    ).toBeVisible();
+
+    await app.getByRole('button', { name: 'No soy yo' }).click();
+    await expect(app.getByLabel('Número de teléfono')).toBeVisible();
+    const user = await prisma.user.findUniqueOrThrow({ where: { email: WORKER.email } });
+    await expect
+      .poll(() =>
+        prisma.session.count({ where: { userId: user.id, signInMethod: 'worker_code' } }),
+      )
+      .toBe(0);
     await app.context().close();
   });
 
