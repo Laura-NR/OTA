@@ -28,7 +28,7 @@
   are published. Nothing is deployed until a server exists.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
-  new commits since (PII Tier 3), not yet pushed.
+  new commits since (PII Tier 3, business terms), pushed but not yet merged into `main`.
 
 ## 2. What the owner decided on 2026-11-08
 
