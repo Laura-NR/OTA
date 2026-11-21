@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-11-21, after PII Tier 3 was built on `vereda`. Paste the
+Prepared 2026-11-21, after business terms from the desk were built on `vereda`. Paste the
 block below to start the next session. It holds only what starts a session; the state of the
 work is in `docs/production-readiness.md` and the branch's handoff, so do not copy their content
 here.
@@ -20,19 +20,19 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-20/21) found the first Release run (v0.1.0, run 44810031851) failed at
-the storefront image's "Build and push" (not reproducible locally), then built PII Tier 3
-retention (supplier off-boarding and erasure, application and import-batch sweeps; no
-migration). The owner pastes that job's log and picks the next item.
+Last session (2026-11-21) diagnosed the v0.1.0 Release run (the registry refused the storefront
+tag; the owner re-runs the failed jobs), then built the schedule's desk notes, W-Login's
+credential step and business terms from the desk (no migration). The owner picks the next
+item.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
 signalling turbo (`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it
 is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18).
 
-TASK 1 — The v0.1.0 Release run failed on the storefront image (docs/handoff/vereda.md, State).
-If the owner pasted its "Build and push" log, fix it first. The owner re-runs the failed jobs
-of that run on GitHub (no `gh` or token here); never move or reuse the tag. A page's own 404
+TASK 1 — Check the owner's re-run of the v0.1.0 Release run's failed jobs (docs/handoff/vereda.md,
+Next 1: anonymous GHCR tag lists for storefront and api). If it failed again, ask for the job's
+log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse the tag. A page's own 404
 is settled (leave as is). The four deferred advisories stay deferred (settled); re-run
 `pnpm audit --prod` and ask only about a new advisory.
 
@@ -47,7 +47,7 @@ then `TURBO_FORCE=true pnpm typecheck && TURBO_FORCE=true pnpm test && TURBO_FOR
 build`; kill any listener on 3000–3003 by PID and confirm the ports are free (`ss -ltnp`;
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
-REDIS_URL=redis://localhost:6379 on the 19 `test/*.integration.test.ts` files (73/73 on
+REDIS_URL=redis://localhost:6379 on the 19 `test/*.integration.test.ts` files (74/74 on
 2026-11-21). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
