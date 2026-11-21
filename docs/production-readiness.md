@@ -23,9 +23,9 @@
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
 - **Built, rehearsed locally:** the deployment stack (A2: images, Compose, Caddy, backups, the
-  Release workflow). The first Release run (`v0.1.0`, 2026-11-20) **failed** on the
-  storefront image's "Build and push" (§5, step 9): the image built and its layers were
-  pushed, but the registry refused its tag (`denied`). Re-running the failed jobs is the fix.
+  Release workflow). The first Release run (`v0.1.0`) built all four images on its second
+  attempt (2026-11-21, §5, step 9): `ghcr.io/laura-nr/ota/{api,storefront,desk,backup}:v0.1.0`
+  are published. Nothing is deployed until a server exists.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
   new commits since (PII Tier 3), not yet pushed.
@@ -272,6 +272,7 @@ test. It is dev only, but production `next start` memory has not been measured; 
    Package settings › Manage Actions access, give `Laura-NR/OTA` the Write role (as
    `ota/desk` has). The packages came out **public** (the repository is): the server needs no
    registry login, or make them private and keep the runbook's `read:packages` login.
+   *Done 2026-11-21:* the re-run (attempt 2) succeeded; all four images carry `v0.1.0`.
 
 **Step 10: the worker app on a phone (Phase 7 field test)**
 1. A machine with the Android SDK and a JDK for the first APK, with our own signing key backed

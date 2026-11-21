@@ -19,11 +19,12 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   incidents' descriptions (a trip's duty-of-care record, scrubbed with the traveler) and
   their `supplier_resources` row (equipment). Generated PDFs that name the supplier are
   Tier 2.
-- **Release v0.1.0 (2026-11-20):** the storefront image built in CI but the registry refused
-  its tag (`denied`, from the job's log, 2026-11-21); the cause on GHCR's side is unproven
-  (a first-time package created beside three others). Re-running the failed jobs is the fix
-  (§5, step 9 of `docs/production-readiness.md`); a local build here uses the legacy builder,
-  not CI's BuildKit, so it proves the image, not the job.
+- **Release v0.1.0 (2026-11-20):** the storefront image's first push was refused by the
+  registry (`denied`) after every layer uploaded; re-running the failed jobs (attempt 2,
+  2026-11-21) published all four images. The cause on GHCR's side is unproven (a first-time
+  package created beside three others); a later first-time package may need the same re-run.
+  A local build here uses the legacy builder, not CI's BuildKit, so it proves the image, not
+  the job.
 - **Business terms (2026-11-21):** a desk change applies to new prices, links, refunds and
   documents, not to price lines already frozen; a refund uses the cancellation scale in force
   on the day it is requested (as a file change always did). Sections are edited as JSON, not

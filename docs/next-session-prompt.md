@@ -20,8 +20,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-21) diagnosed the v0.1.0 Release run (the registry refused the storefront
-tag; the owner re-runs the failed jobs), then built the schedule's desk notes, W-Login's
+Last session (2026-11-21) got the v0.1.0 Release published (a re-run of the jobs the registry
+refused), then built the schedule's desk notes, W-Login's
 credential step and business terms from the desk (no migration). The owner picks the next
 item.
 
@@ -30,9 +30,9 @@ RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl)
 signalling turbo (`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it
 is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18).
 
-TASK 1 — Check the owner's re-run of the v0.1.0 Release run's failed jobs (docs/handoff/vereda.md,
-Next 1: anonymous GHCR tag lists for storefront and api). If it failed again, ask for the job's
-log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse the tag. A page's own 404
+TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
+job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
+tag. A page's own 404
 is settled (leave as is). The four deferred advisories stay deferred (settled); re-run
 `pnpm audit --prod` and ask only about a new advisory.
 

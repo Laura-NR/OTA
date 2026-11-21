@@ -8,11 +8,10 @@ the desk (`docs/schema-m9-business-terms.md`, approved B1a–B6a).
 
 ## State
 
-- **Release v0.1.0, diagnosed, no code change** (run 44810031851): the storefront image built
-  and pushed every layer, then GHCR refused the tag (`error from registry: denied`); the API job
-  was cancelled with it. Anonymous GHCR reads: `ota/desk`, `ota/backup` public with `v0.1.0`;
-  `ota/storefront` public, no tag; `ota/api` absent. The owner re-runs the failed jobs (then
-  Manage Actions access › Write if refused again). Runbook "Release images" corrected (packages
+- **Release v0.1.0 published, no code change** (run 44810031851): the first attempt's
+  storefront push was refused by GHCR (`error from registry: denied`) after every layer
+  uploaded, and the API job was cancelled with it; the owner's re-run (attempt 2, 2026-11-21)
+  succeeded, and all four images carry `v0.1.0` (anonymous GHCR tag lists). Runbook "Release images" corrected (packages
   came out public, not private).
 - **Schedule notes** (`3bed8e5`): the traveler's `GET /me/reservations/:id/schedule` blanks the
   refund `note` (`''`) and nulls each approval `note`; the desk's read keeps them.
@@ -34,8 +33,8 @@ the desk (`docs/schema-m9-business-terms.md`, approved B1a–B6a).
 
 - `pnpm audit --prod` (2026-11-21): 4 advisories (uuid, deepmerge-ts, glob, minimatch), all
   deferred; nothing new.
-- Public GitHub API, no token: run 44810031851's jobs, steps and annotations; anonymous GHCR tag
-  lists (`ota/desk`, `ota/backup` carry `v0.1.0`; `ota/storefront` none; `ota/api` absent).
+- Public GitHub API, no token: run 44810031851 attempt 2 `completed success`, all five jobs
+  success; anonymous GHCR tag lists: `api`, `storefront`, `desk`, `backup` all carry `v0.1.0`.
 - Item tests: API `payment-schedule.e2e` 20/20 (the new desk-notes test fails on the old
   service); worker-app `credentials.test` 16/16; domain `settings.test` 28/28; config
   `tenant.test` 30/30; API `settings.service.test` 18/18, `feature-flags.e2e` (adds the public
@@ -97,9 +96,7 @@ the desk (`docs/schema-m9-business-terms.md`, approved B1a–B6a).
 
 ## Next
 
-1. The owner re-runs the failed jobs of run 44810031851; confirm with an anonymous read of
-   `https://ghcr.io/v2/laura-nr/ota/{storefront,api}/tags/list` (token from
-   `ghcr.io/token?scope=repository:laura-nr/ota/<img>:pull`) that both carry `v0.1.0`.
+1. The owner picks the next item from readiness §4 (the release is done).
 2. Push `vereda` when the owner asks (`git log --oneline origin/vereda..vereda`).
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
