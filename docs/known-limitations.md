@@ -19,13 +19,11 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   incidents' descriptions (a trip's duty-of-care record, scrubbed with the traveler) and
   their `supplier_resources` row (equipment). Generated PDFs that name the supplier are
   Tier 2.
-- **Release v0.1.0 (2026-11-20):** the storefront image failed in CI and was not reproduced
-  locally (legacy builder, no BuildKit here); the job log is needed (§5, step 9 of
-  `docs/production-readiness.md`).
-- **Traveler schedule (2026-11-20):** only the staff emails were taken out, as asked. The
-  traveler's JSON still carries the refund's `note` (the desk's request note) and each
-  approval's `note` (a reject reason); the storefront shows neither. Whether to drop those
-  too is the owner's call.
+- **Release v0.1.0 (2026-11-20):** the storefront image built in CI but the registry refused
+  its tag (`denied`, from the job's log, 2026-11-21); the cause on GHCR's side is unproven
+  (a first-time package created beside three others). Re-running the failed jobs is the fix
+  (§5, step 9 of `docs/production-readiness.md`); a local build here uses the legacy builder,
+  not CI's BuildKit, so it proves the image, not the job.
 - **Vehicle change (2026-11-20):** a non-driver asking gets 422, as the desk's `PUT
   …/vehicle` answers, not the 409 the doc's §3 named (recorded in §5). Approval supersedes only
   **verified** inspection/insurance: an upload already waiting is kept as possibly the new

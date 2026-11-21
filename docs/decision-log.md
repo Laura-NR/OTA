@@ -796,3 +796,9 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   while off-boarded, so a deactivated worker never goes back into dispatch; desk writes refused
   for an erased supplier through one `assertWritable` per write route; the e2e erased supplier
   as a fixture rather than running the scan over the shared dev travelers.
+- 2026-11-21 — the owner asked for the three follow-ups "in the most logical order" after the
+  release fix: the schedule's desk notes (smallest), W-Login's credential step, then manifest
+  editing (largest, doc first). The traveler's schedule now blanks the refund's `note` (to
+  `''`, as the field is a required string, rather than widening it to nullable) and each
+  approval's `note` (null) in the owner-scoped read; the desk's read keeps both. A proof's
+  `reviewNote` stays: it is what the traveler is told on a rejection.

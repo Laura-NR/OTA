@@ -152,8 +152,6 @@
 The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 
 **Follow-ups waiting on the owner's call (2026-11-20):**
-- whether the traveler's payment schedule should also lose the desk's refund note and the
-  approval notes (the storefront does not show them; the staff emails are already gone);
 - worker app: the silent SMS module (after the APK machine), one shared id for an SOS logged
   from an SMS and the app's own copy;
 - worker ↔ desk messages: translation (needs the AI provider), quick replies (need content),
