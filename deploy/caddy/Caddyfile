@@ -28,7 +28,12 @@
 	import gate
 	header X-Frame-Options "DENY"
 	encode zstd gzip
-	reverse_proxy storefront:3000
+	reverse_proxy storefront:3000 {
+		# Past this many requests in flight Caddy answers 503 itself rather than
+		# queue more into Node, which then runs out of heap and restarts
+		# (docs/production-memory-check.md L2a).
+		unhealthy_request_count 40
+	}
 }
 
 www.{$SITE_DOMAIN} {
