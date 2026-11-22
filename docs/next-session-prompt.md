@@ -20,8 +20,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-22) measured production memory and load, then built the two fixes the
-owner approved (docs/production-memory-check.md). The owner picks the next item.
+Last session (2026-11-22) built the owner's pick, a "too many visitors" page for Caddy's shed
+503 (deploy/caddy/errors/busy.html). The owner picks the next item.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

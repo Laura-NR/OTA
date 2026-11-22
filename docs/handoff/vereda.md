@@ -37,9 +37,16 @@ The owner's picks of 2026-11-22: measure production memory and fix what it found
   503 and "Try again" reloaded `/en/packages` to the real answer. `compose run --no-deps caddy
   test -s …/busy.html` passes (and a missing file fails); `bash -n deploy/smoke.sh` ok.
 - The memory check's measurements and the L1a/L2a proofs: see that doc's §2, §3 and §6.
-- Earlier today, before the busy page: lint, format:check, typecheck (34/34), test (31/31),
-  build (19/19), live 74/74, e2e 206 passed / 3 failed on late dev-server stalls (all three
-  passed on a fresh stack).
+- Full verify after the busy page, dev stack stopped: `pnpm lint`, `pnpm format:check`,
+  `TURBO_FORCE=true pnpm typecheck` (34/34), `TURBO_FORCE=true pnpm test` (31/31; api 603 + 74
+  skipped, auth 36, domain 705), `TURBO_FORCE=true pnpm build` (19/19), all exit 0. Live: the
+  19 `test/*.integration.test.ts` files, 74/74.
+- `pnpm e2e` (seven projects, 1.8 h): 204 passed, 3 skipped, 5 failed, all storefront pages
+  late in the run with the dev servers at 7.8 GB (desk) and 6.3 GB (storefront) and the
+  machine at 0 GB free: `storefront-auth.spec.ts:8`, `storefront-keep-building.spec.ts:75`,
+  `storefront-keyboard.spec.ts:89`, `storefront-packages.spec.ts:75` and `[ds07-375]`
+  `responsive.spec.ts:133`. On a fresh stack with `.next` deleted: those four specs 17/17,
+  `--project=ds07-375 e2e/responsive.spec.ts` 5/5 (desk one skipped at that width).
 
 ## Assumptions & unknowns
 
