@@ -1,0 +1,101 @@
+# Production memory check: results and decisions for review
+
+- **Date:** 2026-11-22
+- **Status:** Measured. L1 and L2 are open for the owner.
+- **Reader:** the owner.
+- **Source:** readiness §4 "Known issue" (the storefront *dev* server grows to about 8 GB;
+  production `next start` was never measured), deployment plan D5 (memory budget) and D24
+  (load test).
+- **Migration:** none. **New dependency:** none (the load driver is `tools/load-check.mjs`,
+  plain Node).
+
+## 1. How it was measured
+
+- Images built from `vereda` at `d92635a` (`ota/{api,storefront,desk}:local`), run as the
+  production stack (`deploy/compose.prod.yml` with its memory limits: storefront and desk
+  768 MiB, API 1.5 GiB) in a throwaway project `ota-memcheck`, with the dev demo data
+  (1 published package, 2 events, 14 destinations, 5 bookings).
+- The load came from a container on the stack's network straight to the storefront (no Caddy,
+  no trial gate): a weighted mix of public pages in es/en/fr (home, packages with filters, a
+  package, compare, destinations, events, travel info, about, support, custom, the browser's
+  `/api/ota/catalog/packages`). The rate is open-loop: requests start on time whether or not
+  earlier ones have finished.
+- Memory from `docker stats` every ~8 s and the containers' `memory.peak`.
+- The dev machine has 8 cores; the planned server has 4 vCPU (D5), so the server's ceiling may
+  be lower. The trial-server run (D24) remains the real test.
+
+## 2. Results
+
+| Run | Result | Storefront memory | Storefront CPU |
+|---|---|---|---|
+| Idle | — | 153 MiB (desk 157, API 186) | 0 % |
+| 6 pages/s, 10 min | 3,600 pages, none failed, p95 0.14 s, no restart | 249 → 264 MiB, peak 278 | ~76 % |
+| 10 pages/s, 2 min | none failed, p50 0.09 s but p95 5.3 s (queueing) | peak 434 MiB | ~118 % |
+| 20 pages/s, 2 min | **72 % failed**, 4 crashes | 607 MiB, then crash | ~220 % |
+| 30 pages/s, 3 min | **73 % failed**, 6 crashes | 610 MiB, then crash | ~220 % |
+
+- **The storefront tops out between 10 and 20 pages a second per process**, about 100 ms of
+  rendering per page. Every page renders per request (the root layout reads the session and
+  the display cookie), so nothing is served from a page cache.
+- **Above that, it crashes, it does not just slow down.** Requests pile up (200 in flight),
+  the JavaScript heap reaches its ceiling (~380 MB, which Node sizes from the 768 MiB limit)
+  and Node exits ("JavaScript heap out of memory"); Docker restarts it in about a second, and
+  it crashes again ~30 s later while the burst lasts. Every visitor gets errors meanwhile.
+- **No `next dev`-style growth in production.** The 10-minute soak crept 15 MiB (249 → 264);
+  a longer soak would be needed to rule out a slow leak.
+- **The API is not the bottleneck:** 8–16 % CPU in every page run; under 230 MiB, or 270 MiB
+  with Chromium still open after the PDF runs.
+- **PDFs are fine:** the Reports PDF rendered 8 at a time (5 rounds) peaked at 488 MiB, 16 at
+  a time at 692 MiB (limit 1.5 GiB), every render 200, p95 under 0.7 s.
+- **The desk** stayed at 102–170 MiB (not loaded; staff traffic is small).
+
+## 3. A second finding: the storefront shares one rate-limit bucket
+
+- The API limits each address to 600 requests a minute (`RATE_LIMIT_MAX`). The storefront's
+  server-side calls (session, catalog, settings…) reach the API from the storefront
+  container's own address, with no `X-Forwarded-For`, so **every visitor's page shares one
+  bucket**. A page makes about 4 API calls.
+- Measured at 5 pages a second: the bucket ran out ~25 s into each minute and the API answered
+  the storefront 429 for the rest of it. The storefront catches the errors, so pages still
+  answer 200 but with data missing: the cached package list survived, the uncached session
+  read did not, so **a signed-in traveler is shown signed out** and account pages send them to
+  sign-in. That is about 150 page views a minute for the whole site.
+- The browser's own `/api/ota/*` calls are not affected: Next's rewrite passes the
+  `X-Forwarded-For` that Caddy sets, and the API keyed two test addresses separately.
+- The desk has the same pattern with its own bucket; staff traffic is far below it.
+
+## 4. Decisions (options and recommendation)
+
+**L1. The storefront's shared rate-limit bucket** (changes what the rate limiter keys on, so
+it needs your yes).
+- **(a) Recommended.** The storefront and desk pass the visitor's address
+  (`X-Forwarded-For`, which Caddy sets and overwrites if a client sends one) on their uncached
+  server-side calls, so the API limits each visitor as it already does on the browser path.
+  Cached calls (the package and event lists, 60 s) stay unforwarded, so the shared cache is
+  not split per visitor. A unit test on the forwarding and a rehearsal check that Caddy
+  overwrites a client's header come with it.
+- (b) Exempt the storefront's and desk's own addresses from the normal limit (the sign-in
+  limit stays). Smallest change, but a page scraper is then never limited at the API.
+- (c) Raise `RATE_LIMIT_MAX` (e.g. 6,000). One setting, but every visitor's browser-path limit
+  rises tenfold too.
+
+**L2. The crash above the ceiling.**
+- **(a) Recommended.** Shed load at Caddy: cap the requests in flight to the storefront (a
+  value near what one process clears, ~40) so Caddy answers the excess at once with an error
+  page instead of piling it into Node. The site stays up for the visitors within capacity
+  during a burst or a crawler. Caddy config only; measured again here before it ships.
+- (b) (a) plus a second storefront process behind Caddy: roughly twice the pages per second on
+  4 vCPU for ~250–450 MiB more memory.
+- (c) Raise the storefront's memory limit and heap. Delays the crash, does not prevent it.
+- Later, separately: make the public pages cacheable (read the session and the display cookie
+  in the browser, not in the root layout). The largest gain, but a larger change to every
+  storefront page.
+
+## 5. What changes elsewhere
+
+- Deployment plan D5: measured figures replace the estimates (storefront 0.15–0.45 GiB in
+  use below its ceiling, desk under 0.2 GiB; API 0.2–0.3 GiB, up to 0.7 GiB with 16 PDFs at once).
+- D24 on the trial server reuses `tools/load-check.mjs` (no k6 or `autocannon` needed), at the
+  approved rate, through Caddy with the trial login (`--header 'Authorization: Basic …'`).
+- Observed, not acted on: the storefront and desk images grew from 1.42 GB to 2 GB since
+  2026-11-09 (`node_modules` is 1.2 GB in each).
