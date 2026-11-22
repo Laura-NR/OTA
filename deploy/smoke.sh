@@ -64,6 +64,12 @@ if $COMPOSE exec -T caddy test -s /etc/caddy/errors/busy.html; then
 else
   fail 'the busy page is missing from Caddy (deploy/caddy/errors)'
 fi
+# When Caddy cannot reach the storefront (a deploy, a crash) it answers with this one.
+if $COMPOSE exec -T caddy test -s /etc/caddy/errors/unavailable.html; then
+  pass 'the unavailable page is in place for an unreachable storefront'
+else
+  fail 'the unavailable page is missing from Caddy (deploy/caddy/errors)'
+fi
 
 # The worker app's host is outside the trial gate and serves nothing else (U1a).
 app=https://app.$SITE_DOMAIN

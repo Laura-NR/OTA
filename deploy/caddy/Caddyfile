@@ -49,6 +49,20 @@
 		rewrite * /busy.html
 		file_server
 	}
+	# When Caddy cannot reach the storefront at all (a deploy recreating it, a
+	# crash before Docker restarts it), the visitor gets a "back in a moment"
+	# page the same way, rather than Caddy's empty 502 (a refused or timed-out
+	# dial is a 502 too). The storefront's own 502 answers pass through
+	# untouched: only errors Caddy raises itself reach handle_errors.
+	handle_errors 502 {
+		import headers
+		header X-Frame-Options "DENY"
+		header Retry-After "10"
+		header Cache-Control "no-store"
+		root * /etc/caddy/errors
+		rewrite * /unavailable.html
+		file_server
+	}
 }
 
 www.{$SITE_DOMAIN} {
