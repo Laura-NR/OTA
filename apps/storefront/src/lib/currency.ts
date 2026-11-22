@@ -8,14 +8,15 @@ import { publicCurrenciesSchema, type PublicCurrenciesDto } from '@ota/schemas';
 import { cookies, headers } from 'next/headers';
 import { cache } from 'react';
 
-import { apiBaseUrl, apiFetch } from './api';
+import { apiBaseUrl, apiFetch, visitorHeaders } from './api';
 import { EUR_ONLY, type DisplayMoney } from './display-money';
 
 /** The rates shown today, or none when the API cannot be reached (EUR only). */
 async function publicCurrencies(): Promise<PublicCurrenciesDto | null> {
+  const visitor = await visitorHeaders();
   try {
     const response = await fetch(`${apiBaseUrl()}/catalog/currencies`, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...visitor },
       cache: 'no-store',
     });
     if (!response.ok) return null;

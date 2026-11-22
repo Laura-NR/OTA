@@ -1,4 +1,5 @@
-import { cookies } from 'next/headers';
+import { forwardedForHeaders } from '@ota/auth/client-ip';
+import { cookies, headers } from 'next/headers';
 
 import { ApiError, messageFromBody } from './errors';
 
@@ -8,6 +9,15 @@ import { ApiError, messageFromBody } from './errors';
  */
 export function apiBaseUrl(): string {
   return process.env.API_URL ?? 'http://localhost:3001';
+}
+
+/**
+ * The staff member's address for a server-side call to the API, so its rate
+ * limits count each person rather than this server's one address
+ * (`docs/production-memory-check.md` L1a).
+ */
+async function visitorHeaders(): Promise<Record<string, string>> {
+  return forwardedForHeaders(await headers());
 }
 
 async function parseBody(response: Response): Promise<unknown> {
@@ -22,7 +32,10 @@ async function parseBody(response: Response): Promise<unknown> {
   }
 }
 
-/** Server-side request that forwards the browser session cookie to the API. */
+/**
+ * Server-side request that forwards the browser session cookie and the
+ * visitor's address to the API.
+ */
 export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const cookieHeader = (await cookies()).toString();
   const response = await fetch(`${apiBaseUrl()}${path}`, {
@@ -30,6 +43,7 @@ export async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> 
     headers: {
       accept: 'application/json',
       ...(init?.headers ?? {}),
+      ...(await visitorHeaders()),
       cookie: cookieHeader,
     },
     cache: 'no-store',
@@ -64,7 +78,11 @@ export interface ServerSession {
 export async function getServerSession(): Promise<ServerSession | null> {
   const cookieHeader = (await cookies()).toString();
   const response = await fetch(`${apiBaseUrl()}/api/auth/get-session`, {
-    headers: { accept: 'application/json', cookie: cookieHeader },
+    headers: {
+      accept: 'application/json',
+      ...(await visitorHeaders()),
+      cookie: cookieHeader,
+    },
     cache: 'no-store',
   });
   if (!response.ok) {

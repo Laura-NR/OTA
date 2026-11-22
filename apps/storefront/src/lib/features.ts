@@ -8,7 +8,7 @@ import {
 } from '@ota/config';
 import { cache } from 'react';
 
-import { apiBaseUrl } from './api';
+import { apiBaseUrl, visitorHeaders } from './api';
 import { getTenantConfig } from './tenant';
 
 /**
@@ -17,9 +17,10 @@ import { getTenantConfig } from './tenant';
  * restarting), so each reader falls back to the file.
  */
 const getTenantInForce = cache(async (): Promise<Record<string, unknown> | null> => {
+  const visitor = await visitorHeaders();
   try {
     const response = await fetch(`${apiBaseUrl()}/tenant/config`, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...visitor },
       cache: 'no-store',
     });
     if (response.ok) return (await response.json()) as Record<string, unknown>;

@@ -5,7 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { headers } from 'next/headers';
 
 import { getTerms } from '@/lib/features';
-import { apiBaseUrl } from '@/lib/api';
+import { apiBaseUrl, visitorHeaders } from '@/lib/api';
 import { getTenantConfig } from '@/lib/tenant';
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
@@ -17,9 +17,10 @@ export async function generateMetadata(): Promise<Metadata> {
 
 /** The release, or null when the API cannot be reached (the page still explains). */
 async function latestRelease(): Promise<WorkerAppLatestDto['release']> {
+  const visitor = await visitorHeaders();
   try {
     const response = await fetch(`${apiBaseUrl()}/worker-app/latest`, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...visitor },
       cache: 'no-store',
     });
     if (!response.ok) return null;

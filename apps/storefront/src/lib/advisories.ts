@@ -6,13 +6,14 @@ import {
 } from '@ota/domain';
 import type { AdvisoryAcknowledgementsDto, PublicAdvisoryDto } from '@ota/schemas';
 
-import { apiBaseUrl, apiFetch } from './api';
+import { apiBaseUrl, apiFetch, visitorHeaders } from './api';
 import { plainSpaces } from './format';
 
 async function publicFetch(path: string): Promise<PublicAdvisoryDto[]> {
+  const visitor = await visitorHeaders();
   try {
     const response = await fetch(`${apiBaseUrl()}${path}`, {
-      headers: { accept: 'application/json' },
+      headers: { accept: 'application/json', ...visitor },
       cache: 'no-store',
     });
     return response.ok ? ((await response.json()) as PublicAdvisoryDto[]) : [];
