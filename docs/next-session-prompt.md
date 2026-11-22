@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-11-21, after the business-term forms were built on `vereda`. Paste the
+Prepared 2026-11-22, after the production memory check on `vereda`. Paste the
 block below to start the next session. It holds only what starts a session; the state of the
 work is in `docs/production-readiness.md` and the branch's handoff, so do not copy their content
 here.
@@ -20,8 +20,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-21, evening) turned Settings › Business terms from JSON editors into
-forms checked as you type (no migration, no dependency). The owner picks the next item.
+Last session (2026-11-22) measured production memory and load, then built the two fixes the
+owner approved (docs/production-memory-check.md). The owner picks the next item.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

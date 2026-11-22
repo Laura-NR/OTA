@@ -240,7 +240,9 @@ code, the code wins; correct or delete the entry. The short rules every session 
   2026-11-21 (PII Tier 3 run, 1.5 h): `display-currencies` GBP deposit again, `[ds07-375]`
   responsive with larger text (`goto` timeout) and `[ds07-1024]` desk pages
   (`net::ERR_NETWORK_IO_SUSPENDED` on `/bookings`, a network stall, not a layout failure); all
-  three passed alone on a fresh stack.
+  three passed alone on a fresh stack. 2026-11-22 (memory-check run, 1.7 h; storefront 7.0 GB,
+  desk 7.8 GB at the end): `storefront-packages.spec.ts:75` again and `[ds07-375]` responsive
+  customer pages at both text sizes (`goto` timeouts); all passed alone on a fresh stack.
 - **Better Auth bearer (2026-11-09):** the stock `bearer()` plugin's after-hook puts every new
   session's token in a readable `set-auth-token` header (staff ones too), so only its
   before-hook is used. User hooks run before plugin hooks, so the session gate never sees a

@@ -1,7 +1,7 @@
 # Production memory check: results and decisions for review
 
 - **Date:** 2026-11-22
-- **Status:** Measured. L1 and L2 are open for the owner.
+- **Status:** Measured. L1(a) and L2(a) approved by the owner on 2026-11-22 and built (§6).
 - **Reader:** the owner.
 - **Source:** readiness §4 "Known issue" (the storefront *dev* server grows to about 8 GB;
   production `next start` was never measured), deployment plan D5 (memory budget) and D24
@@ -62,6 +62,10 @@
   sign-in. That is about 150 page views a minute for the whole site.
 - The browser's own `/api/ota/*` calls are not affected: Next's rewrite passes the
   `X-Forwarded-For` that Caddy sets, and the API keyed two test addresses separately.
+- **Better Auth has a limit of its own** on the same address: 100 session reads per 10 s
+  (measured: 150 at once from the storefront's address, 50 refused; spread over 50 forwarded
+  addresses, none). So raising `RATE_LIMIT_MAX` alone would still sign visitors out above
+  ~10 pages a second; keying on the visitor fixes both.
 - The desk has the same pattern with its own bucket; staff traffic is far below it.
 
 ## 4. Decisions (options and recommendation)
@@ -97,5 +101,40 @@ it needs your yes).
   use below its ceiling, desk under 0.2 GiB; API 0.2–0.3 GiB, up to 0.7 GiB with 16 PDFs at once).
 - D24 on the trial server reuses `tools/load-check.mjs` (no k6 or `autocannon` needed), at the
   approved rate, through Caddy with the trial login (`--header 'Authorization: Basic …'`).
+  From one machine every request is one visitor to the API: above ~2 pages a second its own
+  limit (600/min) and Better Auth's (100 session reads per 10 s) refuse the storefront's calls
+  for that visitor and pages lose their data while still answering 200. Raise `RATE_LIMIT_MAX`
+  for the test only and read the result as the storefront's capacity, not the limits'.
 - Observed, not acted on: the storefront and desk images grew from 1.42 GB to 2 GB since
   2026-11-09 (`node_modules` is 1.2 GB in each).
+
+## 6. Built and verified (2026-11-22)
+
+**L1(a).** `forwardedForHeaders` (`@ota/auth/client-ip`) passes the incoming
+`X-Forwarded-For` on the storefront's uncached server-side calls (`apiFetch`, the session
+read, the settings, currencies, advisories and worker-app reads) and on the desk's `apiFetch`
+and session read. The 60-second cached package, event and catalog reads stay unforwarded.
+- Rerun of §3's measurement (5 pages a second, 150 s, the API at its production limit, spread
+  over 50 visitor addresses as Caddy would set them): no 429; the storefront's own bucket
+  stayed at 565–599 of 600 all along (before: empty ~25 s into each minute); p95 0.12 s.
+- Through Caddy, three requests claiming three different `X-Forwarded-For` values landed in
+  one counter (599 → 597): Caddy replaces a client's value, so a visitor cannot pick their key.
+- Tests: `packages/auth/test/client-ip.test.ts` (the header passed unchanged, nothing without
+  one) and `apps/api/test/rate-limit.test.ts` (behind `trust proxy` 1, each forwarded
+  visitor keyed apart; calls without one share a counter).
+- The storefront's route table is unchanged (73 routes; the web manifest stays static).
+
+**L2(a).** `unhealthy_request_count 40` on the storefront's `reverse_proxy` in
+`deploy/caddy/Caddyfile` (the main site; the `app.` host's download page is left as is).
+Through Caddy, on an idle machine, the API's limit raised so one loader is not limited as one
+visitor:
+
+| Rate | Served | Refused by Caddy (503) | p95 | Storefront restarts |
+|---|---|---|---|---|
+| 6 and 8 pages/s, 90 s | all | 0 | 0.11 s | 0 |
+| 15 pages/s, 90 s | all | 0 | 1.6 s | 0 |
+| 30 pages/s, 90 s | 1,456 (~16/s) | 1,244 | 3.1 s | 0 (before: 2 crashes, 371 dropped connections, p50 23 s) |
+
+The storefront peaked at 473 MiB. Caddy's 503 has an empty body; a page that says "busy, try
+again" is not built.
+

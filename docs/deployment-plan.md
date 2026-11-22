@@ -232,8 +232,8 @@ Rough memory budget (*estimate*):
 | Process | Typical | Notes |
 |---|---|---|
 | Postgres (platform) | 1 GB | more with traffic |
-| API + Chromium | 0.7–1.5 GB | Chromium peaks while rendering PDFs |
-| Storefront + desk (`next start`) | 0.3–0.6 GB each | |
+| API + Chromium | 0.7–1.5 GB | Chromium peaks while rendering PDFs. *Measured 2026-11-22: 0.2–0.3 GB; 0.7 GB with 16 PDFs at once* |
+| Storefront + desk (`next start`) | 0.3–0.6 GB each | *Measured 2026-11-22: storefront 0.15–0.47 GB up to its ceiling (~16 pages/s), desk under 0.2 GB (`docs/production-memory-check.md`)* |
 | Redis | < 0.2 GB | |
 | Plausible app + ClickHouse + its Postgres | ~2.5–4 GB | ClickHouse is the heavy one; upstream's floor is 2 GB for Plausible alone |
 | Caddy | < 0.1 GB | |
@@ -610,6 +610,9 @@ on the storefront and a few concurrent PDF renders do not exhaust memory. Run it
 as k6 or `autocannon` from outside, at a modest rate, *estimate*: 20–50 requests a second for a
 few minutes. It is listed as a decision gate in the handoff, so approve the tool and the rate
 first. **Recommended: yes, once, on the trial server.**
+*2026-11-22:* rehearsed locally (`docs/production-memory-check.md`); the tool is
+`tools/load-check.mjs` (plain Node, no new dependency). Read the check's §5 before the run: from one
+machine the API's per-visitor limits apply to the whole test.
 
 ---
 

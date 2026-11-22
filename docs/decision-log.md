@@ -823,3 +823,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
 - 2026-11-21 — the summaries show fields in a fixed order and policy keys by name: a stored
   section comes back from `jsonb` with its keys reordered, so "In force" and "Proposed"
   would not line up otherwise.
+- 2026-11-22 — the owner's pick: measure production memory (`docs/production-memory-check.md`),
+  with a plain Node load driver (`tools/load-check.mjs`) rather than k6 or `autocannon`, so no
+  dependency. The owner approved L1(a) and L2(a) on the measurements.
+- 2026-11-22 — L1(a): the web apps pass the visitor's `X-Forwarded-For` on uncached
+  server-side API calls rather than exempting their addresses (a scraper would never be
+  limited) or raising `RATE_LIMIT_MAX` (Better Auth's own limit would still sign visitors out).
+  Cached reads stay unforwarded, since Next keys its data cache on request headers. The helper
+  lives at `@ota/auth/client-ip` beside `CLIENT_IP_HEADER`, a subpath with no imports, so the
+  web apps do not load the server's Better Auth.
+- 2026-11-22 — L2(a): Caddy's `unhealthy_request_count 40` on the main site's storefront
+  proxy; 40 rather than a lower cap so one browser's parallel asset requests fit. A raised heap
+  (L2c) was not taken: it only delays the crash.

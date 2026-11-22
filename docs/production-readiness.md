@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-21
+- **Updated:** 2026-11-22
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -25,7 +25,8 @@
 - **Built, rehearsed locally:** the deployment stack (A2: images, Compose, Caddy, backups, the
   Release workflow). The first Release run (`v0.1.0`) built all four images on its second
   attempt (2026-11-21, §5, step 9): `ghcr.io/laura-nr/ota/{api,storefront,desk,backup}:v0.1.0`
-  are published. Nothing is deployed until a server exists.
+  are published. Nothing is deployed until a server exists. On 2026-11-22 the stack was load-
+  and memory-tested locally (§4, "Measured"), with two fixes you approved.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
   new commits since (PII Tier 3, business terms), pushed but not yet merged into `main`.
@@ -174,9 +175,14 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - PDFs on S3 (B12);
 - more than one API instance.
 
-**Known issue:** the storefront *dev* server grows to about 8 GB and wedges one accessibility
-test. It is dev only, but production `next start` memory has not been measured; the rehearsal
-(A2) checks it.
+**Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
+grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront
+process clears about 16 pages a second; above that it used to run out of memory and restart,
+and now Caddy refuses the excess with a 503 instead (L2a, your choice). The storefront's calls
+to the API were all counted as one visitor, which signed travelers out at about 2 pages a
+second; they now carry each visitor's address (L1a). PDFs and the API are well within their
+limits. Still to do: the D24 run on the trial server (read that doc's §5 first), and a
+second storefront process if real traffic needs it (L2b).
 
 ## 5. Owner actions, step by step
 

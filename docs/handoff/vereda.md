@@ -1,101 +1,88 @@
-# Handoff — vereda — updated 2026-11-21 23:30
+# Handoff — vereda — updated 2026-11-22 16:30
 
 ## Goal
 
-After v0.1.0 and business terms from the desk: the owner's next pick of 2026-11-21, the
-business terms as forms instead of JSON (readiness §4 "Deferred build items").
+The owner's pick of 2026-11-22: measure production memory (readiness §4 "Known issue"), then
+fix what it found as the owner approved (L1a, L2a in `docs/production-memory-check.md`).
 
 ## State
 
-- **Built, committed, not pushed** (`9341a0f` config, `139456d` i18n, `393a27c` desk,
-  `cba56da` e2e; docs in the commit after): no migration, no dependency, no new route.
-  - `packages/config/src/terms.ts`: the term-section schemas moved out of `tenant.ts` (which
-    re-imports them), exposed as `@ota/config/terms` (package `exports`; reads no files, so
-    the desk runs it in the browser), plus `termSectionIssues(section, value)` → `{path,
-    kind, limit}`. The three own rules carry `params: { kind }`.
-  - Desk: `term-section-form.tsx` (one form per section: rows, keyed plans, builder options
-    from catalog keys, number fields that keep the typed text), `term-summary.tsx` (read-only
-    labelled values/tables, changed values marked, fixed field order), `terms-proposal.tsx`
-    (drafts are values now; issues per section; the pending panel uses the summaries), and the
-    page's in-force card uses the summary.
-  - en/es/fr strings under `backoffice.settings.terms` (`fields`, `items`, `add`, `errors`…);
-    `json`/`invalidJson` and `unavailable.termsJson` removed (`termsInvalid` instead).
-- Docs: business-terms doc §5, ADR 0006 amendment "Business terms as forms", readiness (§1,
-  §4 item dropped, the stale "not yet pushed" fixed), known limitations, decision log, design
-  plan.
+- **Built, committed, not pushed** (`51f6957` … `6f4532b`, docs after): no migration, no
+  third-party dependency (the web apps gained the workspace package `@ota/auth`).
+  - `tools/load-check.mjs`: plain-Node open-loop page load (`pages`, `--visitors N`) and
+    concurrent Reports PDFs (`pdf`); prints JSON. Memory is read from `docker stats` and the
+    containers' `memory.peak`, not by the tool.
+  - L1a: `forwardedForHeaders` in `packages/auth/src/client-ip.ts`, exported as
+    `@ota/auth/client-ip` (new `exports` map; `main`/`types` kept for the CJS API). The
+    storefront's `visitorHeaders()` (`apps/storefront/src/lib/api.ts`) on `apiFetch`, the
+    session read, `features.ts`, `currency.ts`, `advisories.ts` and the worker-app page; the
+    desk's `apiFetch` and session read. Cached reads (`revalidate: 60`) untouched.
+  - L2a: `unhealthy_request_count 40` on the main site's `reverse_proxy storefront:3000`.
+- Docs: `docs/production-memory-check.md` (results, decisions, §6 built and verified),
+  deployment plan D5/D24, runbook "Rate limiting", readiness (§1, §4), known limitations,
+  decision log.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-21, evening): the same 4 deferred advisories; nothing new.
-- `@ota/config` 49/49 (7 new in `test/terms.test.ts`); `@ota/i18n` 4/4 (key parity).
-- `e2e/business-terms.spec.ts` 3/3 against the dev stack (contacts form → apply; surcharge 25
-  marked "Enter 10 or less." and not proposable; removing the `standard` deposit plan →
-  API's `POLICY_IN_USE`; back to the file).
-- Browser (throwaway specs, deleted), 390/1024/1280: no page-wide horizontal scroll in en, es
-  and fr; inputs 40 px; axe (WCAG 2.2 AA) on the error state and the pending panel: none.
-  Spanish at 390 overflowed (429 px) through the propose button; fixed on this tab.
+- `pnpm audit --prod` (2026-11-22): the same 4 deferred advisories (uuid, deepmerge-ts, glob,
+  minimatch); nothing new.
+- The measurements and fixes, on a throwaway `-p ota-memcheck` production stack (images from
+  HEAD, dev demo data; torn down with its volumes): see the doc's §2, §3 and §6. Before/after:
+  30 pages/s through Caddy went from 2 crashes in 90 s to 0 (1,244 × 503, ~16 served/s); 5
+  pages/s with the API's production limit went from the storefront's bucket empty each minute
+  to 565–599 left and no 429; spoofed `X-Forwarded-For` through Caddy shared one counter.
+- Storefront route table identical before/after (73 routes, `/manifest.webmanifest` static).
 - Full verify, dev stack stopped: `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm
-  typecheck` (34/34), `TURBO_FORCE=true pnpm test` (31/31; config 49, domain 705, api 601 + 74
-  skipped), `TURBO_FORCE=true pnpm build` (19/19), all exit 0.
+  typecheck` (34/34), `TURBO_FORCE=true pnpm test` (31/31; api 603 + 74 skipped, auth 36,
+  domain 705), `TURBO_FORCE=true pnpm build` (19/19), all exit 0.
 - Live: from apps/api, `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379` on the 19
   `test/*.integration.test.ts` files: 74/74.
-- `pnpm e2e` (seven projects, fresh stack, 1.6 h): 204 passed, 4 failed, 3 skipped, 1 did
-  not run. All four pass alone on a fresh stack (killed by PID, `.next` deleted):
-  `display-currencies` + `storefront-keep-building` + `storefront-keyboard` 16/16, then
-  `[ds07-375]` responsive with larger text 1/1. Two were new to the late-run stall: a link
-  click on the account pages never navigated, with the storefront `next-server` at 7.8 GB.
-  `business-terms.spec.ts` and the axe desk pages (terms tab in the list) passed in the run.
+- `pnpm e2e` (seven projects, 1.7 h): 206 passed, 3 skipped, 3 failed, all late-run dev-server
+  stalls (storefront `next dev` 7.0 GB, desk 7.8 GB, machine 22/23 GB):
+  `storefront-packages.spec.ts:75` (the Book link's URL stayed put 15 s) and `[ds07-375]`
+  responsive customer pages, both text sizes (`goto` timeouts). On a fresh stack, with `.next`
+  deleted: `storefront-packages.spec.ts` 2/2, `--project=ds07-375 e2e/responsive.spec.ts` 5/5
+  (desk one skipped at that width).
 
 ## Assumptions & unknowns
 
-- The owner has not seen the forms (nor the JSON version before them).
-- A new builder transport or stay style needs words in `packages/i18n` (`build.transport
-  .options`, `build.stays.styles`) before the desk offers it; tenant-only keys are not read.
-- Policy keys cannot be renamed in the form (remove + add); a key in use is refused by the API.
+- The figures are from the 8-core dev machine with a 1-package demo catalog; the 4 vCPU server
+  may clear fewer pages (D24 on the trial server is the real test).
+- 40 in flight was chosen, not tuned: a lower cap cuts served latency in a burst (p95 3 s at
+  30/s) but risks refusing a real browser's parallel assets.
+- No browser check: nothing visible changed (the change is in server-side fetch headers and
+  Caddy); e2e covers the pages.
 
 ## Traps
 
-- **Playwright's `screenshot()` causes a hydration warning** (2026-11-21): it sets
-  `style="caret-color: transparent"` on inputs; taken right after `networkidle`, React then
-  logs "A tree hydrated but some attributes … didn't match" and the dev badge shows "1 Issue".
-  The same pages log nothing without a screenshot. Not a product bug.
-- **`jsonb` reorders object keys** (shorter keys first): an applied section comes back with
-  `fees` before `childBands`; never display a stored section in its own key order
-  (`FIELD_ORDER` in `term-summary.tsx`).
-- **The Thresholds tab's "Proponer · requiere un segundo Super Admin" is 380 px** and widens
-  the page at 390 in Spanish (pre-existing; the terms tab's copy wraps now). Not changed: it is
-  outside this item.
-- **Desk dev server and a package's new `exports` entry:** build `@ota/config` before the desk
-  imports `@ota/config/terms`; the running `next dev` picked it up without a restart here.
-- **Long e2e runs wedge the desk dev server too** (2026-11-21): after the accessibility spec's
-  desk pages, `next-server` for `apps/backoffice` reached 8.1 GB and `/login` stopped answering;
-  the next spec timed out in `signIn`. Rerun on a fresh stack (kill 3000–3003 by PID, delete
-  `apps/*/.next`). The storefront did the same in the same session.
-- **`pkill -f "playwright test"` kills your own shell** when the pattern is in the command line
-  (exit 144); kill by port PID instead.
-- **`fakeOperatingSettings(overrides, tenant)`**: services that read business terms call
-  `tenantInForce()`, which the fake answers only when given the manifest; without it the test
-  fails loudly ("pass the tenant manifest"). The live tests are skipped by `pnpm test`, so a
-  bare fake there shows only under `RUN_DB_INTEGRATION=1` (two did on 2026-11-21).
-- **`changedThresholds` no longer sees `terms`**; a proposal with only term changes is a change
-  through `changedTermSections`. The desk's "Reset to spec defaults" keeps `terms`.
-- **Read the editable manifest sections through `tenantInForce()`** (API) or `getTerms()`
-  (storefront), never `TENANT_CONFIG`/`getTenantConfig()`: pricing, policies, proposals,
-  customBuilder, concierge, workerPayouts, payments.cardFeePercent, emergencyContacts.
-- **A live test's departure date must be its own** in `package-booking.integration.test.ts`:
-  two tests on 2027-04-03 collided (one failed only in the full file).
-- **Docker builds here use the legacy builder** (no buildx), CI uses BuildKit; the job log
-  endpoint answers 403 without admin rights; GHCR's tag list answers anonymously for public
-  packages.
-- `withNoSettingsVersion` `Object.assign`s its tables onto a fake; supplier fakes need
-  `deactivatedAt`/`anonymizedAt` on the stored `user`; the e2e must not `POST /retention/scan`
-  (PII Tier 3 traps, still true).
+- **A single-file bind mount keeps the old inode** (2026-11-22): after editing
+  `deploy/caddy/Caddyfile`, `caddy reload` in the running container read the old file (the
+  edit replaced the inode). `up -d --force-recreate caddy`, then `grep` the file inside it.
+- **The API's limiter 429s never reach its request log**: the limiter is Express middleware
+  before Nest's logger. Read `X-RateLimit-Remaining` (from inside the stack) instead.
+- **One load machine is one visitor**: through Caddy, the API's 600/min and Better Auth's
+  100-per-10-s limits apply to the whole run, and the storefront catches the 429s, so pages
+  stay 200 with data missing. Raise `RATE_LIMIT_MAX` for capacity runs, or aim at
+  `storefront:3000` inside the network with `--visitors`.
+- **A background `docker build` skews a load run**: the capped 8/s run shed 5 % while images
+  built and 0 % on an idle machine. Check `uptime` first.
+- **`headers()` from `next/headers` stays outside `try`** in the storefront fetchers: Next
+  signals dynamic rendering by throwing, and those fetchers catch everything.
+- **`pgrep -f` / `pkill -f` match your own shell** (again today, signalling turbo): take the
+  PID from `ps` or `ss -ltnp` and pass it alone.
+- Still true from 2026-11-21: Playwright's `screenshot()` hydration warning; `jsonb` key
+  order; the Thresholds tab's 380 px Spanish button at 390; long e2e runs wedge the dev
+  servers (rerun failures on a fresh stack); `fakeOperatingSettings(overrides, tenant)`;
+  read business terms through `tenantInForce()`/`getTerms()`; a live test's departure date
+  must be its own; Docker here uses the legacy builder.
 
 ## Next
 
-1. The owner looks at Settings › Business terms and picks the next item (readiness §4).
-2. Push `vereda` when the owner asks (`git log --oneline origin/vereda..vereda`).
-3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
+1. The owner picks the next item (readiness §4). Candidates the check left: a second
+   storefront process (L2b), cacheable public pages, a "busy" page for Caddy's 503.
+2. D24 on the trial server once it exists (doc §5).
+3. Push `vereda` when the owner asks (`git log --oneline origin/vereda..vereda`).
+4. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
      worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
      offboardRefusals) and erasure its anonymizedAt, set only by SupplierRetentionService 30
@@ -118,6 +105,12 @@ business terms as forms instead of JSON (readiness §4 "Deferred build items").
      check each section with termSectionIssues, the API with parseBusinessTermsOverlay. A new
      rule on a term section needs a kind (refine params) and its words in
      backoffice.settings.terms.errors.>`
+   - `<2026-11-22: the storefront's and desk's server-side API calls pass the visitor's
+     X-Forwarded-For (forwardedForHeaders, @ota/auth/client-ip) so the API's and Better Auth's
+     per-address limits count each visitor; a new uncached server call goes through apiFetch
+     or visitorHeaders(), a cached one (next.revalidate) never carries it (Next keys its data
+     cache on headers). Caddy refuses the storefront's excess with 503 past 40 requests in
+     flight (unhealthy_request_count, docs/production-memory-check.md).>`
 
 ## Decisions (append-only)
 
@@ -139,3 +132,8 @@ business terms as forms instead of JSON (readiness §4 "Deferred build items").
   builder options only from catalog keys; summaries in a fixed field order.
 - 2026-11-21 — the Thresholds tab's overflowing Spanish button left as is (outside the item),
   flagged here.
+- 2026-11-22 — the memory check on a throwaway `ota-memcheck` project with the dev data rather
+  than the kept `ota-rehearsal`/`ota-b11` volumes, and without Caddy at first so no host port
+  was needed; Caddy joined (gate opened by a shell variable, `deploy/.env` untouched) only to
+  prove L2a.
+- 2026-11-22 — L1a/L2a as recommended (owner); see `docs/decision-log.md`.

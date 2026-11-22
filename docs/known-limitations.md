@@ -9,6 +9,15 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **Memory check (2026-11-22, `docs/production-memory-check.md`):** measured on the 8-core
+  dev machine with the demo catalog (1 package, 2 events); the 4 vCPU server may clear fewer
+  than ~16 pages a second, and a real catalog was not loaded. The soak ran 10 minutes, too
+  short to rule out a slow leak (it crept 15 MiB). Caddy's cap counts every request to the
+  storefront, the page's scripts, styles and images included, so a burst can refuse a real
+  browser's assets too; its 503 has no page of its own. The `app.` host's routes to the
+  storefront have no cap. The desk was not loaded. The address forwarding (L1a) trusts the
+  `X-Forwarded-For` the storefront receives, which holds while only Caddy reaches it (checked:
+  Caddy replaces a client's value).
 - **PII Tier 3 (2026-11-20):** the ages (90 days, 12 months, 30 days, 30 days) are
   placeholders for counsel. Off-boarding takes no row lock, so a dispatch offer racing it can
   reach a just-deactivated worker; the offer then times out and is re-dispatched as usual.

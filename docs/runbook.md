@@ -226,6 +226,18 @@ The API mounts a dependency-free fixed-window limiter as Express middleware
   address is what Better Auth records for a sign-in (the API writes it into
   `X-OTA-Client-IP` and Better Auth reads only that header), so the new-device
   email's IP and the Super Admin IP allowlist depend on this setting too.
+- The storefront and desk call the API from their own container address; on their uncached
+  server-side calls they pass the visitor's `X-Forwarded-For` (Caddy's) on, so the API and
+  Better Auth's own limit (100 session reads per 10 s per address) count each visitor
+  (`docs/production-memory-check.md` L1a). Their 60-second cached reads stay on the container's
+  address. A new server-side call in either app goes through its `apiFetch` (or, in the storefront,
+  passes `visitorHeaders()`), never a bare `fetch` to `API_URL`, unless it is cached.
+- **Storefront overload:** Caddy answers 503 itself once 40 requests are in flight to the
+  storefront (`unhealthy_request_count`, L2a), instead of letting Node run out of heap and
+  restart. One process clears about 16 pages a second (measured on the dev machine). Many 503s
+  in Caddy's log with the storefront healthy means a burst or a crawler: find the source
+  addresses in Caddy's log before raising the cap; a second storefront process is the
+  capacity fix (L2b).
 
 ## Analytics events (T-Events)
 
