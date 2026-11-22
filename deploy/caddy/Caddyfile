@@ -34,6 +34,21 @@
 		# (docs/production-memory-check.md L2a).
 		unhealthy_request_count 40
 	}
+	# A shed request gets a static "too many visitors, try again" page in
+	# es/en/fr, still with the 503 status, instead of an empty body. The page
+	# loads nothing from the site and carries no agency branding (deploy/ is
+	# the same for every fork): only the core neutral tokens of
+	# packages/theming, inlined. The error route does not inherit the site's
+	# headers, so they are imported again here.
+	handle_errors 503 {
+		import headers
+		header X-Frame-Options "DENY"
+		header Retry-After "10"
+		header Cache-Control "no-store"
+		root * /etc/caddy/errors
+		rewrite * /busy.html
+		file_server
+	}
 }
 
 www.{$SITE_DOMAIN} {

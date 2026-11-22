@@ -39,6 +39,7 @@ services:
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - ./caddy/gates:/etc/caddy/gates:ro
+      - ./caddy/errors:/etc/caddy/errors:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

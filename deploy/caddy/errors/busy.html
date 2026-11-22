@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex" />
+    <title>Demasiadas visitas · Too many visitors · Trop de visiteurs</title>
+    <style>
+      :root {
+        --color-neutral-900: #1f1b17;
+        --color-neutral-700: #4a433d;
+        --color-neutral-200: #e8e2d9;
+        --color-neutral-50: #fbf8f3;
+        --color-neutral-0: #ffffff;
+        --font-display: 'Fraunces', Georgia, serif;
+        --font-body: 'Inter', system-ui, sans-serif;
+      }
+      *,
+      *::before,
+      *::after {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: var(--color-neutral-50);
+        color: var(--color-neutral-900);
+        font: 400 1rem/1.5rem var(--font-body);
+      }
+      main {
+        max-width: 36rem;
+        margin: 0 auto;
+        padding: 3rem 1rem;
+      }
+      section + section {
+        margin-top: 2rem;
+        padding-top: 2rem;
+        border-top: 1px solid var(--color-neutral-200);
+      }
+      h1,
+      h2 {
+        margin: 0 0 0.75rem;
+        font: 600 1.75rem/2.125rem var(--font-display);
+      }
+      h2 {
+        font-size: 1.375rem;
+        line-height: 1.75rem;
+      }
+      p {
+        margin: 0 0 1rem;
+        color: var(--color-neutral-700);
+      }
+      a {
+        display: inline-flex;
+        align-items: center;
+        min-height: 2.75rem;
+        padding: 0 1.25rem;
+        border-radius: 0.5rem;
+        background: var(--color-neutral-900);
+        color: var(--color-neutral-0);
+        font: 600 1rem/1.5rem var(--font-body);
+        text-decoration: none;
+      }
+      a:focus-visible {
+        outline: 2px solid var(--color-neutral-900);
+        outline-offset: 2px;
+      }
+      @media (min-width: 64rem) {
+        main {
+          padding-top: 5rem;
+        }
+        h1 {
+          font-size: 2.5rem;
+          line-height: 3rem;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <main>
+      <section lang="es">
+        <h1>Demasiadas visitas en este momento</h1>
+        <p>
+          La página no ha podido cargarse porque el sitio recibe más visitas de las que
+          puede atender. Vuelve a intentarlo en unos segundos.
+        </p>
+        <a href="">Reintentar</a>
+      </section>
+      <section lang="en">
+        <h2>Too many visitors right now</h2>
+        <p>
+          This page couldn’t load because the site is getting more visits than it can
+          handle. Please try again in a few seconds.
+        </p>
+        <a href="">Try again</a>
+      </section>
+      <section lang="fr">
+        <h2>Trop de visiteurs en ce moment</h2>
+        <p>
+          Cette page n’a pas pu s’afficher : le site reçoit plus de visites qu’il ne peut
+          en traiter. Réessayez dans quelques secondes.
+        </p>
+        <a href="">Réessayer</a>
+      </section>
+    </main>
+  </body>
+</html>

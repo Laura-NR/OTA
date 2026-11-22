@@ -58,6 +58,13 @@ header 'nosniff on the storefront' "$site/" '^x-content-type-options: nosniff'
 header 'the storefront refuses frames' "$site/" '^x-frame-options: DENY'
 header 'the desk frames only itself' "$desk/login" '^x-frame-options: SAMEORIGIN'
 
+# Past 40 requests in flight Caddy answers the storefront's excess with this page.
+if $COMPOSE exec -T caddy test -s /etc/caddy/errors/busy.html; then
+  pass 'the busy page is in place for a shed request'
+else
+  fail 'the busy page is missing from Caddy (deploy/caddy/errors)'
+fi
+
 # The worker app's host is outside the trial gate and serves nothing else (U1a).
 app=https://app.$SITE_DOMAIN
 expect 'worker app download page, no gate' 200 "$app/"
