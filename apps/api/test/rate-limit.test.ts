@@ -1,4 +1,5 @@
-import type { Request, Response } from 'express';
+import express, { type Request, type Response } from 'express';
+import request from 'supertest';
 import { afterEach, describe, expect, it } from 'vitest';
 
 import { createRateLimiter, type RateLimiter } from '../src/common/rate-limit';
@@ -139,5 +140,35 @@ describe('createRateLimiter', () => {
     expect(limiter.sweep()).toBe(1);
     now += 60_000;
     expect(limiter.sweep()).toBe(0);
+  });
+});
+
+describe('behind the edge proxy (TRUST_PROXY=1, docs/production-memory-check.md L1a)', () => {
+  // The storefront and desk call the API from their own address and pass the
+  // visitor's X-Forwarded-For on; each visitor must get their own counter.
+  function app() {
+    const server = express();
+    server.set('trust proxy', 1);
+    server.use(build({ windowMs: 60_000, max: 1, authMax: 1 }).middleware);
+    server.get('/catalog', (_req, res) => {
+      res.json({ ok: true });
+    });
+    return server;
+  }
+
+  it('keys each forwarded visitor separately', async () => {
+    const server = app();
+    const visitor = (address: string) =>
+      request(server).get('/catalog').set('x-forwarded-for', address);
+
+    expect((await visitor('203.0.113.7')).status).toBe(200);
+    expect((await visitor('203.0.113.7')).status).toBe(429);
+    expect((await visitor('198.51.100.4')).status).toBe(200);
+  });
+
+  it('shares one counter for calls that forward no visitor address', async () => {
+    const server = app();
+    expect((await request(server).get('/catalog')).status).toBe(200);
+    expect((await request(server).get('/catalog')).status).toBe(429);
   });
 });
