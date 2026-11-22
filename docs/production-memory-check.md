@@ -135,6 +135,18 @@ visitor:
 | 15 pages/s, 90 s | all | 0 | 1.6 s | 0 |
 | 30 pages/s, 90 s | 1,456 (~16/s) | 1,244 | 3.1 s | 0 (before: 2 crashes, 371 dropped connections, p50 23 s) |
 
-The storefront peaked at 473 MiB. Caddy's 503 has an empty body; a page that says "busy, try
-again" is not built.
+The storefront peaked at 473 MiB.
+
+**The busy page (2026-11-22, later; the owner's pick).** A shed request used to get an empty
+503 without the site's security headers. Caddy now answers it with `deploy/caddy/errors/
+busy.html` (`handle_errors 503` on the main site): "too many visitors, try again in a few
+seconds" in es/en/fr, a "Try again" link that reloads the same address, the 503 status kept,
+`Retry-After: 10`, `Cache-Control: no-store` and the `headers` snippet. The page loads nothing
+from the site and uses only the core neutral tokens. Checked with the real Caddyfile in
+`caddy:2.11.9-alpine` in front of a stub storefront that answers in 3 s: 120 requests at once,
+40 served and 80 refused with the page (before: 80 with 0 bytes); the stub's own 503 passed
+through unchanged; with the trial gate, a stranger still gets the 401 challenge. In Chromium
+at 390, 1024 and 1280: no horizontal scroll, 44 px buttons, no axe violation (WCAG 2.2 AA);
+"Try again" loaded the page once the burst ended. `deploy/smoke.sh` checks the page is
+mounted.
 

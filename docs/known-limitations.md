@@ -14,7 +14,10 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   than ~16 pages a second, and a real catalog was not loaded. The soak ran 10 minutes, too
   short to rule out a slow leak (it crept 15 MiB). Caddy's cap counts every request to the
   storefront, the page's scripts, styles and images included, so a burst can refuse a real
-  browser's assets too; its 503 has no page of its own. The `app.` host's routes to the
+  browser's assets too. Its 503 page (2026-11-22) shows all three languages at once rather
+  than the visitor's, carries no agency name, logo or emergency numbers (it lives in `deploy/`,
+  the same for every fork), and covers only the 503: a 502 while the storefront restarts is
+  still Caddy's empty one. The `app.` host's routes to the
   storefront have no cap. The desk was not loaded. The address forwarding (L1a) trusts the
   `X-Forwarded-For` the storefront receives, which holds while only Caddy reaches it (checked:
   Caddy replaces a client's value).

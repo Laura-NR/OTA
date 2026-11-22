@@ -234,7 +234,9 @@ The API mounts a dependency-free fixed-window limiter as Express middleware
   passes `visitorHeaders()`), never a bare `fetch` to `API_URL`, unless it is cached.
 - **Storefront overload:** Caddy answers 503 itself once 40 requests are in flight to the
   storefront (`unhealthy_request_count`, L2a), instead of letting Node run out of heap and
-  restart. One process clears about 16 pages a second (measured on the dev machine). Many 503s
+  restart. The visitor sees `deploy/caddy/errors/busy.html` ("too many visitors, try again",
+  es/en/fr) with the 503 status; edit that file to change the words, then
+  `up -d --force-recreate caddy`. One process clears about 16 pages a second (measured on the dev machine). Many 503s
   in Caddy's log with the storefront healthy means a burst or a crawler: find the source
   addresses in Caddy's log before raising the cap; a second storefront process is the
   capacity fix (L2b).

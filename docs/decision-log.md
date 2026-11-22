@@ -835,3 +835,9 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
 - 2026-11-22 — L2(a): Caddy's `unhealthy_request_count 40` on the main site's storefront
   proxy; 40 rather than a lower cap so one browser's parallel asset requests fit. A raised heap
   (L2c) was not taken: it only delays the crash.
+- 2026-11-22 — the owner's next pick: a page for Caddy's shed 503. One static page with all
+  three languages, each block marked with its `lang`, rather than one page per locale chosen
+  by Caddy, which would repeat next-intl's choice (prefix, cookie, `Accept-Language`) in the
+  proxy. Brand-neutral (core neutral tokens, no agency name), since `deploy/` is the same for
+  every fork. No auto-refresh, so a waiting crowd does not retry in step. Only the 503: a 502
+  while the storefront restarts keeps Caddy's empty response (flagged).

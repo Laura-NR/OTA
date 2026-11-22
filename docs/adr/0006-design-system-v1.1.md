@@ -2251,3 +2251,23 @@ badges, pending panel, refusals and Manifest tab stay as they were.
   380 px and pushed the page wider at 390 (the Thresholds tab's same button still does,
   noted in the handoff).
 
+## Amendment, 2026-11-22: the busy page
+
+The owner picked a page for the 503 Caddy sends when the storefront has 40 requests in
+flight (`docs/production-memory-check.md`). There is no board for it. The build resolved it
+on existing tokens; no token, migration or dependency was added.
+
+- **Where it lives**: `deploy/caddy/errors/busy.html`, a static file Caddy serves itself, so
+  it cannot use the storefront's shell, fonts or tenant theme, and it carries nothing
+  tenant-specific (`deploy/` is the same for every fork). It inlines the core defaults it
+  needs: `neutral-50` page, `neutral-900` text, `neutral-700` body copy, `neutral-200` rules,
+  the `font-display`/`font-body` stacks (their system fallbacks, since the self-hosted faces
+  are tenant assets).
+- **Layout**: one column of at most 36 rem with the 16 px gutter; a section per language (es,
+  en, fr, the platform's order), each with its own `lang`, separated by a `neutral-200` rule.
+  The Spanish heading is the page's `h1` (`h1-compact` on a phone, `h1` from 1024 px); the
+  others are `h2` at the `h2-compact` size.
+- **The action**: "Reintentar" / "Try again" / "Réessayer" (the offline page's words), a link
+  to the same address styled as a 44 px `neutral-900` button with `neutral-0` text and the
+  button type, since the tenant's primary colour is not available here. The focus ring is a
+  2 px `neutral-900` outline, offset 2 px.

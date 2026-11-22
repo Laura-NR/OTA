@@ -178,7 +178,8 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
 grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront
 process clears about 16 pages a second; above that it used to run out of memory and restart,
-and now Caddy refuses the excess with a 503 instead (L2a, your choice). The storefront's calls
+and now Caddy refuses the excess with a 503 instead (L2a, your choice), with a "too many
+visitors, try again" page in es/en/fr since your pick of 2026-11-22. The storefront's calls
 to the API were all counted as one visitor, which signed travelers out at about 2 pages a
 second; they now carry each visitor's address (L1a). PDFs and the API are well within their
 limits. Still to do: the D24 run on the trial server (read that doc's §5 first), and a
