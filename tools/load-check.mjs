@@ -7,7 +7,11 @@
 //   node tools/load-check.mjs pages --site https://<site> [--api https://<api>] \
 //     [--rate 30] [--duration 180] [--max-inflight 200] [--header 'Authorization: Basic …']
 // --api (optional) lists the published package and event slugs from the public
-// catalog; without it only the fixed pages are requested.
+// catalog; without it only the fixed pages are requested. Through Caddy every request
+// comes from this machine, so the API's per-address limit (RATE_LIMIT_MAX) counts them
+// as one visitor. --visitors N (only when --site is the storefront itself on the stack's
+// internal network) stamps each request with one of N TEST-NET addresses in
+// X-Forwarded-For, as Caddy would for N visitors; Caddy overwrites the header.
 //
 // PDFs: renders of the Reports PDF digest, `--concurrency` at a time, `--rounds` times,
 // with a staff session cookie (Operations Admin, Administrative Support or Super Admin).
@@ -136,6 +140,7 @@ async function runPages(options) {
   const rate = Number(options.rate ?? 30);
   const duration = Number(options.duration ?? 180);
   const maxInflight = Number(options['max-inflight'] ?? 200);
+  const visitors = Math.min(254, Number(options.visitors ?? 0));
   const packages = await listSlugs(api, '/catalog/packages', options.headers);
   const events = await listSlugs(api, '/catalog/events', options.headers);
   const nextPath = pageMix(packages, events);
@@ -154,7 +159,10 @@ async function runPages(options) {
       continue;
     }
     const path = nextPath();
-    const request = timed(`${site}${path}`, { headers: options.headers }, path).then((result) => {
+    const headers = visitors
+      ? { ...options.headers, 'x-forwarded-for': `203.0.113.${1 + (i % visitors)}` }
+      : options.headers;
+    const request = timed(`${site}${path}`, { headers }, path).then((result) => {
       results.push(result);
       pending.delete(request);
     });
@@ -169,6 +177,7 @@ async function runPages(options) {
     packageSlugs: packages.length,
     eventSlugs: events.length,
     skippedAtMaxInflight: skipped,
+    visitors: visitors || 'one address',
   });
 }
 
