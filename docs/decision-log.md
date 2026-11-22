@@ -841,3 +841,11 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   proxy. Brand-neutral (core neutral tokens, no agency name), since `deploy/` is the same for
   every fork. No auto-refresh, so a waiting crowd does not retry in step. Only the 503: a 502
   while the storefront restarts keeps Caddy's empty response (flagged).
+- 2026-11-22 — the owner's next pick: a page for that 502. A second static page
+  (`unavailable.html`, "back in a moment") rather than reusing the busy page, whose words
+  (too many visitors) would be wrong during a deploy or crash; its styles are copied, not
+  shared, since an error page cannot load a stylesheet from the site that is down. Only the
+  502 on the main site, like the busy page: Caddy 2.11 reports a refused or timed-out dial as
+  502 (proven on the rig), and with no response timeout set it never raises a 504 here, so no
+  504 route was added. The desk, `app.` and analytics hosts keep the empty 502 (flagged). No
+  `lb_try_duration` to hide short restarts: it would also hold requests the L2a cap sheds.

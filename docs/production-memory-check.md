@@ -150,3 +150,16 @@ at 390, 1024 and 1280: no horizontal scroll, 44 px buttons, no axe violation (WC
 "Try again" loaded the page once the burst ended. `deploy/smoke.sh` checks the page is
 mounted.
 
+**The unavailable page (2026-11-22, later; the owner's next pick).** When Caddy could not
+reach the storefront at all it answered an empty 502, again without the site's security
+headers and with `Server: Caddy` (reproduced: stub stopped, 0 bytes). It now serves
+`deploy/caddy/errors/unavailable.html` (`handle_errors 502` on the main site): "back in a
+moment, try again" in es/en/fr, the busy page's design, the 502 kept, `Retry-After: 10`,
+`no-store` and the headers snippet. Checked on the same rig: the page with the stub stopped,
+with a container up but not listening yet, and with `storefront` pinned to an unroutable
+address (Caddy gave up the dial after 3 s with a 502, not a 504); the stub's own 502 and 504
+passed through; the busy burst still split 40 served / 80 shed with the busy page; with the
+trial gate a stranger still gets the 401 first. In Chromium at 390, 1024 and 1280: no
+horizontal scroll, 16 px gutter, 44 px buttons, no axe violation; "Try again" loaded the real
+page once the stub was back. `deploy/smoke.sh` checks this page is mounted too.
+

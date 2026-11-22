@@ -2271,3 +2271,17 @@ on existing tokens; no token, migration or dependency was added.
   to the same address styled as a 44 px `neutral-900` button with `neutral-0` text and the
   button type, since the tenant's primary colour is not available here. The focus ring is a
   2 px `neutral-900` outline, offset 2 px.
+
+## Amendment, 2026-11-22 (later): the unavailable page
+
+The owner's next pick: a page for the 502 Caddy sends when it cannot reach the storefront (a
+deploy recreating it, a crash). There is no board for it either; no token, migration or
+dependency was added.
+
+- **Where it lives**: `deploy/caddy/errors/unavailable.html`, beside the busy page and under
+  the same constraints (static, tenant-free, nothing loaded from the site).
+- **Design**: the busy page's resolution unchanged (tokens, layout, sections per language,
+  heading sizes, the 44 px action and its focus ring); only the words differ: "El sitio vuelve
+  en un momento" / "Back in a moment" / "De retour dans un instant", with the same "Try again"
+  action. The two pages copy their styles rather than share a stylesheet, which the site that
+  is down could not serve.
