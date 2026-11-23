@@ -2285,3 +2285,17 @@ dependency was added.
   en un momento" / "Back in a moment" / "De retour dans un instant", with the same "Try again"
   action. The two pages copy their styles rather than share a stylesheet, which the site that
   is down could not serve.
+
+## Amendment, 2026-11-23: the unavailable page on the desk and `app.` hosts
+
+The owner's pick: the same page while the desk, or the storefront behind the worker app's
+download page, is unreachable. No token, migration or dependency was added, and the page
+itself is unchanged.
+
+- **One page for every host**: the desk is staff-only and the download page is for workers,
+  but the page's words ("the site is briefly unavailable") hold for both, and it carries no
+  agency or audience, so no second variant was made.
+- **Headers**: each host's own `X-Frame-Options` (`SAMEORIGIN` on the desk), and `X-Robots-Tag`
+  on `app.`, set again in the error route.
+- **Only where a person reads it**: the routes Caddy sends straight to the API (the desk's live
+  updates, the phone's calls) keep Caddy's empty 502.

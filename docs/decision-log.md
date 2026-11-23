@@ -849,3 +849,12 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   502 (proven on the rig), and with no response timeout set it never raises a 504 here, so no
   504 route was added. The desk, `app.` and analytics hosts keep the empty 502 (flagged). No
   `lb_try_duration` to hide short restarts: it would also hold requests the L2a cap sheds.
+- 2026-11-23 — the owner's pick: the unavailable page on the desk and `app.` hosts too. The
+  route became a snippet (`unavailable`, the site's `X-Frame-Options` as argument) rather than
+  three copies; the main site's block moved into it and was re-proven. Only for routes a
+  person opens: the desk's `/socket.io/*` and the `app.` host's phone routes go straight to
+  the API, whose 502 only the desk's script or the worker app read (the app reads only the
+  status, `response.json().catch`), so they keep the empty 502 and a worker's paid data is not
+  spent on a page nobody sees. On `app.` the page is matched on the storefront's routes
+  (`/`, the three `/app` pages, `/_next/*`, `/api/ota/worker-app/*`), so the APK link gets it
+  too. The analytics host stays out (not picked; flagged).

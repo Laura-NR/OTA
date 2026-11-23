@@ -246,7 +246,10 @@ The API mounts a dependency-free fixed-window limiter as Express middleware
   with Caddy's 502, `Retry-After: 10` and the site's headers. Edited the same way as the busy
   page. The storefront's own 502s are not replaced. 502s in Caddy's log outside a deploy mean
   the storefront is down or restarting: check `docker compose -f deploy/compose.prod.yml ps
-  storefront` and its log before anything else.
+  storefront` and its log before anything else. The desk's pages (when `desk` is unreachable)
+  and the `app.` host's download page and APK link (when `storefront` is) show the same page;
+  the desk's live updates and the phone's own calls go straight to the API and get an empty
+  502 when it is down, so check `api` for those.
 
 ## Analytics events (T-Events)
 

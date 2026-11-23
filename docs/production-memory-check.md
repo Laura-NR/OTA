@@ -163,3 +163,19 @@ trial gate a stranger still gets the 401 first. In Chromium at 390, 1024 and 128
 horizontal scroll, 16 px gutter, 44 px buttons, no axe violation; "Try again" loaded the real
 page once the stub was back. `deploy/smoke.sh` checks this page is mounted too.
 
+**The same page on the desk and `app.` hosts (2026-11-23, the owner's pick).** The page's
+route moved into a Caddyfile snippet (`unavailable`, the site's `X-Frame-Options` as its
+argument) used by all three hosts. The desk shows it on every path but `/socket.io/*`; the
+`app.` host only on the storefront's routes (the download page, its assets and the APK link);
+routes Caddy sends straight to the API keep the empty 502, since only programs read them.
+Checked on a throwaway rig (`ota-unavail502`, removed) with the real Caddyfile and stub
+upstreams: with the desk and storefront down, every desk page, the main site and the
+download routes got the page with their site's headers (`SAMEORIGIN` on the desk,
+`X-Robots-Tag` on `app.`) while `/socket.io` and the phone's routes still reached the API;
+with the API down, those API routes gave the empty 502; each upstream's own 502 passed
+through on all three hosts; a desk container up but not listening and a `desk` pinned to an
+unroutable address (after 3 s) gave the page; with the trial gate the desk's 401 came first.
+`caddy fmt --diff` no changes, `caddy validate` valid. Chromium at 390, 1024 and 1280 on both
+hosts: no horizontal scroll, 16 px gutter at 390, 44 px buttons, no axe violation; "Try again"
+loaded the desk and the download page once their stub was back.
+

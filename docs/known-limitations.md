@@ -17,8 +17,10 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   browser's assets too. Its 503 page (2026-11-22) shows all three languages at once rather
   than the visitor's, carries no agency name, logo or emergency numbers (it lives in `deploy/`,
   the same for every fork); so does its 502 page for an unreachable storefront (2026-11-22,
-  later). Both cover only the main site: the desk, the `app.` host's download page and the
-  analytics site still answer Caddy's empty 502 while their upstream restarts. A 504 has no
+  later), which since 2026-11-23 also covers the desk's pages and the `app.` host's download
+  page. The busy page covers only the main site. Caddy's 502 on routes it sends straight to
+  the API (the desk's live updates, the phone's calls on `app.`) stays empty, and the
+  analytics site still answers an empty 502 while Plausible restarts. A 504 has no
   page because this config never makes Caddy raise one (a timed-out dial is a 502 in Caddy
   2.11; no response timeout is set). The `app.` host's routes to the
   storefront have no cap. The desk was not loaded. The address forwarding (L1a) trusts the
