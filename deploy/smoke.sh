@@ -66,7 +66,7 @@ else
 fi
 # When Caddy cannot reach the storefront (a deploy, a crash) it answers with this one.
 if $COMPOSE exec -T caddy test -s /etc/caddy/errors/unavailable.html; then
-  pass 'the unavailable page is in place for an unreachable storefront'
+  pass 'the unavailable page is in place for an unreachable storefront or desk'
 else
   fail 'the unavailable page is missing from Caddy (deploy/caddy/errors)'
 fi

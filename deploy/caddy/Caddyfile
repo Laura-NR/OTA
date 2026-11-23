@@ -18,6 +18,25 @@
 	}
 }
 
+# When Caddy cannot reach a web app at all (a deploy recreating it, a crash
+# before Docker restarts it), the visitor gets a static "back in a moment" page
+# in es/en/fr, still with the 502 status, rather than Caddy's empty 502 (a
+# refused or timed-out dial is a 502 too). An app's own 502 answers pass
+# through untouched: only errors Caddy raises itself reach handle_errors. The
+# page loads nothing from the site and carries no agency branding (deploy/ is
+# the same for every fork). The error route does not inherit the site's
+# headers, so they are set again here; the argument is the site's
+# X-Frame-Options.
+(unavailable) {
+	import headers
+	header X-Frame-Options "{args[0]}"
+	header Retry-After "10"
+	header Cache-Control "no-store"
+	root * /etc/caddy/errors
+	rewrite * /unavailable.html
+	file_server
+}
+
 # trial: basic auth and noindex on all three sites; open: neither (D18).
 (gate) {
 	import gates/{$SITE_GATE}.caddy
@@ -49,19 +68,8 @@
 		rewrite * /busy.html
 		file_server
 	}
-	# When Caddy cannot reach the storefront at all (a deploy recreating it, a
-	# crash before Docker restarts it), the visitor gets a "back in a moment"
-	# page the same way, rather than Caddy's empty 502 (a refused or timed-out
-	# dial is a 502 too). The storefront's own 502 answers pass through
-	# untouched: only errors Caddy raises itself reach handle_errors.
 	handle_errors 502 {
-		import headers
-		header X-Frame-Options "DENY"
-		header Retry-After "10"
-		header Cache-Control "no-store"
-		root * /etc/caddy/errors
-		rewrite * /unavailable.html
-		file_server
+		import unavailable DENY
 	}
 }
 
@@ -79,6 +87,14 @@ www.{$SITE_DOMAIN} {
 	# desk's cookie (D7a, D8a).
 	reverse_proxy /socket.io/* api:3001
 	reverse_proxy desk:3002
+	# Only the desk's own pages get the page; the socket's 502 stays empty,
+	# since only the desk's script reads it, and it retries.
+	handle_errors 502 {
+		@desk not path /socket.io/*
+		handle @desk {
+			import unavailable SAMEORIGIN
+		}
+	}
 }
 
 # The worker app (docs/worker-app-distribution-plan.md U1a), outside the trial
@@ -108,6 +124,16 @@ app.{$SITE_DOMAIN} {
 	}
 	handle {
 		redir https://{$SITE_DOMAIN}{uri}
+	}
+	# Only the download page's routes (the storefront's, the APK included) get
+	# the page; the phone's API calls keep the empty 502, since the app reads
+	# only the status and a worker's data costs money.
+	handle_errors 502 {
+		@download path / /app /en/app /fr/app /_next/* /api/ota/worker-app/*
+		handle @download {
+			header X-Robots-Tag "noindex, nofollow"
+			import unavailable DENY
+		}
 	}
 }
 
