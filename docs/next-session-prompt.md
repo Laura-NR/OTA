@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-11-22, after the production memory check on `vereda`. Paste the
+Prepared 2026-11-23, after the unavailable page on the desk and `app.` hosts on `vereda`. Paste the
 block below to start the next session. It holds only what starts a session; the state of the
 work is in `docs/production-readiness.md` and the branch's handoff, so do not copy their content
 here.
@@ -20,9 +20,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-22) built the owner's pick, a "back in a moment" page for Caddy's own
-502 when the storefront is unreachable (deploy/caddy/errors/unavailable.html). The owner picks
-the next item.
+Last session (2026-11-23) built the owner's pick: the "back in a moment" page for Caddy's own
+502 on the desk and app. hosts too (deploy/caddy/Caddyfile). The owner picks the next item.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

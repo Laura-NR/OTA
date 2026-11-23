@@ -1,70 +1,64 @@
-# Handoff — vereda — updated 2026-11-22 22:30
+# Handoff — vereda — updated 2026-11-23 16:00
 
 ## Goal
 
-The owner's picks of 2026-11-22: measure production memory and fix what it found (L1a, L2a in
-`docs/production-memory-check.md`), a page for Caddy's shed 503 (the busy page), then a page
-for Caddy's own 502 when it cannot reach the storefront (the unavailable page).
+The owner's pick of 2026-11-23: the "back in a moment" page (Caddy's own 502) on the desk and
+`app.` hosts too, after the main site's of 2026-11-22.
 
 ## State
 
-- **Built, committed, not pushed** (`51f6957` … `d196bbd`, docs after): no migration, no
-  third-party dependency (the web apps gained the workspace package `@ota/auth`).
-  - `tools/load-check.mjs`: plain-Node open-loop page load (`pages`, `--visitors N`) and
-    concurrent Reports PDFs (`pdf`); prints JSON.
-  - L1a: `forwardedForHeaders` (`@ota/auth/client-ip`) on the storefront's and desk's uncached
-    server-side API calls. L2a: `unhealthy_request_count 40` on the main site's storefront proxy.
-  - Busy page (`b7fd1f2`): `deploy/caddy/errors/busy.html`, `handle_errors 503`.
-  - Unavailable page (`d196bbd`): `deploy/caddy/errors/unavailable.html` ("back in a moment",
-    es/en/fr, the busy page's design and headers), `handle_errors 502` on the main site;
-    `deploy/smoke.sh` checks both pages are mounted. The errors directory was already mounted.
-- Docs: memory-check doc §6, runbook "Rate limiting" (Storefront unreachable), readiness §4,
-  known limitations, decision log, ADR 0006 amendment "the unavailable page", design plan
-  Phase 3 row.
+- **Built, committed, not pushed** (`6a080bc` code, `5bf5812` docs; 22 commits ahead of
+  `origin/vereda`): no migration, no dependency, no `apps/` change.
+  - `deploy/caddy/Caddyfile`: snippet `(unavailable)` (arg = the site's `X-Frame-Options`)
+    serving `deploy/caddy/errors/unavailable.html` with the headers, `Retry-After: 10`,
+    `no-store`. Main site: every 502. Desk: every path but `/socket.io/*`. `app.`: only the
+    storefront's routes (`/`, `/app`, `/en/app`, `/fr/app`, `/_next/*`,
+    `/api/ota/worker-app/*`), plus `X-Robots-Tag`. API-bound routes keep the empty 502.
+  - `deploy/smoke.sh`: the pass message names the desk too.
+- Docs: memory-check doc, runbook "Storefront unreachable", known limitations, readiness §4,
+  decision log, ADR 0006 amendment 2026-11-23, design plan Phase 3 row.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-22, this session): the 4 deferred advisories (deepmerge-ts,
-  uuid, glob, minimatch); nothing new.
-- Unavailable page, real Caddyfile in `caddy:2.11.9-alpine` before a Node stub storefront on a
-  throwaway network `ota-restartcheck` (removed), Caddy on 127.0.0.1:18443. Before the change,
-  stub stopped: 502, 0 bytes, `server: Caddy`, no HSTS/nosniff. After: stub stopped → 502 with
-  the page (body = the file), HSTS, nosniff, `Retry-After: 10`, `no-store`, no `Server`; a
-  container up with no listener → 502 + page; `storefront` pinned to 10.255.255.1
-  (`--add-host`) → 502 + page after 3.0 s (not 504); stub's own 502/504 passed through; 120 at
-  once to the 3 s route → 40 × 200, 80 × 503 with the busy page; trial gate, stub stopped: no
-  credentials → 401 + challenge, with them → 502 + page (and `X-Robots-Tag`). `caddy fmt
-  --diff` no changes, `caddy validate` valid. Chromium at 390/1024/1280: no horizontal scroll,
-  16 px gutter at 390, 44 px buttons, h1 28/40 px, axe WCAG 2.2 AA 0 violations; "Try again"
-  loaded the stub's `/en/packages` (200) once it was started. Prettier then reflowed one
-  English line (whitespace only) before the commit. `bash -n deploy/smoke.sh` ok.
-- Full verify, dev stack stopped: `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm
-  typecheck` (34/34), `TURBO_FORCE=true pnpm test` (31/31; api 603 + 74 skipped, auth 36,
-  domain 705), `TURBO_FORCE=true pnpm build` (19/19), all exit 0. Live: the 19
-  `test/*.integration.test.ts` files, 74/74.
-- `pnpm e2e` (seven projects, 212 tests): 188 passed, 3 skipped, 4 failed, then it hung at
-  test 196 (`[ds07-768]` responsive "larger text") with nothing logged for 17 h; the desk and
-  storefront dev servers were at 4.3 and 7.2 GB and the machine at 0 GB free. Stopped (Ctrl-C
-  to Playwright, servers killed by PID); 16 did not run. The failures were storefront pages,
-  as on 2026-11-22: `storefront-checkout.spec.ts:63`, `storefront-keep-building.spec.ts:75`,
-  `storefront-packages.spec.ts:75`, `[ds07-375]` `responsive.spec.ts:133`. On a fresh stack
-  with `.next` deleted: those three default specs 4/4, then `--project=ds07-375/768/1024/1440
-  e2e/responsive.spec.ts` 23 passed, 1 skipped (the desk check below tablet width). So every
-  test passed at least once this session; none of the change touches `apps/`.
+- `pnpm audit --prod` (2026-11-23): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
+  minimatch).
+- Rig `ota-unavail502` (removed): real `deploy/caddy` in `caddy:2.11.9-alpine`, stub upstreams
+  `storefront`/`desk`/`api`/`plausible` (Caddy `respond`), Caddy on 127.0.0.1:18443.
+  All up: every route reached the right stub with the site's headers. Desk + storefront down:
+  main site, every desk page (incl. `/api/ota/*`) and the six `app.` storefront routes → 502
+  + page (body = the file), HSTS, nosniff, `Retry-After`, `no-store`, the site's XFO
+  (`SAMEORIGIN` on the desk), `X-Robots-Tag` on `app.`; `/socket.io` and the phone's routes
+  still 200 from the API. API down: `/socket.io` and the four phone routes → empty 502 (as
+  before). Each upstream's own 502 passed through on all three hosts. Desk "up, not
+  listening" → page; `desk` pinned to 10.255.255.1 → page after 3.9 s (not 504); trial gate:
+  401 without credentials, page with them. `caddy fmt --diff` 0 changed lines, `caddy
+  validate` valid. Chromium at 390/1024/1280 on desk and `app.`: scroll 0, gutter 16 at 390,
+  44 px links, h1 28/40 px, axe WCAG 2.2 AA 0; "Try again" → 200 from the restored stub.
+- The main site's 503/busy route was not re-run (unchanged lines).
+- Full verify, no dev stack running at session start (nothing to stop): `pnpm lint`, `pnpm
+  format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `TURBO_FORCE=true pnpm test`
+  (31/31; api 603 + 74 skipped, auth 36, domain 705), `TURBO_FORCE=true pnpm build` (19/19),
+  all exit 0. Live: the 19 `test/*.integration.test.ts` files, 74/74.
+- `pnpm e2e` (seven projects, 1.8 h, machine at 0 GB free by the end): 205 passed, 3 skipped,
+  4 failed, all storefront and all seen in earlier long runs: `storefront-builder.spec.ts:65`
+  (URL), `storefront-keep-building.spec.ts:75` (element not found), `[ds07-375]`
+  `responsive.spec.ts:133` and `:141` (240 s timeouts). On a fresh stack (`.next` deleted):
+  the two default specs 2/2, `--project=ds07-375 e2e/responsive.spec.ts` 5 passed, 1 skipped.
+  No `apps/` code changed this session. Dev stack restarted afterwards with Task 0's settings.
 
 ## Assumptions & unknowns
 
-- The memory figures are from the 8-core dev machine with a 1-package demo catalog; the 4 vCPU
-  server may clear fewer pages (D24 on the trial server is the real test).
-- 40 in flight was chosen, not tuned.
-- Both error pages show all three languages, not the visitor's, and carry no agency name, logo
-  or emergency numbers (tenant data). They cover only the main site: the desk, the `app.`
-  host's download page and the analytics site still answer Caddy's empty 502 while their
-  upstream restarts (flagged for the owner). No 504 route: this config never makes Caddy raise
-  one (proven for a dial timeout; a response timeout is not set).
+- The analytics host (Plausible) still answers the empty 502 (not picked; flagged).
+- Caddy's bare 502 (API routes) carries `Server: Caddy` and no HSTS/nosniff, as before
+  (deferred `header` block not applied on errors); empty body, so left as is.
+- Both error pages show all three languages and no tenant data (unchanged).
 
 ## Traps
 
+- **A stub upstream that fails to start looks like a passing test** (2026-11-23): a Caddy stub
+  with `respond */x "body" 502` exits ("wrong argument count"; use `@own path */x` + `respond
+  @own …`), and Caddy then answers its own 502, which an error-page check reads as success.
+  After starting or restarting stubs, `docker ps --filter name=rig-` before probing.
 - **Caddy 2.11 reports a timed-out dial as 502, not 504** (2026-11-22): with `storefront`
   pinned to an unroutable address, the dial gave up after 3 s and the client got 502. A 504
   needs a response timeout, which this config does not set.
@@ -98,9 +92,9 @@ for Caddy's own 502 when it cannot reach the storefront (the unavailable page).
 
 ## Next
 
-1. The owner picks the next item (readiness §4). Candidates left: the same 502 page on the
-   desk and `app.` hosts; the Thresholds tab's Spanish button at 390; cacheable public pages
-   (plan doc first); a second storefront process (L2b, after D24).
+1. The owner picks the next item (readiness §4). Candidates left: the Thresholds tab's
+   Spanish button at 390; cacheable public pages (plan doc first); the 502 page on the
+   analytics host; a second storefront process (L2b, after D24).
 2. D24 on the trial server once it exists (doc §5).
 3. Push `vereda` when the owner asks (`git log --oneline origin/vereda..vereda`).
 4. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
@@ -132,8 +126,10 @@ for Caddy's own 502 when it cannot reach the storefront (the unavailable page).
      or visitorHeaders(), a cached one (next.revalidate) never carries it (Next keys its data
      cache on headers). Caddy refuses the storefront's excess with 503 past 40 requests in
      flight (unhealthy_request_count, docs/production-memory-check.md) and shows
-     deploy/caddy/errors/busy.html, and answers its own 502 (storefront unreachable) with
-     deploy/caddy/errors/unavailable.html: static brand-neutral pages in es/en/fr that load
+     deploy/caddy/errors/busy.html, and answers its own 502 (a web app unreachable) with
+     deploy/caddy/errors/unavailable.html through the (unavailable) snippet on the main site,
+     the desk and app.'s storefront routes (routes sent straight to the API keep the empty
+     502; a new app. page route joins @download in its handle_errors): static brand-neutral pages in es/en/fr that load
      nothing from the site; deploy/ stays tenant-free, so a fork's words go in those files only
      if they suit every fork.>`
 
@@ -171,3 +167,8 @@ for Caddy's own 502 when it cannot reach the storefront (the unavailable page).
   the busy page's words; styles copied (an error page cannot load a stylesheet from the site
   that is down); 502 only, main site only; no `lb_try_duration` (it would hold shed requests
   too). See `docs/decision-log.md`.
+- 2026-11-23 — the owner's pick, the unavailable page on desk and `app.`: one snippet for the
+  three hosts (main site's block moved into it and re-proven); API-bound routes keep the empty
+  502 (only programs read them; the worker app reads only the status; a worker's data costs
+  money); `app.` matches the storefront's routes positively so the APK link gets the page. See
+  `docs/decision-log.md`.
