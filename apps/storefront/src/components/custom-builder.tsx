@@ -1080,7 +1080,8 @@ export function CustomBuilder({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    // Its prices are in the display currency: invisible until the browser has picked it.
+    <div data-price className="flex flex-col gap-6">
       <Stepper
         className="mx-auto w-full max-w-[760px]"
         steps={STEP_IDS.map((id, index) => ({

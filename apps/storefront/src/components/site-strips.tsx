@@ -1,11 +1,9 @@
 import { conditionsContentSchema, eventBannerContentSchema } from '@ota/schemas';
 import { Badge, buttonClassName, cn, Icon } from '@ota/ui';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
 
 import { Link } from '@/i18n/navigation';
-import { getActiveAdvisories, getAcknowledgedAdvisories } from '@/lib/advisories';
-import { DISMISSED_ADVISORIES_COOKIE, parseDismissed } from '@/lib/advisory-cookie';
+import { getActiveAdvisories } from '@/lib/advisories';
 import { TOUCH_ROW } from '@/lib/button';
 import { getPageContent } from '@/lib/content';
 
@@ -107,30 +105,20 @@ async function EventBanner() {
 /**
  * The strips above the header; each shows only on the pages that draw it. An
  * active site advisory (M7) shows on every page and takes the conditions
- * strip's place, so two info strips never stack.
+ * strip's place, so two info strips never stack. The HTML is the same for every
+ * visitor: the banner applies the visitor's dismissals and acknowledgements in
+ * the browser (`docs/cacheable-pages-plan.md` P5a).
  */
-export async function SiteStrips({
-  events,
-  signedIn,
-}: {
-  events: boolean;
-  signedIn: boolean;
-}) {
-  const [locale, store, t] = await Promise.all([
-    getLocale(),
-    cookies(),
-    getTranslations('advisories'),
-  ]);
-  const dismissed = parseDismissed(store.get(DISMISSED_ADVISORIES_COOKIE)?.value);
+export async function SiteStrips({ events }: { events: boolean }) {
+  const [locale, t] = await Promise.all([getLocale(), getTranslations('advisories')]);
   const advisories = (await getActiveAdvisories(locale)).filter(
-    (advisory) =>
-      advisory.showOnSite &&
-      (advisory.severity === 'CRITICAL' || !dismissed.includes(advisory.id)),
+    (advisory) => advisory.showOnSite,
   );
-  const acknowledged =
-    signedIn && advisories.some((advisory) => advisory.severity === 'CRITICAL')
-      ? await getAcknowledgedAdvisories()
-      : [];
+  const conditions = (
+    <RouteGate only="planning">
+      <ConditionsStrip />
+    </RouteGate>
+  );
 
   return (
     <>
@@ -143,8 +131,6 @@ export async function SiteStrips({
             body,
             cta,
           }))}
-          acknowledged={acknowledged}
-          signedIn={signedIn}
           labels={{
             label: t('label'),
             dismiss: t('dismiss'),
@@ -152,11 +138,10 @@ export async function SiteStrips({
             reopen: t('reopen'),
             details: t('details'),
           }}
+          fallback={conditions}
         />
       ) : (
-        <RouteGate only="planning">
-          <ConditionsStrip />
-        </RouteGate>
+        conditions
       )}
       {events ? (
         <RouteGate only="home">

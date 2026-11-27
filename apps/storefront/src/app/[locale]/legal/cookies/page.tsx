@@ -1,4 +1,9 @@
-import { CONSENT_COOKIE, parseCookieChoice } from '@ota/domain';
+import {
+  CONSENT_COOKIE,
+  DISMISSED_ADVISORIES_COOKIE,
+  SIGNED_IN_HINT_COOKIE,
+  parseCookieChoice,
+} from '@ota/domain';
 import { legalContentSchema } from '@ota/schemas';
 import { ResponsiveTable } from '@ota/ui';
 import type { Metadata } from 'next';
@@ -7,7 +12,6 @@ import { cookies } from 'next/headers';
 
 import { PageIntro } from '@/components/content/page-intro';
 import { CookieSettings } from '@/components/telemetry/cookie-settings';
-import { DISMISSED_ADVISORIES_COOKIE } from '@/lib/advisory-cookie';
 import { getPageContent } from '@/lib/content';
 import { formatDay, plainSpaces } from '@/lib/format';
 import { getTenantConfig } from '@/lib/tenant';
@@ -21,6 +25,7 @@ export async function generateMetadata(): Promise<Metadata> {
 /** What this storefront keeps on a device, by the name a browser shows. */
 const STORED = [
   { key: 'session', name: 'better-auth.session_token', category: 'essential' },
+  { key: 'signedIn', name: SIGNED_IN_HINT_COOKIE, category: 'essential' },
   { key: 'locale', name: 'NEXT_LOCALE', category: 'essential' },
   { key: 'display', name: 'ota_display', category: 'essential' },
   { key: 'consent', name: CONSENT_COOKIE, category: 'essential' },

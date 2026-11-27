@@ -29,6 +29,15 @@ html[data-bandwidth='low'] {
 }
 
 /*
+ * A page's HTML shows prices in EUR (`docs/cacheable-pages-plan.md` P4a). While
+ * the top-of-page script expects another currency, they keep their space but
+ * stay invisible until the currency provider has converted them.
+ */
+html[data-money='pending'] [data-price] {
+  visibility: hidden;
+}
+
+/*
  * Reduce motion (Account board): the same override the system setting gets in
  * `@ota/ui/styles.css`, for readers who set it here instead.
  */

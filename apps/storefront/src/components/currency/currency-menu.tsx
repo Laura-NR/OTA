@@ -154,7 +154,7 @@ function CurrencyListbox({
             : 'text-label font-normal text-primary-200 hover:text-neutral-0 focus-visible:outline-accent-500',
         )}
       >
-        {display.code}
+        <span data-price>{display.code}</span>
         <Icon name="chevron-down" className="h-4 w-4" />
       </button>
       {open ? (

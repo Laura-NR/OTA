@@ -4,9 +4,9 @@ import {
   compareAdvisories,
   cubaProvinceCode,
 } from '@ota/domain';
-import type { AdvisoryAcknowledgementsDto, PublicAdvisoryDto } from '@ota/schemas';
+import type { PublicAdvisoryDto } from '@ota/schemas';
 
-import { apiBaseUrl, apiFetch, visitorHeaders } from './api';
+import { apiBaseUrl, visitorHeaders } from './api';
 import { plainSpaces } from './format';
 
 async function publicFetch(path: string): Promise<PublicAdvisoryDto[]> {
@@ -31,13 +31,6 @@ export async function getActiveAdvisories(locale: string): Promise<PublicAdvisor
 /** Ended advisories for the Current Conditions history. */
 export async function getAdvisoryHistory(locale: string): Promise<PublicAdvisoryDto[]> {
   return publicFetch(`/advisories/history?locale=${encodeURIComponent(locale)}`);
-}
-
-/** The signed-in visitor's acknowledged critical advisories; none when signed out. */
-export async function getAcknowledgedAdvisories(): Promise<string[]> {
-  return apiFetch<AdvisoryAcknowledgementsDto>('/me/advisories/acknowledgements')
-    .then((body) => body.advisoryIds)
-    .catch(() => []);
 }
 
 /**

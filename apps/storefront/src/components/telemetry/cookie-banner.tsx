@@ -66,7 +66,8 @@ export function CookieBanner() {
     <section
       ref={banner}
       aria-labelledby={titleId}
-      className="fixed inset-x-0 bottom-16 z-40 px-4 pb-4 md:bottom-0 lg:mx-auto lg:max-w-container lg:px-10"
+      // In the server's HTML it shows only where the top-of-page script found the choice due.
+      className="fixed inset-x-0 bottom-16 z-40 px-4 pb-4 md:bottom-0 lg:mx-auto lg:max-w-container lg:px-10 [:root:not([data-consent=needed])_&]:hidden"
     >
       <div
         ref={scroller}

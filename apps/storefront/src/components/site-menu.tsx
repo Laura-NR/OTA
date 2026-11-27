@@ -8,11 +8,11 @@ import { createPortal } from 'react-dom';
 import { CurrencyMenu } from '@/components/currency/currency-menu';
 import { DisplayPreferencesForm } from '@/components/display/display-preferences';
 import { LocaleSwitcher } from '@/components/locale-switcher';
+import { useSession } from '@/components/session/session-provider';
 import { Link, usePathname } from '@/i18n/navigation';
 import { isCurrent, PRIMARY_NAV } from '@/lib/site-nav';
 
 export interface SiteMenuProps {
-  signedIn: boolean;
   /** `header`: an icon button; `bottom`: the labelled last slot of the bottom nav. */
   variant: 'header' | 'bottom';
   className?: string;
@@ -29,8 +29,9 @@ const subscribeNever = () => () => undefined;
  * `<body>` once hydrated, so the dialog never sits inside the header's or the
  * bottom bar's landmark.
  */
-export function SiteMenu({ signedIn, variant, className }: SiteMenuProps) {
+export function SiteMenu({ variant, className }: SiteMenuProps) {
   const [open, setOpen] = useState(false);
+  const { signedIn } = useSession();
   const pathname = usePathname();
   const t = useTranslations('nav');
   const display = useTranslations('display');

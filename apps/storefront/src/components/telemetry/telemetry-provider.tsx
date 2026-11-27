@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  CONSENT_COOKIE,
   TELEMETRY_EVENTS,
   consentLevel,
   cookiePermissions,
@@ -33,6 +34,8 @@ import {
 } from 'react';
 import type { ReactNode } from 'react';
 
+import { useCurrency } from '@/components/currency/currency-provider';
+import { useSession } from '@/components/session/session-provider';
 import {
   TELEMETRY_ENDPOINT,
   TELEMETRY_SESSION_KEY,
@@ -93,24 +96,22 @@ function randomSessionId(): string {
  * log, which keeps the evidence; the cookie is what this device obeys.
  */
 export function TelemetryProvider({
-  initialCookie,
   texts,
-  signedIn,
-  currency,
   locales,
   children,
 }: {
-  /** The `ota_consent` cookie as the server read it. */
-  initialCookie: string | null;
   texts: CookieTexts;
-  signedIn: boolean;
-  currency: string;
   locales: readonly string[];
   children: ReactNode;
 }) {
   const locale = useLocale();
   const pathname = usePathname();
-  const [choice, setChoice] = useState(() => parseCookieChoice(initialCookie));
+  const { signedIn } = useSession();
+  const { codeNow } = useCurrency();
+  // The server's HTML is the same for every visitor: the choice is read from
+  // the cookie once in the browser (`docs/cacheable-pages-plan.md` P5a).
+  const [choice, setChoice] = useState<CookieChoice | null>(null);
+  const [loaded, setLoaded] = useState(false);
   const versions = useMemo(() => textVersions(texts), [texts]);
   const permissions = useMemo(
     () => cookiePermissions(choice, versions),
@@ -200,7 +201,7 @@ export function TelemetryProvider({
         app: device === 'phone' ? 'mobile_web' : 'web',
         screen: screenForPath(window.location.pathname, locales),
         locale,
-        currency,
+        currency: codeNow(),
         device_type: device,
         viewport: viewportFor(width),
         network: networkFor(navigator.onLine, connection?.effectiveType),
@@ -219,7 +220,7 @@ export function TelemetryProvider({
         timer.current = setTimeout(() => flush(), FLUSH_DELAY_MS);
       }
     },
-    [currency, flush, locale, locales, sessionId],
+    [codeNow, flush, locale, locales, sessionId],
   );
 
   const pageView = useCallback(() => {
@@ -243,6 +244,30 @@ export function TelemetryProvider({
     viewCounted.current = level.current !== 'essential';
     track('page_view', params);
   }, [hasSession, track]);
+
+  // The device's choice, before the first page_view below reads the level.
+  useEffect(() => {
+    const prefix = `${CONSENT_COOKIE}=`;
+    const part = document.cookie
+      .split(';')
+      .map((entry) => entry.trim())
+      .find((entry) => entry.startsWith(prefix));
+    const saved = parseCookieChoice(part?.slice(prefix.length));
+    level.current = consentLevel(cookiePermissions(saved, versions));
+    setChoice(saved);
+    setLoaded(true);
+  }, [versions]);
+
+  // The top-of-page script's mark follows the choice, so the banner's CSS gate agrees.
+  const bannerDue = needsCookieChoice(choice, versions);
+  useEffect(() => {
+    if (!loaded) return;
+    if (bannerDue) {
+      document.documentElement.setAttribute('data-consent', 'needed');
+    } else {
+      document.documentElement.removeAttribute('data-consent');
+    }
+  }, [loaded, bannerDue]);
 
   // A locale switch remounts the [locale] layout: send what is queued first.
   useEffect(() => () => flush(true), [flush]);
@@ -435,7 +460,7 @@ export function TelemetryProvider({
 
   return (
     <TelemetryContext.Provider value={value}>
-      {needsCookieChoice(choice, versions) && !onSettingsPage ? <CookieBanner /> : null}
+      {bannerDue && !onSettingsPage ? <CookieBanner /> : null}
       {children}
     </TelemetryContext.Provider>
   );

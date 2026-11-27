@@ -45,13 +45,16 @@ export function ApproxPrice({
       })
     : t(display.lockAt === 'INVOICE' ? 'locksAtInvoice' : 'locksAtDeposit');
   return (
-    <span className={cn('text-caption text-muted', className)}>
+    <span data-price className={cn('text-caption text-muted', className)}>
       {plainSpaces(approx)} · {when}
     </span>
   );
 }
 
-/** A browsing price (C1a) in the visitor's display currency, for any parent. */
+/**
+ * A browsing price (C1a) in the visitor's display currency, for any parent;
+ * invisible while the browser is still picking the currency (`data-price`).
+ */
 export function BrowsingPrice({
   amount,
   currency,
@@ -61,7 +64,11 @@ export function BrowsingPrice({
 }) {
   const locale = useLocale();
   const display = useDisplayMoney();
-  return <>{plainSpaces(browsingPrice(amount, currency, display, locale))}</>;
+  return (
+    <span data-price>
+      {plainSpaces(browsingPrice(amount, currency, display, locale))}
+    </span>
+  );
 }
 
 /** "Prices set in EUR", shown only while another currency is displayed (DS-Handoff). */
@@ -98,11 +105,11 @@ export function PriceMessage({
   const locale = useLocale();
   const display = useDisplayMoney();
   return (
-    <>
+    <span data-price>
       {t(message, {
         ...values,
         [argument]: plainSpaces(browsingPrice(amount, currency, display, locale)),
       })}
-    </>
+    </span>
   );
 }

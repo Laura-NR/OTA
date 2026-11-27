@@ -1,11 +1,9 @@
 /**
- * The visitor's dismissed info and caution advisories (M7 D8): a per-browser
- * convenience, read by the server so a dismissed banner never flashes back.
- * Critical advisories are never dismissed; they are acknowledged.
+ * The ids in the dismissed-advisories cookie's value (comma-separated UUIDs;
+ * `DISMISSED_ADVISORIES_COOKIE` in `@ota/domain`, M7 D8): a per-browser
+ * convenience for info and caution advisories. Critical advisories are never
+ * dismissed; they are acknowledged.
  */
-export const DISMISSED_ADVISORIES_COOKIE = 'ota_advisories_dismissed';
-
-/** The ids in the cookie's value (comma-separated UUIDs). */
 export function parseDismissed(value: string | undefined): string[] {
   return (value ?? '')
     .split(',')

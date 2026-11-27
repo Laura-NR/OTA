@@ -31,11 +31,12 @@ function connectionHint(): ConnectionHint | null {
  * Low-bandwidth mode above the header (DS 05): while it is on, the strip says
  * so and turns it off; while it is off, a slow connection (under 200 kbps)
  * offers it once. The offer needs the browser, so it never renders on the
- * server.
+ * server; the "text only" strip does, shown by the `<html>` mode until the
+ * preferences are read (`docs/cacheable-pages-plan.md` P5a).
  */
 export function BandwidthStrip() {
   const t = useTranslations('display');
-  const { preferences, update } = useDisplayPreferences();
+  const { preferences, loaded, update } = useDisplayPreferences();
   const [slow, setSlow] = useState<ConnectionHint | null>(null);
 
   useEffect(() => {
@@ -43,7 +44,7 @@ export function BandwidthStrip() {
   }, []);
 
   const offer = offersLowBandwidthMode(preferences, slow);
-  if (!preferences.lowBandwidth && !offer) {
+  if (loaded && !preferences.lowBandwidth && !offer) {
     return null;
   }
 
@@ -51,7 +52,11 @@ export function BandwidthStrip() {
     <div
       role={offer ? 'region' : 'status'}
       aria-label={offer ? t('lowBandwidth') : undefined}
-      className="bg-neutral-900 text-neutral-0"
+      // Before the cookie is read (the server's HTML), the mode on <html> decides.
+      className={cn(
+        'bg-neutral-900 text-neutral-0',
+        !loaded && '[:root:not([data-bandwidth=low])_&]:hidden',
+      )}
     >
       <div className={cn(wrap, 'flex-wrap gap-x-4 gap-y-2 py-2 text-body-sm')}>
         <Icon name="info" className="shrink-0" />

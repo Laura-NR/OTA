@@ -2,14 +2,13 @@ import '@ota/ui/styles.css';
 
 import '../app/globals.css';
 
-import { CONSENT_COOKIE, DISPLAY_COOKIE, parseDisplayPreferences } from '@ota/domain';
+import { BASE_CURRENCY, DISPLAY_CURRENCY_REGIONS, prePaintScript } from '@ota/domain';
 import { SUPPORTED_LOCALES } from '@ota/i18n';
 import { legalContentSchema } from '@ota/schemas';
 import { themeCssVariables } from '@ota/theming';
 import { IconSprite } from '@ota/ui';
 import { NextIntlClientProvider } from 'next-intl';
 import { getMessages, getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
 import type { CSSProperties, ReactNode } from 'react';
 
 import { BottomNav } from '@/components/bottom-nav';
@@ -19,15 +18,15 @@ import { DisplayProvider } from '@/components/display/display-provider';
 import { OfflinePill } from '@/components/offline/offline-pill';
 import { ServiceWorkerRegistration } from '@/components/offline/service-worker';
 import { SiteFooter } from '@/components/site-footer';
+import { SessionProvider } from '@/components/session/session-provider';
 import { SiteHeader } from '@/components/site-header';
 import { SiteStrips } from '@/components/site-strips';
 import { TelemetryProvider } from '@/components/telemetry/telemetry-provider';
-import { getServerSession } from '@/lib/api';
 import { getPageContent } from '@/lib/content';
-import { getDisplayCurrency } from '@/lib/currency';
-import { displayAttributes } from '@/lib/display';
+import { getSharedMoney } from '@/lib/currency';
 import { fontVariables } from '@/lib/font';
 import { getFeatures } from '@/lib/features';
+import { textVersions } from '@/lib/telemetry';
 import { getTenantConfig } from '@/lib/tenant';
 
 /**
@@ -35,6 +34,12 @@ import { getTenantConfig } from '@/lib/tenant';
  * footer and providers around a page. The locale layout renders every page in
  * it, and the root `not-found.tsx` renders the 404 for an unmatched path in it,
  * so that 404 has the whole layout in the server's HTML.
+ *
+ * It reads nothing of the visitor's (`docs/cacheable-pages-plan.md` P3a–P5a):
+ * no cookie, no session. The top-of-page script marks `<html>` from the
+ * device's cookies before the first paint (display modes, the cookie banner,
+ * the session hint, a pending currency, dismissed advisories), and the
+ * providers read the rest in the browser.
  */
 export async function SiteDocument({
   locale,
@@ -50,27 +55,29 @@ export async function SiteDocument({
   const tokens = themeCssVariables(tenant) as CSSProperties;
   const messages = await getMessages();
   const nav = await getTranslations({ locale, namespace: 'nav' });
-  const signedIn = Boolean(await getServerSession());
-  const money = await getDisplayCurrency();
-  // Larger text and low-bandwidth mode are the device's (a cookie), so the
-  // page renders in them from its first byte.
-  const store = await cookies();
-  const display = parseDisplayPreferences(store.get(DISPLAY_COOKIE)?.value);
-  // The cookie choice (DS 04) is read here too, so the banner is in the
-  // first byte for a visitor who has not chosen, and never flashes otherwise.
+  const money = await getSharedMoney();
   const legal = await getPageContent('legal', legalContentSchema);
   const cookieTexts = {
     analytics: legal?.consents.COOKIES_ANALYTICS ?? null,
     marketing: legal?.consents.COOKIES_MARKETING ?? null,
   };
+  const prePaint = prePaintScript({
+    consent: textVersions(cookieTexts),
+    currencies: Object.fromEntries(
+      money.options.flatMap((option) =>
+        option.code === BASE_CURRENCY
+          ? []
+          : [[option.code, DISPLAY_CURRENCY_REGIONS[option.code]]],
+      ),
+    ),
+  });
 
   return (
-    <html
-      lang={locale}
-      style={tokens}
-      className={fontVariables}
-      {...displayAttributes(display)}
-    >
+    // The top-of-page script sets <html>'s data-* marks before React hydrates.
+    <html lang={locale} style={tokens} className={fontVariables} suppressHydrationWarning>
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: prePaint }} />
+      </head>
       {/* Below md the bottom nav is fixed; the body pads for it. */}
       <body className="flex min-h-screen flex-col pb-16 antialiased md:pb-0">
         {/* The first stop: past the strips and the header to the page (WCAG 2.4.1). */}
@@ -82,28 +89,24 @@ export async function SiteDocument({
         </a>
         <IconSprite />
         <NextIntlClientProvider messages={messages}>
-          <DisplayProvider initial={display}>
-            <CurrencyProvider initial={money}>
-              <TelemetryProvider
-                initialCookie={store.get(CONSENT_COOKIE)?.value ?? null}
-                texts={cookieTexts}
-                signedIn={signedIn}
-                currency={money.code}
-                locales={SUPPORTED_LOCALES}
-              >
-                <BandwidthStrip />
-                <SiteStrips events={features.culturalEventsBanner} signedIn={signedIn} />
-                <SiteHeader agencyName={tenant.branding.agencyName} signedIn={signedIn} />
-                <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
-                  {children}
-                </main>
-                <SiteFooter tenant={tenant} />
-                <BottomNav signedIn={signedIn} />
-                <OfflinePill />
-                <ServiceWorkerRegistration />
-              </TelemetryProvider>
-            </CurrencyProvider>
-          </DisplayProvider>
+          <SessionProvider>
+            <DisplayProvider>
+              <CurrencyProvider initial={money}>
+                <TelemetryProvider texts={cookieTexts} locales={SUPPORTED_LOCALES}>
+                  <BandwidthStrip />
+                  <SiteStrips events={features.culturalEventsBanner} />
+                  <SiteHeader agencyName={tenant.branding.agencyName} />
+                  <main id="main" tabIndex={-1} className="flex-1 focus:outline-none">
+                    {children}
+                  </main>
+                  <SiteFooter tenant={tenant} />
+                  <BottomNav />
+                  <OfflinePill />
+                  <ServiceWorkerRegistration />
+                </TelemetryProvider>
+              </CurrencyProvider>
+            </DisplayProvider>
+          </SessionProvider>
         </NextIntlClientProvider>
       </body>
     </html>

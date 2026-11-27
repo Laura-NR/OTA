@@ -14,7 +14,7 @@ import { SiteMenu } from './site-menu';
  * 11/14, which is not on the type scale; they use the 12/16 caption until the
  * design answers change request 02 (B2).
  */
-export function BottomNav({ signedIn }: { signedIn: boolean }) {
+export function BottomNav() {
   const pathname = usePathname();
   const t = useTranslations('nav');
 
@@ -45,7 +45,7 @@ export function BottomNav({ signedIn }: { signedIn: boolean }) {
           </Link>
         );
       })}
-      <SiteMenu signedIn={signedIn} variant="bottom" />
+      <SiteMenu variant="bottom" />
     </nav>
   );
 }

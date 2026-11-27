@@ -1,11 +1,18 @@
 'use client';
 
-import type { AdvisorySeverity } from '@ota/domain';
+import {
+  ADVISORY_ID_ATTRIBUTE,
+  DISMISSED_ADVISORIES_COOKIE,
+  type AdvisorySeverity,
+} from '@ota/domain';
+import type { AdvisoryAcknowledgementsDto } from '@ota/schemas';
 import { CrisisBanner, type CrisisSeverity } from '@ota/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
 
+import { useSession } from '@/components/session/session-provider';
 import { Link } from '@/i18n/navigation';
-import { DISMISSED_ADVISORIES_COOKIE, parseDismissed } from '@/lib/advisory-cookie';
+import { parseDismissed } from '@/lib/advisory-cookie';
 
 const TONE: Record<AdvisorySeverity, CrisisSeverity> = {
   INFO: 'info',
@@ -24,11 +31,15 @@ export interface BannerAdvisory {
   cta: string | null;
 }
 
-function remember(id: string) {
+function readDismissed(): string[] {
   const cookie = document.cookie
     .split('; ')
     .find((part) => part.startsWith(`${DISMISSED_ADVISORIES_COOKIE}=`));
-  const ids = new Set(parseDismissed(cookie?.split('=')[1]));
+  return parseDismissed(cookie?.split('=')[1]);
+}
+
+function remember(id: string) {
+  const ids = new Set(readDismissed());
   ids.add(id);
   document.cookie = `${DISMISSED_ADVISORIES_COOKIE}=${[...ids].join(',')}; path=/; max-age=${COOKIE_MAX_AGE}; samesite=lax`;
 }
@@ -37,18 +48,18 @@ function remember(id: string) {
  * The site banner from the active advisories (DS 03 crisis banner, M7): every
  * critical one, which a signed-in traveler acknowledges (recorded) and an
  * anonymous visitor collapses for this visit; then the most severe info or
- * caution the visitor has not dismissed. The server already left dismissed
- * ones out (the cookie), so nothing flashes back.
+ * caution the visitor has not dismissed; `fallback` (the conditions strip)
+ * when none is left. The server's HTML is the same for every visitor
+ * (`docs/cacheable-pages-plan.md` P5a, P6a): the top-of-page script hides a
+ * dismissed banner by its id before the first paint, and the dismissals and a
+ * signed-in traveler's acknowledgements are read here once in the browser.
  */
 export function AdvisoryBanner({
   advisories,
-  acknowledged,
-  signedIn,
   labels,
+  fallback,
 }: {
   advisories: readonly BannerAdvisory[];
-  acknowledged: readonly string[];
-  signedIn: boolean;
   labels: {
     label: string;
     dismiss: string;
@@ -56,51 +67,88 @@ export function AdvisoryBanner({
     reopen: string;
     details: string;
   };
+  fallback: ReactNode;
 }) {
+  const session = useSession();
+  const signedIn = session.confirmed && session.signedIn;
   const [dismissed, setDismissed] = useState<string[]>([]);
+  const [acknowledged, setAcknowledged] = useState<string[]>([]);
   const critical = advisories.filter((advisory) => advisory.severity === 'CRITICAL');
   const other = advisories.find(
     (advisory) => advisory.severity !== 'CRITICAL' && !dismissed.includes(advisory.id),
   );
   const shown = [...critical, ...(other ? [other] : [])];
 
+  useEffect(() => {
+    setDismissed(readDismissed());
+  }, []);
+
+  const hasCritical = critical.length > 0;
+  useEffect(() => {
+    if (!signedIn || !hasCritical) return;
+    let live = true;
+    fetch('/api/ota/me/advisories/acknowledgements', {
+      headers: { accept: 'application/json' },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: AdvisoryAcknowledgementsDto | null) => {
+        if (live && body) setAcknowledged(body.advisoryIds);
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [signedIn, hasCritical]);
+
+  if (shown.length === 0) {
+    return <>{fallback}</>;
+  }
+
   return (
     <>
       {shown.map((advisory) => (
-        <CrisisBanner
+        <div
           key={advisory.id}
-          severity={TONE[advisory.severity]}
-          label={labels.label}
-          title={advisory.headline}
-          className="static"
-          action={
-            <Link
-              href="/travel-info#advisories"
-              className="whitespace-nowrap font-semibold underline underline-offset-[3px]"
-            >
-              {advisory.cta ?? labels.details}
-            </Link>
-          }
-          acknowledgeLabel={labels.acknowledge}
-          reopenLabel={labels.reopen}
-          defaultAcknowledged={acknowledged.includes(advisory.id)}
-          onAcknowledge={
-            signedIn
-              ? () => {
-                  void fetch(`/api/ota/me/advisories/${advisory.id}/acknowledge`, {
-                    method: 'POST',
-                  });
-                }
-              : undefined
-          }
-          dismissLabel={labels.dismiss}
-          onDismiss={() => {
-            remember(advisory.id);
-            setDismissed((current) => [...current, advisory.id]);
-          }}
+          {...(advisory.severity === 'CRITICAL'
+            ? {}
+            : { [ADVISORY_ID_ATTRIBUTE]: advisory.id })}
         >
-          {advisory.body}
-        </CrisisBanner>
+          <CrisisBanner
+            // Acknowledgements arrive after the first render; a new key starts it in that state.
+            key={`${advisory.id}:${acknowledged.includes(advisory.id)}:${signedIn}`}
+            severity={TONE[advisory.severity]}
+            label={labels.label}
+            title={advisory.headline}
+            className="static"
+            action={
+              <Link
+                href="/travel-info#advisories"
+                className="whitespace-nowrap font-semibold underline underline-offset-[3px]"
+              >
+                {advisory.cta ?? labels.details}
+              </Link>
+            }
+            acknowledgeLabel={labels.acknowledge}
+            reopenLabel={labels.reopen}
+            defaultAcknowledged={acknowledged.includes(advisory.id)}
+            onAcknowledge={
+              signedIn
+                ? () => {
+                    void fetch(`/api/ota/me/advisories/${advisory.id}/acknowledge`, {
+                      method: 'POST',
+                    });
+                  }
+                : undefined
+            }
+            dismissLabel={labels.dismiss}
+            onDismiss={() => {
+              remember(advisory.id);
+              setDismissed((current) => [...current, advisory.id]);
+            }}
+          >
+            {advisory.body}
+          </CrisisBanner>
+        </div>
       ))}
     </>
   );

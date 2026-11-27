@@ -18,15 +18,12 @@ import { COMPACT_HEADER_LOCALES } from '@/lib/site-nav';
  * `lg`, where the six links leave no room for it); below `lg` a menu button
  * opens the drawer, and sign-in stays in the header from `md`. With larger
  * text, or in a locale whose labels are too long (`data-header="compact"`), the
- * drawer stays until `xl` and the specialist button is left out.
+ * drawer stays until `xl` and the specialist button is left out. Both "Sign
+ * in" and "Account" are in the HTML; `<html data-signed-in>` (the session
+ * hint, `docs/cacheable-pages-plan.md` P3a) shows one, so the header is the
+ * same for every visitor.
  */
-export async function SiteHeader({
-  agencyName,
-  signedIn,
-}: {
-  agencyName: string;
-  signedIn: boolean;
-}) {
+export async function SiteHeader({ agencyName }: { agencyName: string }) {
   const t = await getTranslations('nav');
   const compact = COMPACT_HEADER_LOCALES.has(await getLocale());
 
@@ -59,13 +56,22 @@ export async function SiteHeader({
               in the drawer (DS-Mobile-Patterns), from lg in the footer. */}
           <CurrencyMenu className="hidden md:block lg:hidden" />
           <Link
-            href={signedIn ? '/account' : '/login'}
+            href="/login"
             className={cn(
               buttonClassName({ variant: 'tertiary', size: 'sm' }),
-              'hidden md:inline-flex',
+              'hidden md:inline-flex md:[[data-signed-in]_&]:hidden',
             )}
           >
-            {signedIn ? t('account') : t('signIn')}
+            {t('signIn')}
+          </Link>
+          <Link
+            href="/account"
+            className={cn(
+              buttonClassName({ variant: 'tertiary', size: 'sm' }),
+              'hidden md:[[data-signed-in]_&]:inline-flex',
+            )}
+          >
+            {t('account')}
           </Link>
           <Link
             href="/support"
@@ -78,7 +84,6 @@ export async function SiteHeader({
           </Link>
           {/* Larger text or long labels: the menu drawer stands in for the nav until xl. */}
           <SiteMenu
-            signedIn={signedIn}
             variant="header"
             className="lg:hidden lg:[[data-text-size=large]_&]:inline-flex xl:[[data-text-size=large]_&]:hidden lg:group-data-[header=compact]/header:inline-flex xl:group-data-[header=compact]/header:hidden"
           />

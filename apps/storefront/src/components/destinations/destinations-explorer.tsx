@@ -579,7 +579,7 @@ export function DestinationsExplorer({
                       <span className="text-body-sm font-semibold text-default">
                         {destination.name}
                       </span>
-                      <span className="text-caption text-muted">
+                      <span data-price className="text-caption text-muted">
                         {t('packagesCount', { count: destination.packageCount })} ·{' '}
                         {destination.fromPrice
                           ? t('fromPrice', {
