@@ -94,13 +94,14 @@ test.describe('storefront content pages', () => {
     request,
   }) => {
     // The server's HTML, before any script runs: not Next's bare error document.
-    const response = await request.get(`${STOREFRONT_URL}/en/no-such-page/deeper`, {
-      headers: { cookie: 'ota_display=large-text' },
-    });
+    const response = await request.get(`${STOREFRONT_URL}/en/no-such-page/deeper`);
     expect(response.status()).toBe(404);
     const html = await response.text();
     expect(html).not.toContain('__next_error__');
-    expect(html).toMatch(/<html[^>]* lang="en"[^>]* data-text-size="large"/);
+    expect(html).toMatch(/<html[^>]* lang="en"/);
+    // The display modes come from the top-of-page script, as on every page
+    // (docs/cacheable-pages-plan.md P5a; storefront-shared-layout.spec.ts).
+    expect(html).toContain('ota_display');
     expect(html).toContain('This page took a wrong turn.');
     expect(html).toContain('id="main"');
   });
