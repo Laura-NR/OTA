@@ -12,6 +12,9 @@
  *   nothing; the browser confirms it with the API);
  * - `data-money="pending"`: the visitor's display currency is not EUR, so the
  *   server's EUR prices stay invisible until the browser has converted them;
+ * - `data-query="pending"`: the address carries a query (a list's filters, the
+ *   trips to compare), which the server rendered without, so what depends on
+ *   it stays invisible until the browser has applied it (P8a);
  * - a style hiding the info and caution advisories the visitor dismissed.
  *
  * The storefront inlines this function's source (`prePaint.toString()`), so it
@@ -24,6 +27,9 @@ export const SIGNED_IN_HINT_COOKIE = 'ota_signed_in';
 
 /** The visitor's dismissed info and caution advisories (M7 D8): comma-separated ids. */
 export const DISMISSED_ADVISORIES_COOKIE = 'ota_advisories_dismissed';
+
+/** Set on the page's root while the address's query waits for the browser (P8a). */
+export const QUERY_PENDING_ATTRIBUTE = 'data-query';
 
 /** The attribute an info or caution advisory's banner carries, for the dismissed style. */
 export const ADVISORY_ID_ATTRIBUTE = 'data-advisory-id';
@@ -38,6 +44,7 @@ export interface PrePaintOptions {
 /** The parts of `document` the function touches. */
 export interface PrePaintDocument {
   cookie: string;
+  location: { search: string };
   documentElement: { setAttribute(name: string, value: string): void };
   head: { appendChild(node: PrePaintStyle): unknown } | null;
   createElement(tag: 'style'): PrePaintStyle;
@@ -149,6 +156,9 @@ export function prePaint(
     }
   }
   if (money !== 'EUR') root.setAttribute('data-money', 'pending');
+
+  // A query the server rendered without (filters, compared trips).
+  if (doc.location.search.length > 1) root.setAttribute('data-query', 'pending');
 
   // Dismissed info and caution advisories stay hidden.
   const dismissed = read('ota_advisories_dismissed').split(',');

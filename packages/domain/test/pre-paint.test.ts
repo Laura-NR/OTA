@@ -6,6 +6,7 @@ import {
   DISMISSED_ADVISORIES_COOKIE,
   DISPLAY_COOKIE,
   DISPLAY_CURRENCY_REGIONS,
+  QUERY_PENDING_ATTRIBUTE,
   SIGNED_IN_HINT_COOKIE,
   displayAttributes,
   needsCookieChoice,
@@ -28,11 +29,13 @@ function paint(
   cookie: string,
   options: PrePaintOptions,
   languages: readonly string[] = [],
+  search = '',
 ): FakePage {
   const page: FakePage = { attributes: {}, styles: [] };
   prePaint(
     {
       cookie,
+      location: { search },
       documentElement: {
         setAttribute: (name, value) => {
           page.attributes[name] = value;
@@ -186,6 +189,17 @@ describe('prePaint: the page marks before the first paint (cacheable pages P3aâ€
     }
   });
 
+  it('holds back what depends on the query whenever the address carries one (P8a)', () => {
+    for (const search of ['?province=CU03', '?trips=a,b', '?q=x&sort=price-asc', '?x']) {
+      expect(paint('', options(), [], search).attributes, search).toEqual({
+        [QUERY_PENDING_ATTRIBUTE]: 'pending',
+      });
+    }
+    // location.search is "" without a query, and "?" alone is not one.
+    expect(paint('', options(), [], '').attributes).toEqual({});
+    expect(paint('', options(), [], '?').attributes).toEqual({});
+  });
+
   it('hides the dismissed advisories by id, and only well-formed ids', () => {
     const id = '0b9f3a52-5c3e-4a8e-9a43-3f3d5f1c2e10';
     const page = paint(
@@ -200,6 +214,7 @@ describe('prePaint: the page marks before the first paint (cacheable pages P3aâ€
     const page: FakePage = { attributes: {}, styles: [] };
     const document = {
       cookie: `${DISPLAY_COOKIE}=large-text; ${SIGNED_IN_HINT_COOKIE}=1`,
+      location: { search: '?province=CU03' },
       documentElement: {
         setAttribute: (name: string, value: string) => {
           page.attributes[name] = value;
@@ -214,6 +229,7 @@ describe('prePaint: the page marks before the first paint (cacheable pages P3aâ€
       'data-consent': 'needed',
       'data-signed-in': 'true',
       'data-money': 'pending',
+      'data-query': 'pending',
     });
   });
 
