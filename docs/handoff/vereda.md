@@ -143,8 +143,9 @@ layout reads nothing of the visitor's).
    the browser, P7a's fallbacks (a failed read throws; `getPackage` returning null would cache
    a 404), and the specs that expect a setting at once.
 2. Batch 3: the build check (fail when a P8 page is `ƒ`) and the measurement on the memcheck rig.
-3. Push `vereda` when the owner asks (done this session if the verify passed; check
-   `git log --oneline origin/vereda..vereda`).
+3. Push `vereda`: the owner asked for it at this session's end, but this shell has no GitHub
+   credentials (no `gh`, no credential helper), so 30 commits wait locally; check
+   `git log --oneline origin/vereda..vereda`.
 4. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
    the Cookies page (flag for the owner).
 5. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
