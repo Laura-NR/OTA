@@ -858,3 +858,12 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   spent on a page nobody sees. On `app.` the page is matched on the storefront's routes
   (`/`, the three `/app` pages, `/_next/*`, `/api/ota/worker-app/*`), so the APK link gets it
   too. The analytics host stays out (not picked; flagged).
+- 2026-11-27 — the owner's pick: cacheable public pages, planned first
+  (`docs/cacheable-pages-plan.md`), approved P1a–P8a. Batch 1 moves only the per-visitor reads
+  out of the shared layout (session, display and consent cookies, currency, dismissed and
+  acknowledged advisories) and leaves the shared reads (settings in force, rates, advisories)
+  uncached, so nothing changes in freshness yet; caching them, marking pages and the 60 s delay
+  that `feature-flags.spec.ts` would meet come in Batch 2. The top-of-page script is the domain's
+  `prePaint`, inlined from its own source rather than a second copy, and tested against the
+  rules it mirrors; the session hint is a device cookie the browser writes after the API
+  confirms a session, not the session cookie (which is HttpOnly).

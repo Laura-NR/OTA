@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-22
+- **Updated:** 2026-11-27
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -186,7 +186,10 @@ worker app's download page show it too while they restart). The storefront's cal
 to the API were all counted as one visitor, which signed travelers out at about 2 pages a
 second; they now carry each visitor's address (L1a). PDFs and the API are well within their
 limits. Still to do: the D24 run on the trial server (read that doc's §5 first), and a
-second storefront process if real traffic needs it (L2b).
+second storefront process if real traffic needs it (L2b). The larger fix, public pages served
+from a cache instead of rendered per visitor, is planned in `docs/cacheable-pages-plan.md`
+(approved 2026-11-27); its first batch (the shared layout no longer reads anything of the
+visitor's) is built, and nothing is cached yet.
 
 ## 5. Owner actions, step by step
 

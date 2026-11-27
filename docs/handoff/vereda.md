@@ -1,60 +1,105 @@
-# Handoff — vereda — updated 2026-11-23 16:00
+# Handoff — vereda — updated 2026-11-27 13:30
 
 ## Goal
 
-The owner's pick of 2026-11-23: the "back in a moment" page (Caddy's own 502) on the desk and
-`app.` hosts too, after the main site's of 2026-11-22.
+The owner's pick of 2026-11-27: cacheable public storefront pages. Plan
+`docs/cacheable-pages-plan.md`, approved P1a–P8a; this session built Batch 1 (the shared
+layout reads nothing of the visitor's).
 
 ## State
 
-- **Built, committed, not pushed** (`6a080bc` code, `5bf5812` docs; 22 commits ahead of
-  `origin/vereda`): no migration, no dependency, no `apps/` change.
-  - `deploy/caddy/Caddyfile`: snippet `(unavailable)` (arg = the site's `X-Frame-Options`)
-    serving `deploy/caddy/errors/unavailable.html` with the headers, `Retry-After: 10`,
-    `no-store`. Main site: every 502. Desk: every path but `/socket.io/*`. `app.`: only the
-    storefront's routes (`/`, `/app`, `/en/app`, `/fr/app`, `/_next/*`,
-    `/api/ota/worker-app/*`), plus `X-Robots-Tag`. API-bound routes keep the empty 502.
-  - `deploy/smoke.sh`: the pass message names the desk too.
-- Docs: memory-check doc, runbook "Storefront unreachable", known limitations, readiness §4,
-  decision log, ADR 0006 amendment 2026-11-23, design plan Phase 3 row.
+- **Committed, not pushed:** `0265978` plan, `e1231b0` domain (`prePaint`, `prePaintScript`,
+  `SIGNED_IN_HINT_COOKIE`, `DISMISSED_ADVISORIES_COOKIE`, `displayAttributes` moved in),
+  `9ec335f` i18n (the hint's Cookies-page row), `76ed201` storefront, `7afec27` e2e, `701a824`
+  fix (reading a trip's offline kit no longer creates `ota-kit-v1`); then the docs commit. No
+  migration, no dependency, no API change.
+- **Storefront:** `SiteDocument` has no `cookies()`, no session read and no per-visitor currency;
+  it inlines `prePaintScript` in `<head>` (`<html suppressHydrationWarning>`). New
+  `components/session/session-provider.tsx` (Better Auth `useSession`, hint cookie
+  `ota_signed_in`, `<html data-signed-in>`). The header renders both "Sign in" and "My account"
+  (CSS on the mark). `CurrencyProvider` resolves in the browser (`resolveDisplayCurrency` with
+  `navigator.languages`, `/api/ota/me` for the saved choice) and drops `data-money` in a layout
+  effect; `[data-price]` is invisible while pending (`globals.css`; price components, the
+  currency code, the custom-builder and event-request form roots, the destinations panel line).
+  `DisplayProvider`, `TelemetryProvider` (consent read in an effect before the first page_view;
+  currency via `codeNow()`) and `AdvisoryBanner` (dismissed from the cookie, acknowledgements
+  fetched; conditions strip as `fallback`) read in the browser; `Photo` and the bandwidth strip
+  render a CSS-decided version until `loaded`. `getSharedMoney` feeds the layout.
+- **Not yet (Batch 2):** every page still renders per request; the shared reads (tenant in
+  force, rates, advisories) are uncached and still carry the visitor's address; pages still
+  using `getDisplayCurrency`/`getServerSession` (package, event, compare, account…) are as
+  before.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-23): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
-  minimatch).
-- Rig `ota-unavail502` (removed): real `deploy/caddy` in `caddy:2.11.9-alpine`, stub upstreams
-  `storefront`/`desk`/`api`/`plausible` (Caddy `respond`), Caddy on 127.0.0.1:18443.
-  All up: every route reached the right stub with the site's headers. Desk + storefront down:
-  main site, every desk page (incl. `/api/ota/*`) and the six `app.` storefront routes → 502
-  + page (body = the file), HSTS, nosniff, `Retry-After`, `no-store`, the site's XFO
-  (`SAMEORIGIN` on the desk), `X-Robots-Tag` on `app.`; `/socket.io` and the phone's routes
-  still 200 from the API. API down: `/socket.io` and the four phone routes → empty 502 (as
-  before). Each upstream's own 502 passed through on all three hosts. Desk "up, not
-  listening" → page; `desk` pinned to 10.255.255.1 → page after 3.9 s (not 504); trial gate:
-  401 without credentials, page with them. `caddy fmt --diff` 0 changed lines, `caddy
-  validate` valid. Chromium at 390/1024/1280 on desk and `app.`: scroll 0, gutter 16 at 390,
-  44 px links, h1 28/40 px, axe WCAG 2.2 AA 0; "Try again" → 200 from the restored stub.
-- The main site's 503/busy route was not re-run (unchanged lines).
-- Full verify, no dev stack running at session start (nothing to stop): `pnpm lint`, `pnpm
-  format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `TURBO_FORCE=true pnpm test`
-  (31/31; api 603 + 74 skipped, auth 36, domain 705), `TURBO_FORCE=true pnpm build` (19/19),
-  all exit 0. Live: the 19 `test/*.integration.test.ts` files, 74/74.
-- `pnpm e2e` (seven projects, 1.8 h, machine at 0 GB free by the end): 205 passed, 3 skipped,
-  4 failed, all storefront and all seen in earlier long runs: `storefront-builder.spec.ts:65`
-  (URL), `storefront-keep-building.spec.ts:75` (element not found), `[ds07-375]`
-  `responsive.spec.ts:133` and `:141` (240 s timeouts). On a fresh stack (`.next` deleted):
-  the two default specs 2/2, `--project=ds07-375 e2e/responsive.spec.ts` 5 passed, 1 skipped.
-  No `apps/` code changed this session. Dev stack restarted afterwards with Task 0's settings.
+- `pnpm audit --prod` (2026-11-27): the 4 deferred advisories only.
+- Dev stack found running (owner's `pnpm dev`, not an e2e), stopped with `kill -INT` on turbo.
+- Unit: domain 716 (11 new in `test/pre-paint.test.ts`: equal to `displayAttributes`,
+  `needsCookieChoice`, `resolveDisplayCurrency` over the combinations; runs standalone from its
+  source); the built `dist` script also ran standalone in Node.
+- `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31;
+  api 603 + 74 skipped, domain 716, auth 36), `… build` (19/19; every storefront page still `ƒ`),
+  all exit 0. Live: the 19 `test/*.integration.test.ts`, 74/74.
+- New spec `e2e/storefront-shared-layout.spec.ts` 5/5 on the dev stack: the markup (scripts and
+  `?v=` stripped) of `/en/about`, `/en/packages`, `/en/travel-info` is identical for a new
+  visitor and a signed-in one with every device cookie; with Next's chunks refused the marks,
+  hidden prices, "My account" and the banner apply; prices convert to USD after hydration; a
+  new visitor gets the banner from the first paint; sign-out drops the hint.
+- Storefront-related specs on the old dev stack (all `storefront*`, advisories, display
+  currencies, accessibility, feature flags): 65 passed, 4 failed; `storefront-content:93`
+  (asserted the server's `data-text-size`, intended change, spec updated, passes);
+  `storefront.spec:6` passed on rerun (slow compile); the two cache-wait specs above.
+- Chromium at 390/1024/1280 on `/en/packages`, new and returning visitor, before and after
+  hydration: no sideways scroll; 18 px body with larger text; "My account" from the hint before
+  hydration, corrected to "Sign in" when the API found no session; the price hidden ("€240")
+  then visible "$263" (screenshots checked).
+- Full `pnpm e2e` on a fresh stack (seven projects, 1.7 h): 209 passed, 3 skipped, 5 failed.
+  Two were the change's: `storefront-offline.spec.ts:22` (fixed in `701a824`, below) and
+  `storefront-auth.spec.ts:8` (a client navigation that did not commit in 15 s late in the run;
+  passed 11/11 alone, five of them repeated on a fresh stack). Three were `responsive.spec.ts`
+  `goto` timeouts (`[ds07-375]` larger text, `[ds07-1440]` both); rerun alone on a fresh stack:
+  11 passed, 1 skipped (the documented dev-server stall, not the change).
+- Offline kit: `--repeat-each=5` reproduced the sign-out failure 1 in 5 (`caches.has` true after
+  sign-out). The new e2e "a trip page with nothing saved leaves no kit storage behind" failed
+  before the fix and passed after; the whole spec then 6/6 (`--repeat-each=3`). Storefront lint
+  and typecheck, prettier on both files: clean.
 
 ## Assumptions & unknowns
 
-- The analytics host (Plausible) still answers the empty 502 (not picked; flagged).
-- Caddy's bare 502 (API routes) carries `Server: Caddy` and no HSTS/nosniff, as before
-  (deferred `header` block not applied on errors); empty body, so left as is.
-- Both error pages show all three languages and no tenant data (unchanged).
+- Batch 2 must change `feature-flags.spec.ts` ("follow at once") when the settings read is cached.
+- The inline script is ~4.6 KB unminified per page; production minification was not measured.
+- Only Chromium was run; no screen reader.
 
 ## Traps
 
+- **`page.route` misses what a service worker fetches** (2026-11-27): the storefront registers
+  `public/sw.js`, so in a context that already loaded a page, blocking `_next/static/chunks`
+  did not stop hydration. Create such contexts with `serviceWorkers: 'block'`
+  (`e2e/storefront-shared-layout.spec.ts`).
+- **The suite's default cookies are `domain: 'localhost'`** (`playwright.config.ts`
+  storageState): `addCookies` with `url:` makes a second, host-only cookie of the same name that
+  the browser lists after it, so `ota_currency=USD` lost to the default EUR. Override with
+  `domain: 'localhost', path: '/'`.
+- **`prePaint` is inlined from its source** (`prePaint.toString()`): keep it free of outer
+  references and of syntax a bundler rewrites into helpers (spread, destructuring, `for…of`,
+  `?.`, `??`); vitest's esbuild prints double quotes, so a test on its source must accept both.
+- **A traveler's saved display currency outranks the cookie** (C4a): `traveler@example.test`
+  holds EUR, so a currency spec on that account sees EUR whatever the cookie says.
+- **Two cache-wait specs failed on the 3-day-old dev server, before and after Batch 1**
+  (`storefront-packages.spec.ts:261` departures, `storefront-display.spec.ts:156` photo): the
+  departures one failed with the Batch 1 changes stashed too, so it is the stack, not the
+  change; see Verified for the fresh-stack run.
+- **`caches.open` creates the cache it opens** (2026-11-27): `readOfflineKit` used it, so a trip
+  page whose kit card mounted just after sign-out (a click as the page hydrates; likelier now
+  the layout hydrates more) brought back the `ota-kit-v1` sign-out deleted. Read with
+  `caches.match(key, { cacheName })`. `readOfflineKits` still checks `caches.has` then opens (a
+  narrow race; it runs only offline and on the offline page), and `public/sw.js`
+  `refreshKitPage` opens the kit on every controlled HTML navigation, so an empty `ota-kit-v1`
+  can reappear after sign-out on the next full page load (no traveler data in it).
+- **Playwright leaves the dev servers of a single-spec run** and the next run reuses them hung
+  (dev-traps, 2026-11-12) — it cost two runs again this session (a non-empty Recv-Q on :3000 in
+  `ss -ltnp` is the sign). Between runs, kill the `ss -ltnp` listeners on 3000–3003 and the
+  `next dev` / `swc-node/register` / `turbo run dev` parents from `ps`, by PID.
 - **A stub upstream that fails to start looks like a passing test** (2026-11-23): a Caddy stub
   with `respond */x "body" 502` exits ("wrong argument count"; use `@own path */x` + `respond
   @own …`), and Caddy then answers its own 502, which an error-page check reads as success.
@@ -92,12 +137,17 @@ The owner's pick of 2026-11-23: the "back in a moment" page (Caddy's own 502) on
 
 ## Next
 
-1. The owner picks the next item (readiness §4). Candidates left: the Thresholds tab's
-   Spanish button at 390; cacheable public pages (plan doc first); the 502 page on the
-   analytics host; a second storefront process (L2b, after D24).
-2. D24 on the trial server once it exists (doc §5).
-3. Push `vereda` when the owner asks (`git log --oneline origin/vereda..vereda`).
-4. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
+1. Batch 2 (plan §3): cache the shared reads (60 s, no visitor headers), the browser's advisory
+   re-check (P6a), mark the P8 pages (`revalidate = 60` + `generateStaticParams` returning `[]`,
+   since a dynamic segment is otherwise rendered per request), move their per-visitor parts to
+   the browser, P7a's fallbacks (a failed read throws; `getPackage` returning null would cache
+   a 404), and the specs that expect a setting at once.
+2. Batch 3: the build check (fail when a P8 page is `ƒ`) and the measurement on the memcheck rig.
+3. Push `vereda` when the owner asks (done this session if the verify passed; check
+   `git log --oneline origin/vereda..vereda`).
+4. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
+   the Cookies page (flag for the owner).
+5. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
      worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
      offboardRefusals) and erasure its anonymizedAt, set only by SupplierRetentionService 30
@@ -132,7 +182,13 @@ The owner's pick of 2026-11-23: the "back in a moment" page (Caddy's own 502) on
      502; a new app. page route joins @download in its handle_errors): static brand-neutral pages in es/en/fr that load
      nothing from the site; deploy/ stays tenant-free, so a fork's words go in those files only
      if they suit every fork.>`
-
+   - `<2026-11-27: the storefront's shared layout (SiteDocument) reads nothing of the visitor's
+     (docs/cacheable-pages-plan.md): no cookies(), no session, no per-visitor currency. The
+     inline prePaintScript (@ota/domain device/pre-paint.ts) marks <html> before the first
+     paint (data-text-size/motion/bandwidth/contrast, data-consent="needed", data-signed-in
+     from the ota_signed_in hint, data-money="pending", a style hiding dismissed advisories);
+     the providers read the rest in the browser. A price in the display currency carries
+     data-price; a new device cookie the layout needs goes through prePaint and its tests.>`
 
 ## Decisions (append-only)
 
@@ -172,3 +228,20 @@ The owner's pick of 2026-11-23: the "back in a moment" page (Caddy's own 502) on
   502 (only programs read them; the worker app reads only the status; a worker's data costs
   money); `app.` matches the storefront's routes positively so the APK link gets the page. See
   `docs/decision-log.md`.
+- 2026-11-27 — the owner's pick: cacheable public pages, a plan first (P1a–P8a approved), and
+  Batch 1 this session. Split so Batch 1 changes no freshness: per-visitor reads to the browser
+  now, the shared reads cached with the pages in Batch 2 (the flags spec expects "at once").
+- 2026-11-27 — `prePaint` lives in the domain beside the rules it mirrors and is inlined from its
+  own source, so there is one copy and tests prove it agrees; the header renders both links
+  and CSS picks, so React never re-renders the label from a mismatch.
+- 2026-11-27 — the session hint is written only after Better Auth's session read answers, and
+  lives 7 days like the session cookie's Cookies-page row; it decides nothing.
+- 2026-11-27 — the Booking form needed no price gate (its amounts are payable EUR); the custom
+  builder and event-request form roots are gated whole, since their prices are computed inline.
+- 2026-11-27 — the departures spec's failure was checked against the pre-Batch-1 code (stash,
+  dev hot reload, rerun: it failed too), rather than assumed unrelated.
+
+- 2026-11-27 — the full e2e's offline-kit failure was reproduced (1 in 5) and traced before
+  fixing: a read that creates the cache, not a flaky spec. Fixed the reader only; the worker's
+  `refreshKitPage` and `readOfflineKits`' has-then-open are recorded, not changed (an empty
+  cache, and the worker change would need a `SHELL_CACHE` bump).

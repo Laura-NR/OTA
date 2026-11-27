@@ -9,6 +9,22 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **Cacheable pages, Batch 1 (2026-11-27, `docs/cacheable-pages-plan.md`):** nothing is cached
+  yet; the layout only stopped reading the visitor's cookies and session. Every page is still
+  rendered per request until Batch 2. A visitor whose currency is not EUR sees prices appear a
+  moment after the page (they are invisible until the scripts have run, not shown in EUR); on
+  a slow phone that is as long as the scripts take to load. A traveler whose account holds a
+  different currency than this device's cookie sees prices change once when the account
+  answers, and a payment or booking started before it answers records this device's currency
+  as the indicative one (charges are always EUR). The session hint can be stale for a moment
+  (a session that expired shows "My account" until the API answers). With scripts switched off
+  the device's display modes and the session hint do not apply (the inline script is a script);
+  the pages still render, in the default mode. The inline script is ~4.6 KB unminified on
+  every page. No browser but Chromium was run.
+- **An empty offline-kit store can come back after sign-out (2026-11-27):** sign-out deletes
+  `ota-kit-v1`, but `public/sw.js` `refreshKitPage` opens it (which creates it, empty) on the
+  next full page load the worker controls. No trip or document is in it; changing the worker
+  needs a `SHELL_CACHE` bump, so it was left. The page's own reader no longer creates it.
 - **Memory check (2026-11-22, `docs/production-memory-check.md`):** measured on the 8-core
   dev machine with the demo catalog (1 package, 2 events); the 4 vCPU server may clear fewer
   than ~16 pages a second, and a real catalog was not loaded. The soak ran 10 minutes, too

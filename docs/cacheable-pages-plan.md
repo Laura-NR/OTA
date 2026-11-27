@@ -1,7 +1,8 @@
 # Cacheable public pages: plan for review
 
 - **Date:** 2026-11-27
-- **Status:** Proposed. Nothing is built until the owner approves P1–P8.
+- **Status:** Approved 2026-11-27 by the owner, P1a–P8a as recommended. Batch 1 (the layout)
+  first.
 - **Reader:** the owner, who approves before anything is built. It changes how every public
   storefront page is rendered, so it is planned first (`docs/production-memory-check.md` §4,
   "Later, separately").
@@ -152,9 +153,15 @@ cached as "not found".
    amendment for the visual choices (invisible prices while choosing, the hidden filtered
    list), the handoff.
 
-**Size:** larger than recent items. Batch 1 (the layout and the top-of-page script) unlocks
-everything else and is the riskiest; batches 2–3 (the pages, the build check) follow; the
-measurement closes it. It may take two sessions.
+**Size:** larger than recent items, in three batches:
+- **Batch 1:** the layout without per-visitor reads (item 1 except the cached reads): the
+  top-of-page script, the session hint and the providers reading in the browser. Nothing is
+  cached yet, and the shared reads (settings in force, rates, advisories) stay as they are, so
+  freshness does not change.
+- **Batch 2:** the shared reads cached (60 s, without the visitor's address), the browser's
+  advisory re-check (P6a), the pages (item 2, with P7a), and the e2e specs that expect a
+  setting to show at once (`feature-flags.spec.ts`).
+- **Batch 3:** the build check (item 3) and the measurement (item 5). It may take two sessions.
 
 ## 4. Not in this batch
 
@@ -171,3 +178,23 @@ measurement closes it. It may take two sessions.
   waits for them, but specs that read text at once may need the usual `toPass()`.
 - **`next dev` does not cache**, so only the production build on the rig proves the cache. The
   build check (§3.3) keeps it proved between measurements.
+
+## 6. As built
+
+**Batch 1 (2026-11-27).** The shared layout (`SiteDocument`) reads no cookie, no header of the
+visitor's and no session: its markup is byte-identical for a new visitor and for a signed-in
+one carrying every device cookie (`e2e/storefront-shared-layout.spec.ts`).
+- **Domain:** `prePaint` and `prePaintScript` (`packages/domain/src/device/pre-paint.ts`), the
+  session hint and dismissed-advisories cookie names, and `displayAttributes` moved from the
+  storefront. Unit tests compare it with `parseDisplayPreferences`/`displayAttributes`,
+  `needsCookieChoice` and `resolveDisplayCurrency` over every combination tried, and run the
+  inlined source with nothing else in scope.
+- **Storefront:** the script in `<head>`; `SessionProvider` (Better Auth's `useSession`, the
+  hint cookie `ota_signed_in` and `<html data-signed-in>`); the header's two links shown by the
+  mark; `CurrencyProvider` picking the currency in the browser, with `[data-price]` invisible
+  while `<html data-money="pending">`; `DisplayProvider`, `TelemetryProvider` and the advisory
+  banner reading their cookies once mounted; `Photo` and the bandwidth strip safe before the
+  preferences are read; `getSharedMoney` for the layout; the Cookies page lists the hint (en,
+  es, fr).
+- **Not yet:** every page still renders per request (Batch 2), and the shared reads are still
+  uncached and carry the visitor's address.

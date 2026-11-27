@@ -2299,3 +2299,28 @@ itself is unchanged.
   on `app.`, set again in the error route.
 - **Only where a person reads it**: the routes Caddy sends straight to the API (the desk's live
   updates, the phone's calls) keep Caddy's empty 502.
+
+## Amendment, 2026-11-27: the storefront's shared layout, the same for every visitor
+
+The owner approved `docs/cacheable-pages-plan.md` (P1a–P8a); its Batch 1 moves what differs
+per visitor out of the layout's HTML, so a page can be cached for everyone later. There is no
+board for it; no token, migration or dependency was added. What a visitor sees is unchanged
+except where noted.
+
+- **Before the first paint**: a small inline script at the top of every page reads the device's
+  cookies and marks `<html>` (display modes, the cookie banner due, the session hint, a pending
+  currency, dismissed advisories). Larger text, reduced motion, high contrast and low bandwidth
+  apply from the first paint as before; the banner shows only to a visitor who has not chosen;
+  a dismissed advisory never shows.
+- **"Sign in" / "My account"**: both links are in the HTML and the session hint (a device cookie
+  holding "1", listed on the Cookies page) shows one, so the header does not change label after
+  load. A stale hint (an expired session) corrects itself once the API answers.
+- **Prices**: the HTML carries EUR. When the visitor's currency is another, prices keep their
+  space but are invisible until the browser has converted them (well under a second), so no
+  price is ever shown in the wrong currency; the currency menu's code and the custom-builder and
+  event-request forms (whose prices are computed inline) are held the same way. A traveler whose
+  account holds a different currency than this device's cookie sees prices change once when
+  the account answers.
+- **Low-bandwidth photos**: until the preferences are read, the HTML carries both the "Load
+  photo" button and a lazy image, and the mode on `<html>` shows one, so a hidden photo is
+  never downloaded.
