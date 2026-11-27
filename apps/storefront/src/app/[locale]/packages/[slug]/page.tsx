@@ -9,6 +9,7 @@ import { notFound } from 'next/navigation';
 import { AdvisoryNotice } from '@/components/advisory-notice';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { Photo } from '@/components/display/photo';
+import { BrowsingPrice, PriceMessage } from '@/components/currency/price';
 import { PackageBookingForm } from '@/components/package-booking-form';
 import { BookingModelPill, PackageCard } from '@/components/package-card';
 import { PackageActions, PackageTabs } from '@/components/packages/package-actions';
@@ -16,14 +17,19 @@ import { SectionHead } from '@/components/section-head';
 import { TrackEvent } from '@/components/telemetry/track-event';
 import { Link, permanentRedirect } from '@/i18n/navigation';
 import { advisoriesForProvinces, getActiveAdvisories } from '@/lib/advisories';
-import { getServerSession } from '@/lib/api';
 import { getPageContent } from '@/lib/content';
-import { getDisplayCurrency } from '@/lib/currency';
-import { browsingPrice } from '@/lib/display-money';
+import { pageLocale } from '@/lib/cached-page';
 import { buildProvinceViews, getGeography, provinceCode } from '@/lib/geography';
 import { getPackage, getPackages } from '@/lib/packages';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string; slug: string }[] {
+  return [];
+}
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
@@ -44,8 +50,9 @@ const LEVEL_BADGES: Record<1 | 2 | 3, BadgeVariant> = {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
+  await pageLocale(params);
   const pkg = await getPackage((await params).slug);
   return { title: pkg?.name };
 }
@@ -74,13 +81,13 @@ function departureDate(value: string, locale: string): string {
 export default async function PackageDetailPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }) {
+  await pageLocale(params);
   const { slug } = await params;
-  const [pkg, packages, session, places, locale, t, tc, nav, common] = await Promise.all([
+  const [pkg, packages, places, locale, t, tc, nav, common] = await Promise.all([
     getPackage(slug),
     getPackages(),
-    getServerSession(),
     getPageContent('destinations', destinationsContentSchema),
     getLocale(),
     getTranslations('packages'),
@@ -101,7 +108,6 @@ export default async function PackageDetailPage({
   );
   const tenant = getTenantConfig();
   const features = await getFeatures();
-  const money = await getDisplayCurrency();
   const instant = features.instantBooking;
   const builder = features.customItineraryBuilder;
   const provinces = packageProvinces(pkg);
@@ -225,16 +231,17 @@ export default async function PackageDetailPage({
                   >
                     <span className="font-medium text-default">{tier.name}</span>
                     <span className="text-body-sm text-secondary">
-                      {Number(tier.priceDelta) === 0
-                        ? t('detail.tiersBase')
-                        : t('detail.tierDelta', {
-                            delta: browsingPrice(
-                              tier.priceDelta,
-                              pkg.currency,
-                              money,
-                              locale,
-                            ),
-                          })}
+                      {Number(tier.priceDelta) === 0 ? (
+                        t('detail.tiersBase')
+                      ) : (
+                        <PriceMessage
+                          namespace="packages"
+                          message="detail.tierDelta"
+                          argument="delta"
+                          amount={tier.priceDelta}
+                          currency={pkg.currency}
+                        />
+                      )}
                     </span>
                   </li>
                 ))}
@@ -257,14 +264,12 @@ export default async function PackageDetailPage({
                     </span>
                     <span className="text-body-sm text-secondary">
                       {t('detail.departureSeats', { count: departure.capacity })} ·{' '}
-                      {t('detail.departureFrom', {
-                        price: browsingPrice(
-                          departure.price ?? pkg.basePrice,
-                          pkg.currency,
-                          money,
-                          locale,
-                        ),
-                      })}
+                      <PriceMessage
+                        namespace="packages"
+                        message="detail.departureFrom"
+                        amount={departure.price ?? pkg.basePrice}
+                        currency={pkg.currency}
+                      />
                     </span>
                   </li>
                 ))}
@@ -286,7 +291,7 @@ export default async function PackageDetailPage({
                     >
                       <span className="font-medium text-default">{extra.name}</span>
                       <span className="text-body-sm text-secondary">
-                        {browsingPrice(extra.price, pkg.currency, money, locale)} ·{' '}
+                        <BrowsingPrice amount={extra.price} currency={pkg.currency} /> ·{' '}
                         {extra.priceUnit === 'PER_PERSON'
                           ? t('detail.extraPerPerson')
                           : t('detail.extraPerBooking')}
@@ -514,8 +519,8 @@ export default async function PackageDetailPage({
         </div>
         <PackageBookingForm
           slug={pkg.slug}
-          signedIn={Boolean(session)}
-          price={browsingPrice(pkg.basePrice, pkg.currency, money, locale)}
+          amount={pkg.basePrice}
+          currency={pkg.currency}
           instant={instant}
           supportPhone={tenant.branding.supportPhone ?? null}
         />

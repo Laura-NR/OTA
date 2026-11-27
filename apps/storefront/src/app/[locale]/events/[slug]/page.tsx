@@ -1,10 +1,6 @@
 import { cubaProvinceName } from '@ota/domain';
 import { DEFAULT_LOCALE } from '@ota/i18n';
-import {
-  eventsPageContentSchema,
-  type EventLinkTargetsDto,
-  type MeProfileDto,
-} from '@ota/schemas';
+import { eventsPageContentSchema } from '@ota/schemas';
 import { Alert, Badge, buttonClassName, cn } from '@ota/ui';
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
@@ -13,24 +9,31 @@ import { notFound } from 'next/navigation';
 import { getTerms } from '@/lib/features';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { Photo } from '@/components/display/photo';
-import { EventRequestForm } from '@/components/events/event-request-form';
+import { PriceMessage } from '@/components/currency/price';
+import { EventRequestSection } from '@/components/events/event-request-section';
 import { Link } from '@/i18n/navigation';
-import { apiFetch, getServerSession } from '@/lib/api';
+import { pageLocale } from '@/lib/cached-page';
 import { getPageContent } from '@/lib/content';
-import { getDisplayCurrency } from '@/lib/currency';
 import { countryOptions } from '@/lib/countries';
-import { browsingPrice } from '@/lib/display-money';
 import { eventDateLine, nightLabel } from '@/lib/event-dates';
 import { eventBuilderHref, eventMediaUrl, getEvent } from '@/lib/events';
 import { plainSpaces } from '@/lib/format';
 import { getGeography, provinceName } from '@/lib/geography';
 import { getTenantConfig } from '@/lib/tenant';
 
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string; slug: string }[] {
+  return [];
+}
+
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
+  await pageLocale(params);
   const { slug } = await params;
   const event = await getEvent(slug);
   return { title: event?.name ?? 'Event' };
@@ -42,50 +45,34 @@ export async function generateMetadata({
  * seats; it points to the custom builder instead. The first photo is the
  * hero, and a room the desk holds at a casa shows as the board's line through
  * its last day (`docs/schema-m10-holds-photos.md` H1a, P1a); every builder
- * link opens with the event's dates and province (H3a).
+ * link opens with the event's dates and province (H3a). The page is the same
+ * for everyone (`docs/cacheable-pages-plan.md` P8a): the fee converts and the
+ * request form loads in the browser.
  */
 export default async function EventPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }) {
+  await pageLocale(params);
   const { slug } = await params;
   const event = await getEvent(slug);
   if (!event) {
     notFound();
   }
-  const [t, nav, locale, session, content] = await Promise.all([
+  const [t, nav, locale, content] = await Promise.all([
     getTranslations('events'),
     getTranslations('nav'),
     getLocale(),
-    getServerSession(),
     getPageContent('events', eventsPageContentSchema),
   ]);
   const tenant = getTenantConfig();
   const terms = await getTerms();
   const concierge = terms.concierge;
-  const fee = plainSpaces(
-    browsingPrice(
-      concierge.feePerSeat,
-      concierge.currency,
-      await getDisplayCurrency(),
-      locale,
-    ),
-  );
   const prefix = locale === DEFAULT_LOCALE ? '' : `/${locale}`;
   const signInHref = `/login?next=${encodeURIComponent(`${prefix}/events/${event.slug}`)}`;
   const takesRequests = event.access !== 'GUIDE_ONLY';
 
-  const [me, linkTargets] =
-    session && takesRequests
-      ? await Promise.all([
-          apiFetch<MeProfileDto>('/me').catch(() => null),
-          apiFetch<EventLinkTargetsDto>(
-            `/me/event-requests/link-targets?event=${encodeURIComponent(event.slug)}`,
-          ).catch(() => ({ bookings: [], customRequests: [] })),
-        ])
-      : [null, { bookings: [], customRequests: [] }];
-  const showForm = Boolean(takesRequests && session && me);
   const builderHref = eventBuilderHref(event);
   const [hero, ...gallery] = event.media;
   const afterOptions = (getGeography()?.provinces ?? [])
@@ -173,18 +160,24 @@ export default async function EventPage({
                 <div className="flex min-w-0 flex-col gap-0.5">
                   <p className="font-semibold text-default">{t(`steps.${key}.title`)}</p>
                   <p className="text-body-sm text-secondary">
-                    {t(`steps.${key}.text`, {
-                      hours: event.answerHours,
-                      fee,
-                      confirmBy: event.confirmBy
-                        ? plainSpaces(
-                            new Intl.DateTimeFormat(locale, {
-                              timeZone: 'UTC',
-                              dateStyle: 'long',
-                            }).format(new Date(event.confirmBy)),
-                          )
-                        : t('confirmByLater'),
-                    })}
+                    <PriceMessage
+                      namespace="events"
+                      message={`steps.${key}.text`}
+                      argument="fee"
+                      amount={concierge.feePerSeat}
+                      currency={concierge.currency}
+                      values={{
+                        hours: event.answerHours,
+                        confirmBy: event.confirmBy
+                          ? plainSpaces(
+                              new Intl.DateTimeFormat(locale, {
+                                timeZone: 'UTC',
+                                dateStyle: 'long',
+                              }).format(new Date(event.confirmBy)),
+                            )
+                          : t('confirmByLater'),
+                      }}
+                    />
                   </p>
                 </div>
               </li>
@@ -194,8 +187,14 @@ export default async function EventPage({
       </header>
 
       {/* The form lists the nights itself; the programme is for everyone else. */}
-      {event.nights.length > 0 && !showForm ? (
-        <section aria-labelledby="programme-title" className="flex flex-col gap-3">
+      {event.nights.length > 0 ? (
+        <section
+          aria-labelledby="programme-title"
+          className={cn(
+            'flex flex-col gap-3',
+            takesRequests && '[[data-signed-in]_&]:hidden',
+          )}
+        >
           <h2 id="programme-title" className="font-display text-h2-compact text-default">
             {t('programme')}
           </h2>
@@ -270,31 +269,20 @@ export default async function EventPage({
               {t('planTrip')}
             </Link>
           </>
-        ) : showForm && me ? (
-          <EventRequestForm
+        ) : (
+          <EventRequestSection
             event={event}
             maxSeats={concierge.maxSeats}
             feePerSeat={concierge.feePerSeat}
             currency={concierge.currency}
-            linkTargets={linkTargets}
             afterOptions={afterOptions}
-            needsPhone={!me.phone}
-            needsNationality={!me.nationality}
             countries={countryOptions(locale)}
-            email={me.email}
             arrivalAdvice={content?.arrivalAdvice ?? null}
             usNote={content?.usNote ?? null}
+            signInText={t('signInText')}
+            signInLabel={t('signIn')}
+            signInHref={signInHref}
           />
-        ) : (
-          <>
-            <p className="max-w-prose text-body text-secondary">{t('signInText')}</p>
-            <Link
-              href={signInHref}
-              className={cn(buttonClassName({ variant: 'primary' }), 'self-start')}
-            >
-              {t('signIn')}
-            </Link>
-          </>
         )}
       </section>
 

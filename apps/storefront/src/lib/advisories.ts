@@ -6,31 +6,30 @@ import {
 } from '@ota/domain';
 import type { PublicAdvisoryDto } from '@ota/schemas';
 
-import { apiBaseUrl, visitorHeaders } from './api';
+import { sharedRead } from './api';
 import { plainSpaces } from './format';
 
-async function publicFetch(path: string): Promise<PublicAdvisoryDto[]> {
-  const visitor = await visitorHeaders();
-  try {
-    const response = await fetch(`${apiBaseUrl()}${path}`, {
-      headers: { accept: 'application/json', ...visitor },
-      cache: 'no-store',
-    });
-    return response.ok ? ((await response.json()) as PublicAdvisoryDto[]) : [];
-  } catch {
-    // The banner and notices are never worth failing a page for.
-    return [];
-  }
-}
-
-/** The advisories in force, in the visitor's language, most severe first (M7). */
+/**
+ * The advisories in force, in the visitor's language, most severe first (M7).
+ * Kept 60 s like every shared read; a failed read throws (P7a), so a page
+ * never keeps "no advisories" for everyone because the API was down. The
+ * browser asks again on every page load for the banner (P6a).
+ */
 export async function getActiveAdvisories(locale: string): Promise<PublicAdvisoryDto[]> {
-  return publicFetch(`/advisories/active?locale=${encodeURIComponent(locale)}`);
+  return (
+    (await sharedRead<PublicAdvisoryDto[]>(
+      `/advisories/active?locale=${encodeURIComponent(locale)}`,
+    )) ?? []
+  );
 }
 
 /** Ended advisories for the Current Conditions history. */
 export async function getAdvisoryHistory(locale: string): Promise<PublicAdvisoryDto[]> {
-  return publicFetch(`/advisories/history?locale=${encodeURIComponent(locale)}`);
+  return (
+    (await sharedRead<PublicAdvisoryDto[]>(
+      `/advisories/history?locale=${encodeURIComponent(locale)}`,
+    )) ?? []
+  );
 }
 
 /**

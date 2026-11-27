@@ -66,6 +66,8 @@ interface TelemetryContextValue {
     sendNow?: boolean,
   ) => void;
   choice: CookieChoice | null;
+  /** Whether `choice` has been read from the device yet (it is null before). */
+  choiceLoaded: boolean;
   permissions: CookiePermissions;
   texts: CookieTexts;
   save: (selection: CookieSelection, source: ConsentSource) => void;
@@ -453,8 +455,8 @@ export function TelemetryProvider({
   );
 
   const value = useMemo(
-    () => ({ track, choice, permissions, texts, save }),
-    [track, choice, permissions, texts, save],
+    () => ({ track, choice, choiceLoaded: loaded, permissions, texts, save }),
+    [track, choice, loaded, permissions, texts, save],
   );
   const onSettingsPage = screenForPath(pathname, locales) === 'CookieSettings';
 

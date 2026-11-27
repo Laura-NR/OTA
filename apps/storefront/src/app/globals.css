@@ -38,6 +38,16 @@ html[data-money='pending'] [data-price] {
 }
 
 /*
+ * A public page is rendered without the address's query (P8a). While the
+ * top-of-page script has seen one, what depends on it (a filtered list, the
+ * compared trips) keeps its space but stays invisible until the browser has
+ * applied the query.
+ */
+html[data-query='pending'] [data-url-state] {
+  visibility: hidden;
+}
+
+/*
  * Reduce motion (Account board): the same override the system setting gets in
  * `@ota/ui/styles.css`, for readers who set it here instead.
  */

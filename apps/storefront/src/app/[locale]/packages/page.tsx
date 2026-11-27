@@ -6,12 +6,24 @@ import { Breadcrumb } from '@/components/breadcrumb';
 import { PageIntro } from '@/components/content/page-intro';
 import { PackagesBrowser } from '@/components/packages/packages-browser';
 import { getPageContent } from '@/lib/content';
-import { parsePackageQuery } from '@/lib/package-query';
 import { getPackages } from '@/lib/packages';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('nav');
   return { title: t('packages') };
 }
@@ -19,17 +31,18 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Packages (Packages / M-Packages boards): the live curated catalogue with
  * filters, sort and the compare tray. Home's search and the Destinations
- * panel land here with their filters in the URL (`?q=`, `?province=`).
+ * panel land here with their filters in the URL (`?q=`, `?province=`), which
+ * the browser applies: the page is the same for everyone (P8a).
  */
 export default async function PackagesPage({
-  searchParams,
+  params,
 }: {
-  searchParams: Promise<Record<string, string | string[] | undefined>>;
+  params: Promise<{ locale: string }>;
 }) {
+  await pageLocale(params);
   const tenant = getTenantConfig();
   const features = await getFeatures();
-  const [params, content, packages, t, nav] = await Promise.all([
-    searchParams,
+  const [content, packages, t, nav] = await Promise.all([
     getPageContent('packages', packagesContentSchema),
     getPackages(),
     getTranslations('packages'),
@@ -53,7 +66,6 @@ export default async function PackagesPage({
       ) : (
         <PackagesBrowser
           packages={packages}
-          initial={parsePackageQuery(params)}
           instant={features.instantBooking}
           custom={features.customItineraryBuilder ? (content?.custom ?? null) : null}
         />

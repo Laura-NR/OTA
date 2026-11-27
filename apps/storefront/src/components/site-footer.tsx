@@ -10,7 +10,7 @@ import { Link } from '@/i18n/navigation';
 import { brand } from '@/lib/brand';
 import { TOUCH_ROW } from '@/lib/button';
 import { getPageContent } from '@/lib/content';
-import { getFeatures } from '@/lib/features';
+import { getSiteFeatures } from '@/lib/features';
 import { getGeography } from '@/lib/geography';
 
 type Href = ComponentProps<typeof Link>['href'];
@@ -67,7 +67,7 @@ export async function SiteFooter({ tenant }: { tenant: TenantConfig }) {
   const t = await getTranslations('footer');
   const nav = await getTranslations('nav');
   const content = await getTranslations('content');
-  const features = await getFeatures();
+  const features = await getSiteFeatures();
   const tagline = content.has('footer.tagline') ? content('footer.tagline') : null;
   const { whatsappNumber, supportEmail } = tenant.branding;
   const geography = getGeography();

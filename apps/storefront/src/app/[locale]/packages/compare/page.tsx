@@ -2,27 +2,39 @@ import { packageProvinces } from '@ota/domain';
 import { packagesContentSchema, type PackageDto } from '@ota/schemas';
 import { buttonClassName, cn } from '@ota/ui';
 import type { Metadata } from 'next';
-import { getLocale, getTranslations } from 'next-intl/server';
+import { getTranslations } from 'next-intl/server';
+import { Suspense } from 'react';
 
 import { Breadcrumb } from '@/components/breadcrumb';
 import { packageMediaId } from '@/components/package-card';
-import { TrackEvent } from '@/components/telemetry/track-event';
 import {
-  CompareFromSelection,
-  CompareView,
-  type CompareRow,
+  CompareFromQuery,
+  PRICE_ROW,
+  type CompareRowLabel,
+  type CompareTrip,
 } from '@/components/packages/compare-view';
 import { Link } from '@/i18n/navigation';
 import { WRAPPING_BUTTON } from '@/lib/button';
+import { pageLocale } from '@/lib/cached-page';
 import { MAX_COMPARE } from '@/lib/compare-limits';
 import { getPageContent } from '@/lib/content';
-import { getDisplayCurrency } from '@/lib/currency';
-import { browsingPrice } from '@/lib/display-money';
 import { getPackages } from '@/lib/packages';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('compare');
   return { title: t('title') };
 }
@@ -32,30 +44,24 @@ export async function generateMetadata(): Promise<Metadata> {
  * in order), side by side on the facts the catalogue has today: booking model,
  * length, provinces, stays, transport, experiences and price. The board's
  * group size, meals, pace, reviews and policy rows wait for the package model
- * (M1) and are not drawn.
+ * (M1) and are not drawn. The page is the same for everyone (P8a): it carries
+ * every published trip's column and the browser picks the ones in the address.
  */
 export default async function ComparePage({
-  searchParams,
+  params,
 }: {
-  searchParams: Promise<{ trips?: string }>;
+  params: Promise<{ locale: string }>;
 }) {
+  await pageLocale(params);
   const tenant = getTenantConfig();
   const features = await getFeatures();
-  const locale = await getLocale();
-  const money = await getDisplayCurrency();
-  const [{ trips: wanted = '' }, packages, content, t, tp, nav] = await Promise.all([
-    searchParams,
+  const [packages, content, t, tp, nav] = await Promise.all([
     getPackages(),
     getPageContent('packages', packagesContentSchema),
     getTranslations('compare'),
     getTranslations('packages'),
     getTranslations('nav'),
   ]);
-  const trips = wanted
-    .split(',')
-    .map((slug) => packages.find((pkg) => pkg.slug === slug))
-    .filter((pkg): pkg is PackageDto => Boolean(pkg))
-    .slice(0, MAX_COMPARE);
   const builder = features.customItineraryBuilder;
   const whatsapp = tenant.branding.whatsappNumber;
 
@@ -72,56 +78,45 @@ export default async function ComparePage({
           .map((service) => service.itemName),
       ),
     ].join(' · ') || '—';
-  const rows: CompareRow[] = [
-    {
-      key: 'booking',
-      label: t('rows.booking'),
-      values: trips.map(() =>
-        features.instantBooking ? tp('instantPill') : tp('requestPill'),
-      ),
-    },
-    {
-      key: 'duration',
-      label: t('rows.duration'),
-      values: trips.map((pkg) => length(pkg.durationDays)),
-    },
-    {
-      key: 'where',
-      label: t('rows.where'),
-      values: trips.map((pkg) => packageProvinces(pkg).join(' · ') || '—'),
-    },
-    {
-      key: 'sleep',
-      label: t('rows.sleep'),
-      values: trips.map((pkg) => services(pkg, 'ACCOMMODATION')),
-    },
-    {
-      key: 'transport',
-      label: t('rows.transport'),
-      values: trips.map((pkg) => services(pkg, 'TRANSPORT')),
-    },
-    {
-      key: 'experiences',
-      label: t('rows.experiences'),
-      values: trips.map((pkg) => services(pkg, 'EXPERIENCE')),
-    },
-    {
-      key: 'price',
-      label: t('rows.price'),
-      values: trips.map((pkg) =>
-        t('from', { price: browsingPrice(pkg.basePrice, pkg.currency, money, locale) }),
-      ),
-    },
+  const rows: CompareRowLabel[] = [
+    { key: 'booking', label: t('rows.booking') },
+    { key: 'duration', label: t('rows.duration') },
+    { key: 'where', label: t('rows.where') },
+    { key: 'sleep', label: t('rows.sleep') },
+    { key: 'transport', label: t('rows.transport') },
+    { key: 'experiences', label: t('rows.experiences') },
+    { key: PRICE_ROW, label: t('rows.price') },
   ];
+  const catalogue: CompareTrip[] = packages.map((pkg) => ({
+    slug: pkg.slug,
+    name: pkg.name,
+    length: length(pkg.durationDays),
+    amount: pkg.basePrice,
+    currency: pkg.currency,
+    mediaId: packageMediaId(pkg),
+    values: {
+      booking: features.instantBooking ? tp('instantPill') : tp('requestPill'),
+      duration: length(pkg.durationDays),
+      where: packageProvinces(pkg).join(' · ') || '—',
+      sleep: services(pkg, 'ACCOMMODATION'),
+      transport: services(pkg, 'TRANSPORT'),
+      experiences: services(pkg, 'EXPERIENCE'),
+    },
+  }));
+  const empty = (
+    <>
+      <h2 className="text-h4 text-default">{t('emptyTitle')}</h2>
+      <p className="max-w-prose text-body text-secondary">
+        {t('emptyText', { min: 2, max: MAX_COMPARE })}
+      </p>
+      <Link href="/packages" className={buttonClassName()}>
+        {t('browse')}
+      </Link>
+    </>
+  );
 
   return (
     <div className="mx-auto flex w-full max-w-container flex-col gap-8 px-6 py-8 md:px-8 lg:px-10">
-      {trips.length > 0 ? (
-        <TrackEvent
-          event="compare_viewed"
-          params={{ package_ids: trips.map((pkg) => pkg.slug), count: trips.length }}
-        />
-      ) : null}
       <Breadcrumb
         label={tp('breadcrumb')}
         items={[
@@ -135,29 +130,19 @@ export default async function ComparePage({
         <p className="max-w-prose text-body-lg text-secondary">{t('lede')}</p>
       </header>
 
-      {trips.length === 0 ? (
-        <div className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8">
-          {wanted ? null : <CompareFromSelection />}
-          <h2 className="text-h4 text-default">{t('emptyTitle')}</h2>
-          <p className="max-w-prose text-body text-secondary">
-            {t('emptyText', { min: 2, max: MAX_COMPARE })}
-          </p>
-          <Link href="/packages" className={buttonClassName()}>
-            {t('browse')}
-          </Link>
-        </div>
-      ) : (
-        <CompareView
-          trips={trips.map((pkg) => ({
-            slug: pkg.slug,
-            name: pkg.name,
-            length: length(pkg.durationDays),
-            price: browsingPrice(pkg.basePrice, pkg.currency, money, locale),
-            mediaId: packageMediaId(pkg),
-          }))}
-          rows={rows}
-        />
-      )}
+      {/* Until the browser has the address, the empty state (held back when the address names trips). */}
+      <Suspense
+        fallback={
+          <div
+            data-url-state
+            className="flex flex-col items-start gap-3 rounded-lg border border-dashed p-8"
+          >
+            {empty}
+          </div>
+        }
+      >
+        <CompareFromQuery catalogue={catalogue} rows={rows} empty={empty} />
+      </Suspense>
 
       {content?.compare && (whatsapp || builder) ? (
         <section className="flex flex-col items-start gap-3 rounded-lg border bg-surface p-6">

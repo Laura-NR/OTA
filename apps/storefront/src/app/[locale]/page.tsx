@@ -18,6 +18,14 @@ import { buildDestinationViews, getGeography } from '@/lib/geography';
 import { getPackages } from '@/lib/packages';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
@@ -42,7 +50,12 @@ const STAT_TONES: Record<HomeContent['why']['stats'][number]['tone'], string> = 
  * board's reviews are sample testimonials and are left out until real,
  * consented reviews can be shown.
  */
-export default async function HomePage() {
+export default async function HomePage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const tenant = getTenantConfig();
   const features = await getFeatures();
   const locale = await getLocale();

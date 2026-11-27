@@ -10,7 +10,7 @@ import {
 import { Badge, Button, buttonClassName, cn, Icon } from '@ota/ui';
 import type { BadgeVariant } from '@ota/ui';
 import { useFormatter, useLocale, useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 
 import { useDisplayMoney } from '@/components/currency/currency-provider';
 import { useTelemetry } from '@/components/telemetry/telemetry-provider';
@@ -18,6 +18,7 @@ import { Link } from '@/i18n/navigation';
 import { browsingPrice } from '@/lib/display-money';
 import { plainSpaces } from '@/lib/format';
 import type { DestinationView, ProvinceView } from '@/lib/geography';
+import { queryApplied } from '@/lib/url-query';
 
 import { DestinationCard } from './destination-card';
 import { ProvinceMap, type MapLayer } from './province-map';
@@ -79,7 +80,6 @@ export function DestinationsExplorer({
   themes,
   updated,
   conditionsNote,
-  initialProvince,
 }: {
   map: boolean;
   provinces: readonly ProvinceView[];
@@ -89,17 +89,29 @@ export function DestinationsExplorer({
   updated: string;
   /** The tenant's "Cuba right now" line for the conditions layer. */
   conditionsNote: string | null;
-  initialProvince: string | null;
 }) {
   const t = useTranslations('destinations');
   const format = useFormatter();
   const locale = useLocale();
   const display = useDisplayMoney();
   const [layer, setLayer] = useState<MapLayer>('coverage');
-  const [selected, setSelected] = useState<string | null>(initialProvince);
+  const [selected, setSelected] = useState<string | null>(null);
   const [theme, setTheme] = useState('all');
   const [route, setRoute] = useState<string[]>([]);
   const { track } = useTelemetry();
+
+  // `?province=` (a code, or a name as the old catalogue URLs carry) opens that
+  // province's panel. The page is the same for everyone (P8a), so the browser
+  // reads it, before the first paint.
+  useLayoutEffect(() => {
+    const wanted = new URLSearchParams(window.location.search).get('province');
+    const match = wanted
+      ? provinces.find((province) => province.code === wanted || province.name === wanted)
+      : undefined;
+    if (match) setSelected(match.code);
+    queryApplied();
+    // Only the address the page opened with; a pick after that is the visitor's.
+  }, []);
 
   const byCode = new Map(provinces.map((province) => [province.code, province]));
   const updatedLabel = format.dateTime(new Date(`${updated}T12:00:00Z`), {
@@ -235,7 +247,7 @@ export function DestinationsExplorer({
   };
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-url-state className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div
           role="group"

@@ -5,7 +5,7 @@ import {
   DISMISSED_ADVISORIES_COOKIE,
   type AdvisorySeverity,
 } from '@ota/domain';
-import type { AdvisoryAcknowledgementsDto } from '@ota/schemas';
+import { publicAdvisorySchema, type AdvisoryAcknowledgementsDto } from '@ota/schemas';
 import { CrisisBanner, type CrisisSeverity } from '@ota/ui';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -13,6 +13,7 @@ import type { ReactNode } from 'react';
 import { useSession } from '@/components/session/session-provider';
 import { Link } from '@/i18n/navigation';
 import { parseDismissed } from '@/lib/advisory-cookie';
+import { bannerAdvisories, type BannerAdvisory } from '@/lib/banner-advisories';
 
 const TONE: Record<AdvisorySeverity, CrisisSeverity> = {
   INFO: 'info',
@@ -22,14 +23,6 @@ const TONE: Record<AdvisorySeverity, CrisisSeverity> = {
 
 /** Half a year: longer than any advisory's window is expected to run. */
 const COOKIE_MAX_AGE = 60 * 60 * 24 * 180;
-
-export interface BannerAdvisory {
-  id: string;
-  severity: AdvisorySeverity;
-  headline: string;
-  body: string;
-  cta: string | null;
-}
 
 function readDismissed(): string[] {
   const cookie = document.cookie
@@ -53,13 +46,17 @@ function remember(id: string) {
  * (`docs/cacheable-pages-plan.md` P5a, P6a): the top-of-page script hides a
  * dismissed banner by its id before the first paint, and the dismissals and a
  * signed-in traveler's acknowledgements are read here once in the browser.
+ * The page may be up to 60 s old, so the advisories in force are asked for
+ * again on every page load and replace the page's (P6a).
  */
 export function AdvisoryBanner({
-  advisories,
+  advisories: initial,
+  locale,
   labels,
   fallback,
 }: {
   advisories: readonly BannerAdvisory[];
+  locale: string;
   labels: {
     label: string;
     dismiss: string;
@@ -71,6 +68,7 @@ export function AdvisoryBanner({
 }) {
   const session = useSession();
   const signedIn = session.confirmed && session.signedIn;
+  const [advisories, setAdvisories] = useState<readonly BannerAdvisory[]>(initial);
   const [dismissed, setDismissed] = useState<string[]>([]);
   const [acknowledged, setAcknowledged] = useState<string[]>([]);
   const critical = advisories.filter((advisory) => advisory.severity === 'CRITICAL');
@@ -82,6 +80,23 @@ export function AdvisoryBanner({
   useEffect(() => {
     setDismissed(readDismissed());
   }, []);
+
+  useEffect(() => {
+    let live = true;
+    fetch(`/api/ota/advisories/active?locale=${encodeURIComponent(locale)}`, {
+      headers: { accept: 'application/json' },
+    })
+      .then((response) => (response.ok ? response.json() : null))
+      .then((body: unknown) => {
+        const parsed = publicAdvisorySchema.array().safeParse(body);
+        // A failed check keeps the page's list: it is at most 60 s old.
+        if (live && parsed.success) setAdvisories(bannerAdvisories(parsed.data));
+      })
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [locale]);
 
   const hasCritical = critical.length > 0;
   useEffect(() => {

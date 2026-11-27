@@ -8,16 +8,24 @@ import { PageIntro } from '@/components/content/page-intro';
 import { DestinationsExplorer } from '@/components/destinations/destinations-explorer';
 import { getPageContent } from '@/lib/content';
 import { getFeatures } from '@/lib/features';
-import {
-  buildDestinationViews,
-  buildProvinceViews,
-  getGeography,
-  provinceCode,
-} from '@/lib/geography';
+import { buildDestinationViews, buildProvinceViews, getGeography } from '@/lib/geography';
 import { getPackages } from '@/lib/packages';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('nav');
   return { title: t('destinations') };
 }
@@ -25,25 +33,24 @@ export async function generateMetadata(): Promise<Metadata> {
 /**
  * Destinations (Destinations / M-Destinations boards), drawn from the tenant's
  * destination data and words, with each destination's trips and lowest price
- * from the live package catalogue. `?province=` (a code, or a name as the old
- * catalogue URLs carry) opens that province's panel.
+ * from the live package catalogue. `?province=` opens that province's panel,
+ * in the browser: the page is the same for everyone (P8a).
  */
 export default async function DestinationsPage({
-  searchParams,
+  params,
 }: {
-  searchParams: Promise<{ province?: string }>;
+  params: Promise<{ locale: string }>;
 }) {
+  await pageLocale(params);
   const geography = getGeography();
-  const [content, conditions, packages, nav, t, { province }, features] =
-    await Promise.all([
-      getPageContent('destinations', destinationsContentSchema),
-      getPageContent('conditions', conditionsContentSchema),
-      getPackages(),
-      getTranslations('nav'),
-      getTranslations('destinations'),
-      searchParams,
-      getFeatures(),
-    ]);
+  const [content, conditions, packages, nav, t, features] = await Promise.all([
+    getPageContent('destinations', destinationsContentSchema),
+    getPageContent('conditions', conditionsContentSchema),
+    getPackages(),
+    getTranslations('nav'),
+    getTranslations('destinations'),
+    getFeatures(),
+  ]);
   if (!geography || !content) {
     notFound();
   }
@@ -53,9 +60,6 @@ export default async function DestinationsPage({
   const themes = Object.entries(content.themes)
     .filter(([key]) => destinations.some((destination) => destination.theme === key))
     .map(([key, label]) => ({ key, label }));
-  const initial = province
-    ? (provinces.find((item) => item.code === province)?.code ?? provinceCode(province))
-    : null;
   const counts = t('eyebrow', {
     destinations: destinations.length,
     provinces: new Set(destinations.map((destination) => destination.province)).size,
@@ -87,9 +91,6 @@ export default async function DestinationsPage({
         updated={geography.updated}
         conditionsNote={
           conditions ? `${conditions.strip.headline} ${conditions.strip.text}` : null
-        }
-        initialProvince={
-          initial && provinces.some((item) => item.code === initial) ? initial : null
         }
       />
     </div>

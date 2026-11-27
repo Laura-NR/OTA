@@ -25,6 +25,14 @@ import { buildDestinationViews, buildProvinceViews, getGeography } from '@/lib/g
 import { getPackages } from '@/lib/packages';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string; slug: string }[] {
+  return [];
+}
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
@@ -86,8 +94,9 @@ async function load(slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
+  await pageLocale(params);
   const data = await load((await params).slug);
   return { title: data?.destination.name };
 }
@@ -103,8 +112,9 @@ export async function generateMetadata({
 export default async function DestinationPage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }) {
+  await pageLocale(params);
   const data = await load((await params).slug);
   if (!data) {
     notFound();

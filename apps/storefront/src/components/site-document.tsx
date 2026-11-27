@@ -25,14 +25,14 @@ import { TelemetryProvider } from '@/components/telemetry/telemetry-provider';
 import { getPageContent } from '@/lib/content';
 import { getSharedMoney } from '@/lib/currency';
 import { fontVariables } from '@/lib/font';
-import { getFeatures } from '@/lib/features';
+import { getSiteFeatures } from '@/lib/features';
 import { textVersions } from '@/lib/telemetry';
 import { getTenantConfig } from '@/lib/tenant';
 
 /**
  * The storefront's `<html>`: tokens, fonts, display modes, strips, header,
  * footer and providers around a page. The locale layout renders every page in
- * it, and the root `not-found.tsx` renders the 404 for an unmatched path in it,
+ * it, and `global-not-found.tsx` renders the 404 for an unmatched path in it,
  * so that 404 has the whole layout in the server's HTML.
  *
  * It reads nothing of the visitor's (`docs/cacheable-pages-plan.md` P3a–P5a):
@@ -49,7 +49,7 @@ export async function SiteDocument({
   children: ReactNode;
 }) {
   const tenant = getTenantConfig();
-  const features = await getFeatures();
+  const features = await getSiteFeatures();
   // Tenant tokens and font families live on <html>, where the alias tokens
   // resolve (see themeCssVariables).
   const tokens = themeCssVariables(tenant) as CSSProperties;

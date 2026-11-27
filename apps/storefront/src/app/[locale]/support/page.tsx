@@ -19,14 +19,32 @@ import { PageIntro } from '@/components/content/page-intro';
 import { Link } from '@/i18n/navigation';
 import { getPageContent } from '@/lib/content';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('nav');
   return { title: t('support') };
 }
 
 /** Support (Support board): emergency first, then the channels, the FAQ and the form. */
-export default async function SupportPage() {
+export default async function SupportPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const content = await getPageContent('support', supportContentSchema);
   if (!content) {
     notFound();

@@ -2,32 +2,39 @@ import type { WorkerAppLatestDto } from '@ota/schemas';
 import { Alert, buttonClassName, Card, CardContent, cn } from '@ota/ui';
 import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
-import { headers } from 'next/headers';
 
+import { IphoneNotice } from '@/components/worker-app/iphone-notice';
+import { sharedRead } from '@/lib/api';
+import { pageLocale } from '@/lib/cached-page';
 import { getTerms } from '@/lib/features';
-import { apiBaseUrl, visitorHeaders } from '@/lib/api';
 import { getTenantConfig } from '@/lib/tenant';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('workerApp');
   return { title: t('title') };
 }
 
-/** The release, or null when the API cannot be reached (the page still explains). */
+/**
+ * The release, or null while none is published. A failed read throws
+ * (`docs/cacheable-pages-plan.md` P7a), so "not published yet" is never kept
+ * for everyone because the API was down.
+ */
 async function latestRelease(): Promise<WorkerAppLatestDto['release']> {
-  const visitor = await visitorHeaders();
-  try {
-    const response = await fetch(`${apiBaseUrl()}/worker-app/latest`, {
-      headers: { accept: 'application/json', ...visitor },
-      cache: 'no-store',
-    });
-    if (!response.ok) return null;
-    return ((await response.json()) as WorkerAppLatestDto).release;
-  } catch {
-    return null;
-  }
+  return (await sharedRead<WorkerAppLatestDto>('/worker-app/latest'))?.release ?? null;
 }
 
 /**
@@ -36,22 +43,25 @@ async function latestRelease(): Promise<WorkerAppLatestDto['release']> {
  * sent: what the app is, the version, size and date, the arm64 download and
  * the 32-bit one for older phones, the signing certificate's fingerprint,
  * the install steps and what to do when the install fails, and the desk's
- * phone. An iPhone sees that the app is Android only. The files are served
- * by the API through the same-origin rewrite, with ranges, so a cut download
- * resumes.
+ * phone. An iPhone sees that the app is Android only (read in the browser).
+ * The files are served by the API through the same-origin rewrite, with
+ * ranges, so a cut download resumes.
  */
-export default async function WorkerAppPage() {
-  const [release, t, locale, requestHeaders] = await Promise.all([
+export default async function WorkerAppPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
+  const [release, t, locale] = await Promise.all([
     latestRelease(),
     getTranslations('workerApp'),
     getLocale(),
-    headers(),
   ]);
   const tenant = getTenantConfig();
   const terms = await getTerms();
   const deskPhone =
     tenant.branding.supportPhone ?? terms.emergencyContacts[0]?.phone ?? null;
-  const iphone = /iPhone|iPad|iPod/.test(requestHeaders.get('user-agent') ?? '');
   const size = (bytes: number) =>
     `${new Intl.NumberFormat(locale, { maximumFractionDigits: 1 }).format(bytes / 1_000_000)} MB`;
   const arm64 = release?.apks.find((apk) => apk.abi === 'arm64-v8a') ?? release?.apks[0];
@@ -67,11 +77,7 @@ export default async function WorkerAppPage() {
           <p className="max-w-[60ch] text-body-lg text-neutral-600">{t('lede')}</p>
         </header>
 
-        {iphone ? (
-          <Alert variant="warning" title={t('iphoneTitle')}>
-            {t('iphoneText')}
-          </Alert>
-        ) : null}
+        <IphoneNotice title={t('iphoneTitle')} text={t('iphoneText')} />
 
         {release && arm64 ? (
           <Card>

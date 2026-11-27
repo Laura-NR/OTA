@@ -11,10 +11,23 @@ import { CUBA_PROVINCES } from '@/lib/cuba-provinces';
 import { getFeatures } from '@/lib/features';
 import { getGeography, provinceName } from '@/lib/geography';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
 
 const wrap = 'mx-auto w-full max-w-container px-6 md:px-8 lg:px-10';
 
-export async function generateMetadata(): Promise<Metadata> {
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('join');
   return { title: t('title') };
 }
@@ -26,7 +39,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * The board's sample testimonial is left out. Closed while the recruitment
  * portal is switched off (M9 D8b).
  */
-export default async function JoinPage() {
+export default async function JoinPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   if (!(await getFeatures()).recruitmentPortal) {
     return <FeatureOff feature="recruitmentPortal" />;
   }

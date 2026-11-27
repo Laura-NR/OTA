@@ -12,8 +12,21 @@ import { getPageContent } from '@/lib/content';
 import { eventDateLine } from '@/lib/event-dates';
 import { eventMediaUrl, getEvents } from '@/lib/events';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('events');
   return { title: t('metaTitle') };
 }
@@ -23,7 +36,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * season, soonest first, each with its dates and access, its first photo
  * (P1a), and the way in.
  */
-export default async function EventsPage() {
+export default async function EventsPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const [t, nav, locale, events, content] = await Promise.all([
     getTranslations('events'),
     getTranslations('nav'),

@@ -23,7 +23,7 @@ import {
   Select,
 } from '@ota/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { PricesSetInEur } from '@/components/currency/price';
 import { PackageCard } from '@/components/package-card';
@@ -32,7 +32,13 @@ import { Link, usePathname } from '@/i18n/navigation';
 import { MAX_COMPARE, MIN_COMPARE } from '@/lib/compare-limits';
 import { useCompareSelection } from '@/lib/compare-selection';
 import { formatMoney } from '@/lib/format';
-import { packageQueryString, toCriteria, type PackageQuery } from '@/lib/package-query';
+import {
+  packageQueryString,
+  parsePackageQuery,
+  toCriteria,
+  type PackageQuery,
+} from '@/lib/package-query';
+import { queryApplied, searchParamsRecord } from '@/lib/url-query';
 
 const SORT_KEYS: Record<PackageSort, string> = {
   recommended: 'recommended',
@@ -78,19 +84,26 @@ const EMPTY: Omit<PackageQuery, 'sort'> = {
  */
 export function PackagesBrowser({
   packages,
-  initial,
   instant,
   custom,
 }: {
   packages: readonly PackageDto[];
-  initial: PackageQuery;
   instant: boolean;
   custom: PackagesContent['custom'] | null;
 }) {
   const t = useTranslations('packages.browser');
   const locale = useLocale();
   const pathname = usePathname();
-  const [query, setQuery] = useState(initial);
+  const [query, setQuery] = useState<PackageQuery>(() => parsePackageQuery({}));
+  // The page is the same for everyone and rendered without the address's
+  // query (`docs/cacheable-pages-plan.md` P8a): the filters come from it here,
+  // before the first paint, and the URL and T-Events effects wait for them.
+  const [fromUrl, setFromUrl] = useState(false);
+  useLayoutEffect(() => {
+    setQuery(parsePackageQuery(searchParamsRecord(window.location.search)));
+    setFromUrl(true);
+    queryApplied();
+  }, []);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const compare = useCompareSelection();
   const { track } = useTelemetry();
@@ -101,18 +114,20 @@ export function PackagesBrowser({
   const money = (value: number) => formatMoney(value, currency, locale);
 
   useEffect(() => {
+    if (!fromUrl) return;
     // Keep the URL in step without a server round trip.
     const search = packageQueryString(query);
     const url = `${window.location.pathname}${search ? `?${search}` : ''}`;
     if (url !== `${window.location.pathname}${window.location.search}`) {
       window.history.replaceState(null, '', url);
     }
-  }, [query, pathname]);
+  }, [query, pathname, fromUrl]);
 
   // T-Events: each filter value added or removed, then the results it gave
   // (a zero-result set is where people leave). Sorting is not a new search.
   const resultsCount = shown.length;
   useEffect(() => {
+    if (!fromUrl) return;
     const key = packageQueryString({ ...query, sort: 'recommended' });
     if (tracked.current?.key === key) {
       return;
@@ -139,7 +154,7 @@ export function PackagesBrowser({
       results_count: resultsCount,
       zero_results: resultsCount === 0,
     });
-  }, [query, resultsCount, track]);
+  }, [query, resultsCount, track, fromUrl]);
 
   const provinceCounts = new Map<string, number>();
   for (const pkg of packages) {
@@ -365,7 +380,7 @@ export function PackagesBrowser({
   );
 
   return (
-    <div className="flex flex-col gap-6">
+    <div data-url-state className="flex flex-col gap-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <Button
           variant="secondary"

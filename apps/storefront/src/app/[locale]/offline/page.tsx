@@ -3,8 +3,21 @@ import { getTranslations } from 'next-intl/server';
 
 import { getTerms } from '@/lib/features';
 import { RetryButton, SavedTrips } from '@/components/offline/saved-trips';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('offline');
   return { title: t('metaTitle'), robots: { index: false } };
 }
@@ -15,7 +28,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * network is down: what still works (the saved trips, the emergency numbers)
  * and that nothing can be booked or paid until the connection returns.
  */
-export default async function OfflinePage() {
+export default async function OfflinePage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const t = await getTranslations('offline');
   const terms = await getTerms();
 

@@ -9,8 +9,21 @@ import { Link } from '@/i18n/navigation';
 import { getPageContent } from '@/lib/content';
 import { getFeatures } from '@/lib/features';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('footer');
   return { title: t('about') };
 }
@@ -19,7 +32,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * About (About board). The agency's story is tenant content; the licence line
  * comes from the manifest, and the calls to action link to pages that exist.
  */
-export default async function AboutPage() {
+export default async function AboutPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const content = await getPageContent('about', contentPageSchema);
   if (!content) {
     notFound();

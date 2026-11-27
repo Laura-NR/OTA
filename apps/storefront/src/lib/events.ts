@@ -1,37 +1,28 @@
 import type { PublicEventDto } from '@ota/schemas';
 import { getLocale } from 'next-intl/server';
 
-import { apiBaseUrl } from './api';
+import { sharedRead } from './api';
 
 /**
  * The public events (M10 D2) in the active locale: published ones until their
- * last day. Cached for 60 s like the packages, and tolerant of an unavailable
- * API so a cold build still renders the page shell.
+ * last day. Kept 60 s like the packages; a failed read throws
+ * (`docs/cacheable-pages-plan.md` P7a).
  */
 export async function getEvents(): Promise<PublicEventDto[]> {
-  try {
-    const locale = await getLocale();
-    const response = await fetch(
-      `${apiBaseUrl()}/catalog/events?locale=${encodeURIComponent(locale)}`,
-      { next: { revalidate: 60 } },
-    );
-    return response.ok ? ((await response.json()) as PublicEventDto[]) : [];
-  } catch {
-    return [];
-  }
+  const locale = await getLocale();
+  return (
+    (await sharedRead<PublicEventDto[]>(
+      `/catalog/events?locale=${encodeURIComponent(locale)}`,
+    )) ?? []
+  );
 }
 
+/** One event, or null when the API answers 404. */
 export async function getEvent(slug: string): Promise<PublicEventDto | null> {
-  try {
-    const locale = await getLocale();
-    const response = await fetch(
-      `${apiBaseUrl()}/catalog/events/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`,
-      { next: { revalidate: 60 } },
-    );
-    return response.ok ? ((await response.json()) as PublicEventDto) : null;
-  } catch {
-    return null;
-  }
+  const locale = await getLocale();
+  return sharedRead<PublicEventDto>(
+    `/catalog/events/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`,
+  );
 }
 
 /** An event photo through the same-origin API rewrite (P2: published events only). */

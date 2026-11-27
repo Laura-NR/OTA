@@ -2,22 +2,32 @@ import {
   CONSENT_COOKIE,
   DISMISSED_ADVISORIES_COOKIE,
   SIGNED_IN_HINT_COOKIE,
-  parseCookieChoice,
 } from '@ota/domain';
 import { legalContentSchema } from '@ota/schemas';
 import { ResponsiveTable } from '@ota/ui';
 import type { Metadata } from 'next';
-import { getLocale, getTranslations } from 'next-intl/server';
-import { cookies } from 'next/headers';
+import { getTranslations } from 'next-intl/server';
 
 import { PageIntro } from '@/components/content/page-intro';
 import { CookieSettings } from '@/components/telemetry/cookie-settings';
 import { getPageContent } from '@/lib/content';
-import { formatDay, plainSpaces } from '@/lib/format';
+import { pageLocale } from '@/lib/cached-page';
 import { getTenantConfig } from '@/lib/tenant';
 import { TELEMETRY_SESSION_KEY } from '@/lib/telemetry';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('cookies');
   return { title: t('settingsTitle') };
 }
@@ -35,15 +45,19 @@ const STORED = [
 
 /**
  * Legal › Cookie settings (Legal board): the visitor's current choice and
- * when it was saved, the switches to change it, and every cookie and storage
- * key the site sets. The analytics row is listed only when the agency offers
- * analytics; the words beside each switch are the tenant's consent texts.
+ * when it was saved (read in the browser, P8a), the switches to change it, and
+ * every cookie and storage key the site sets. The analytics row is listed only
+ * when the agency offers analytics; the words beside each switch are the
+ * tenant's consent texts.
  */
-export default async function CookieSettingsPage() {
+export default async function CookieSettingsPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const t = await getTranslations('cookies');
-  const locale = await getLocale();
   const legal = await getPageContent('legal', legalContentSchema);
-  const choice = parseCookieChoice((await cookies()).get(CONSENT_COOKIE)?.value);
   const offersAnalytics = Boolean(legal?.consents.COOKIES_ANALYTICS);
   const optional = offersAnalytics || Boolean(legal?.consents.COOKIES_MARKETING);
   const rows = STORED.filter((row) => row.category !== 'analytics' || offersAnalytics);
@@ -58,13 +72,6 @@ export default async function CookieSettingsPage() {
       />
       {optional ? (
         <section className="flex flex-col gap-3">
-          <p className="text-body text-secondary">
-            {choice
-              ? t('current', {
-                  date: plainSpaces(formatDay(choice.savedAt.toISOString(), locale)),
-                })
-              : t('currentNone')}
-          </p>
           <CookieSettings />
         </section>
       ) : (

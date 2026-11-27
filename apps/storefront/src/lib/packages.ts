@@ -1,52 +1,42 @@
 import type { PackageDto } from '@ota/schemas';
 import { getLocale } from 'next-intl/server';
 
-function apiBaseUrl(): string {
-  return process.env.API_URL ?? 'http://localhost:3001';
-}
+import { apiBaseUrl, sharedRead } from './api';
 
 /**
  * Read the public curated-package catalogue for the active locale (M1's
- * per-locale overlay). Cached for 60s and tolerant of an unavailable API so a
- * cold build or a briefly-down backend still renders the page shell.
+ * per-locale overlay), kept 60 s. A failed read throws
+ * (`docs/cacheable-pages-plan.md` P7a): the page keeps its last good copy
+ * rather than an empty catalogue.
  */
 export async function getPackages(): Promise<PackageDto[]> {
-  try {
-    const locale = await getLocale();
-    const response = await fetch(
-      `${apiBaseUrl()}/catalog/packages?locale=${encodeURIComponent(locale)}`,
-      { next: { revalidate: 60 } },
-    );
-    if (!response.ok) {
-      return [];
-    }
-    return (await response.json()) as PackageDto[];
-  } catch {
-    return [];
-  }
+  const locale = await getLocale();
+  return (
+    (await sharedRead<PackageDto[]>(
+      `/catalog/packages?locale=${encodeURIComponent(locale)}`,
+    )) ?? []
+  );
 }
 
 /**
- * Read one curated package, cached for 60s like the list. `fresh` skips the
- * cache: the Booking form posts the departure ids it was rendered with, and a
- * package save in the editor can remove an unbooked departure, so a cached copy
- * can offer an id the API then refuses.
+ * Read one curated package, kept 60 s like the list; null only when the API
+ * answers 404, so an unreachable API is never kept as "not found". `fresh`
+ * skips the cache: the Booking form posts the departure ids it was rendered
+ * with, and a package save in the editor can remove an unbooked departure, so
+ * a cached copy can offer an id the API then refuses.
  */
 export async function getPackage(
   slug: string,
   { fresh = false }: { fresh?: boolean } = {},
 ): Promise<PackageDto | null> {
-  try {
-    const locale = await getLocale();
-    const response = await fetch(
-      `${apiBaseUrl()}/catalog/packages/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`,
-      fresh ? { cache: 'no-store' } : { next: { revalidate: 60 } },
-    );
-    if (!response.ok) {
-      return null;
-    }
-    return (await response.json()) as PackageDto;
-  } catch {
-    return null;
-  }
+  const locale = await getLocale();
+  const path = `/catalog/packages/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`;
+  if (!fresh) return sharedRead<PackageDto>(path);
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    headers: { accept: 'application/json' },
+    cache: 'no-store',
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) throw new Error(`Package read failed (${response.status})`);
+  return (await response.json()) as PackageDto;
 }

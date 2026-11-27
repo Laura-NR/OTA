@@ -6,8 +6,21 @@ import { notFound } from 'next/navigation';
 import { ContentPageView } from '@/components/content/content-page';
 import { getPageContent } from '@/lib/content';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('footer');
   return { title: t('privacy') };
 }
@@ -18,7 +31,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * data rights, sanctions) wait for counsel and the legal entity, so the Legal
  * hub is not built yet.
  */
-export default async function PrivacyPage() {
+export default async function PrivacyPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const content = await getPageContent('privacy', contentPageSchema);
   if (!content) {
     notFound();

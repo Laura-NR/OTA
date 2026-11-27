@@ -5,6 +5,7 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import { Link } from '@/i18n/navigation';
 import { getActiveAdvisories } from '@/lib/advisories';
 import { TOUCH_ROW } from '@/lib/button';
+import { bannerAdvisories } from '@/lib/banner-advisories';
 import { getPageContent } from '@/lib/content';
 
 import { AdvisoryBanner } from './advisory-banner';
@@ -107,13 +108,15 @@ async function EventBanner() {
  * active site advisory (M7) shows on every page and takes the conditions
  * strip's place, so two info strips never stack. The HTML is the same for every
  * visitor: the banner applies the visitor's dismissals and acknowledgements in
- * the browser (`docs/cacheable-pages-plan.md` P5a).
+ * the browser (`docs/cacheable-pages-plan.md` P5a), and asks for the
+ * advisories in force on every page load (P6a), so a page kept for 60 s never
+ * holds a new advisory back. The banner is therefore always mounted; the
+ * server's list is its first state, and an unreachable API leaves it empty
+ * rather than failing the layout.
  */
 export async function SiteStrips({ events }: { events: boolean }) {
   const [locale, t] = await Promise.all([getLocale(), getTranslations('advisories')]);
-  const advisories = (await getActiveAdvisories(locale)).filter(
-    (advisory) => advisory.showOnSite,
-  );
+  const advisories = await getActiveAdvisories(locale).catch(() => []);
   const conditions = (
     <RouteGate only="planning">
       <ConditionsStrip />
@@ -122,27 +125,18 @@ export async function SiteStrips({ events }: { events: boolean }) {
 
   return (
     <>
-      {advisories.length > 0 ? (
-        <AdvisoryBanner
-          advisories={advisories.map(({ id, severity, headline, body, cta }) => ({
-            id,
-            severity,
-            headline,
-            body,
-            cta,
-          }))}
-          labels={{
-            label: t('label'),
-            dismiss: t('dismiss'),
-            acknowledge: t('acknowledge'),
-            reopen: t('reopen'),
-            details: t('details'),
-          }}
-          fallback={conditions}
-        />
-      ) : (
-        conditions
-      )}
+      <AdvisoryBanner
+        advisories={bannerAdvisories(advisories)}
+        locale={locale}
+        labels={{
+          label: t('label'),
+          dismiss: t('dismiss'),
+          acknowledge: t('acknowledge'),
+          reopen: t('reopen'),
+          details: t('details'),
+        }}
+        fallback={conditions}
+      />
       {events ? (
         <RouteGate only="home">
           <EventBanner />

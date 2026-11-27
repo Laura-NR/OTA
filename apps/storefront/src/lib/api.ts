@@ -19,6 +19,34 @@ export async function visitorHeaders(): Promise<Record<string, string>> {
   return forwardedForHeaders(await headers());
 }
 
+/**
+ * How long a shared read and a public page are kept before they are fetched or
+ * rendered again (`docs/cacheable-pages-plan.md` P2a). A page's own
+ * `export const revalidate` must be a literal, so pages write 60 too.
+ */
+export const SHARED_REVALIDATE_SECONDS = 60;
+
+/**
+ * A read that is the same for every visitor (catalogue, settings in force,
+ * rates, advisories), kept in Next's data cache for 60 s. It never carries the
+ * visitor's address or cookies: Next keys the cache on the request headers.
+ *
+ * Null when the API answers 404. Any other failure throws (P7a): a public page
+ * is kept for everyone, so a render that could not read the API fails, and
+ * Next keeps serving the page's last good copy instead of caching a fallback.
+ */
+export async function sharedRead<T>(path: string): Promise<T | null> {
+  const response = await fetch(`${apiBaseUrl()}${path}`, {
+    headers: { accept: 'application/json' },
+    next: { revalidate: SHARED_REVALIDATE_SECONDS },
+  });
+  if (response.status === 404) return null;
+  if (!response.ok) {
+    throw new Error(`Shared read failed (${response.status})`);
+  }
+  return (await response.json()) as T;
+}
+
 export interface StorefrontSession {
   user: {
     id: string;

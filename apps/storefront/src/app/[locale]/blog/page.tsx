@@ -8,8 +8,21 @@ import { PageIntro } from '@/components/content/page-intro';
 import { Link } from '@/i18n/navigation';
 import { getPageContent } from '@/lib/content';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
 
-export async function generateMetadata(): Promise<Metadata> {
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string }[] {
+  return [];
+}
+
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}): Promise<Metadata> {
+  await pageLocale(params);
   const t = await getTranslations('nav');
   return { title: t('blog') };
 }
@@ -18,7 +31,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * Blog & guides (Blog board). Lists only the articles the tenant has written;
  * the board's other cards have no article behind them yet.
  */
-export default async function BlogPage() {
+export default async function BlogPage({
+  params,
+}: {
+  params: Promise<{ locale: string }>;
+}) {
+  await pageLocale(params);
   const content = await getPageContent('blog', blogContentSchema);
   if (!content) {
     notFound();

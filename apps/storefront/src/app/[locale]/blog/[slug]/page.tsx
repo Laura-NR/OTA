@@ -9,6 +9,14 @@ import { OnThisPage, PageIntro } from '@/components/content/page-intro';
 import { Link } from '@/i18n/navigation';
 import { getPageContent } from '@/lib/content';
 import { getTenantConfig } from '@/lib/tenant';
+import { pageLocale } from '@/lib/cached-page';
+
+/** Rendered on its first request, then kept 60 s (`docs/cacheable-pages-plan.md` P8a). */
+export const revalidate = 60;
+
+export function generateStaticParams(): { locale: string; slug: string }[] {
+  return [];
+}
 
 async function findArticle(slug: string) {
   const blog = await getPageContent('blog', blogContentSchema);
@@ -19,8 +27,9 @@ async function findArticle(slug: string) {
 export async function generateMetadata({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }): Promise<Metadata> {
+  await pageLocale(params);
   const found = await findArticle((await params).slug);
   return found
     ? { title: found.article.title, description: found.article.standfirst }
@@ -31,8 +40,9 @@ export async function generateMetadata({
 export default async function BlogArticlePage({
   params,
 }: {
-  params: Promise<{ slug: string }>;
+  params: Promise<{ locale: string; slug: string }>;
 }) {
+  await pageLocale(params);
   const found = await findArticle((await params).slug);
   if (!found) {
     notFound();
