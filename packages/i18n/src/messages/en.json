@@ -5083,6 +5083,10 @@
         "purpose": "Keeps you signed in.",
         "lifetime": "7 days"
       },
+      "signedIn": {
+        "purpose": "Says whether you were signed in on this device, so a page shows “My account” at once. Holds no name or id.",
+        "lifetime": "7 days"
+      },
       "locale": {
         "purpose": "Remembers your language.",
         "lifetime": "Until you close the browser"

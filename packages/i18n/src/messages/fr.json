@@ -5083,6 +5083,10 @@
         "purpose": "Vous garde connecté.",
         "lifetime": "7 jours"
       },
+      "signedIn": {
+        "purpose": "Indique si vous étiez connecté sur cet appareil, pour qu’une page affiche « Mon compte » tout de suite. Ne contient ni nom ni identifiant.",
+        "lifetime": "7 jours"
+      },
       "locale": {
         "purpose": "Retient votre langue.",
         "lifetime": "Jusqu’à la fermeture du navigateur"

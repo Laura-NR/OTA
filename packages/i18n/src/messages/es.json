@@ -5083,6 +5083,10 @@
         "purpose": "Mantiene tu sesión iniciada.",
         "lifetime": "7 días"
       },
+      "signedIn": {
+        "purpose": "Indica si tenías la sesión iniciada en este dispositivo, para que la página muestre «Mi cuenta» enseguida. No guarda tu nombre ni ningún identificador.",
+        "lifetime": "7 días"
+      },
       "locale": {
         "purpose": "Recuerda tu idioma.",
         "lifetime": "Hasta que cierres el navegador"
