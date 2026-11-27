@@ -691,9 +691,20 @@ export {
   offersLowBandwidthMode,
   parseDisplayPreferences,
   serializeDisplayPreferences,
+  displayAttributes,
   type ConnectionHint,
   type DisplayPreferences,
 } from './device/display';
+export {
+  ADVISORY_ID_ATTRIBUTE,
+  DISMISSED_ADVISORIES_COOKIE,
+  SIGNED_IN_HINT_COOKIE,
+  prePaint,
+  prePaintScript,
+  type PrePaintDocument,
+  type PrePaintOptions,
+  type PrePaintStyle,
+} from './device/pre-paint';
 export {
   OFFLINE_KIT_ENTRY_PREFIX,
   offlineAssetPaths,

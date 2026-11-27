@@ -1,9 +1,9 @@
 /**
  * Display preferences kept on the traveler's device (Account board,
  * "Accessibility & data"; DS 05 text-only mode). They live in one first-party
- * cookie the storefront's server reads, so a page renders in the chosen mode
- * from its first byte and signed-out visitors can use them too. They are not
- * account data and never reach the API.
+ * cookie the storefront reads before a page is drawn (`prePaint`), so a page
+ * shows in the chosen mode from its first paint and signed-out visitors can
+ * use them too. They are not account data and never reach the API.
  */
 export const DISPLAY_COOKIE = 'ota_display';
 
@@ -57,6 +57,19 @@ export function serializeDisplayPreferences(preferences: DisplayPreferences): st
     .filter((key) => preferences[key])
     .map((key) => FLAGS[key])
     .join('.');
+}
+
+/**
+ * The `<html>` attributes the storefront's CSS keys the display modes on. Set
+ * before the first paint by `prePaint` and on a change by the display provider.
+ */
+export function displayAttributes(preferences: DisplayPreferences) {
+  return {
+    'data-text-size': preferences.largeText ? 'large' : undefined,
+    'data-motion': preferences.reduceMotion ? 'reduce' : undefined,
+    'data-bandwidth': preferences.lowBandwidth ? 'low' : undefined,
+    'data-contrast': preferences.highContrast ? 'more' : undefined,
+  };
 }
 
 /** DS 05: text-only mode is offered under 200 kbps. */
