@@ -188,8 +188,9 @@ second; they now carry each visitor's address (L1a). PDFs and the API are well w
 limits. Still to do: the D24 run on the trial server (read that doc's §5 first), and a
 second storefront process if real traffic needs it (L2b). The larger fix, public pages served
 from a cache instead of rendered per visitor, is planned in `docs/cacheable-pages-plan.md`
-(approved 2026-11-27); its first batch (the shared layout no longer reads anything of the
-visitor's) is built, and nothing is cached yet.
+(approved 2026-11-27); its first two batches are built: the shared layout no longer reads
+anything of the visitor's, and the 18 public pages are kept 60 s (a change on the desk can
+take up to a minute to show on them). The third batch measures it on the rig.
 
 ## 5. Owner actions, step by step
 

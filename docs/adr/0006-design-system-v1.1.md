@@ -2324,3 +2324,28 @@ except where noted.
 - **Low-bandwidth photos**: until the preferences are read, the HTML carries both the "Load
   photo" button and a lazy image, and the mode on `<html>` shows one, so a hidden photo is
   never downloaded.
+
+## Amendment, 2026-11-27: cached public pages (Batch 2)
+
+Batch 2 of `docs/cacheable-pages-plan.md` keeps the 18 public pages for 60 s, so what depends
+on the visitor or on the address is applied in the browser. There is no board for it; no
+token, migration or dependency was added. The design gaps were resolved with what exists:
+
+- **A link with a query** (Packages filters, the Destinations province, Compare's trips): the
+  list, the explorer or the table keeps its space but is invisible until the browser has
+  applied the query, the same treatment as a pending price; without a query nothing waits.
+  Compare shows its empty state as the placeholder.
+- **The package page's booking card**: both "Sign in" and "Check availability & request" are in
+  the HTML and the session mark shows one, as in the header.
+- **The event page**: the request section shows the sign-in text to a signed-out visitor; for
+  a signed-in traveler it stays empty until their profile has loaded, then shows the form, and
+  the programme (which the form repeats) is hidden as before. The fee in the three steps is a
+  converted price, held like any other.
+- **The Cookies page**: the "your choice was saved on…" line keeps its height and is empty until
+  the device's choice has been read; it now follows a save without reloading the page.
+- **The worker app page**: the "Android only" notice appears once the scripts have run on an
+  iPhone, above the release card.
+- **Errors**: a page that cannot be rendered while the API is down, and has no kept copy, shows
+  Next's plain 500 page, not the Errors board's 500; a kept copy is served meanwhile. A page's
+  own 404 is unchanged except that its server HTML carries the site's title until the content's
+  "Page not found" title takes over on hydration.

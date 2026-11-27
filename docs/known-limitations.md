@@ -9,18 +9,35 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
-- **Cacheable pages, Batch 1 (2026-11-27, `docs/cacheable-pages-plan.md`):** nothing is cached
-  yet; the layout only stopped reading the visitor's cookies and session. Every page is still
-  rendered per request until Batch 2. A visitor whose currency is not EUR sees prices appear a
-  moment after the page (they are invisible until the scripts have run, not shown in EUR); on
-  a slow phone that is as long as the scripts take to load. A traveler whose account holds a
-  different currency than this device's cookie sees prices change once when the account
-  answers, and a payment or booking started before it answers records this device's currency
-  as the indicative one (charges are always EUR). The session hint can be stale for a moment
-  (a session that expired shows "My account" until the API answers). With scripts switched off
-  the device's display modes and the session hint do not apply (the inline script is a script);
-  the pages still render, in the default mode. The inline script is ~4.6 KB unminified on
-  every page. No browser but Chromium was run.
+- **Cacheable pages, Batches 1–2 (2026-11-27, `docs/cacheable-pages-plan.md`):** the 18 public
+  pages are kept 60 s (proved with `next start`; the load measurement on the rig is Batch 3).
+  A package, price, feature flag, business term or Travel info's advisory list can show up to
+  a minute late on them (P2a; the API still prices and refuses with what is in force), and an
+  e2e spec that changes one waits up to 90 s. The site banner asks for the advisories on
+  every page load, so a new advisory shows on the next page, after the page has drawn. When a
+  page has never been rendered since a deploy and the API is down, the visitor gets Next's
+  plain "500 Internal Server Error" page, not the site's error page; a page already kept is
+  served from its copy meanwhile. Blog, a post, Privacy and Cookies read nothing of the API
+  themselves, so if one is first rendered while the API is down it is kept up to 60 s with
+  the manifest's flags, EUR only and no advisory in its HTML (the banner's re-check still
+  shows one). Each unknown package, event or destination slug requested is kept as a 404 in
+  the storefront's page cache, so a crawler or a script asking for many made-up slugs grows
+  that cache (Caddy's in-flight limit still applies). The unmatched-path 404 relies on Next's
+  experimental `globalNotFound` (15.4+), and the default locale's unprefixed paths on a
+  `next.config.ts` rewrite instead of next-intl's own; recheck both on a Next upgrade. A
+  visitor arriving with filters in the address sees the Packages list, the Destinations
+  explorer or Compare appear a moment after the page (invisible until the scripts have run).
+  On the event page a signed-in traveler sees no request form and no programme until their
+  profile loads (if it fails, the sign-in text shows). The worker app page's "Android only"
+  notice shows after the scripts run on an iPhone. A visitor whose currency is not EUR sees
+  prices appear a moment after the page (invisible until the scripts have run, not shown in
+  EUR); a traveler whose account holds a different currency than this device's cookie sees
+  prices change once when the account answers, and a payment or booking started before it
+  answers records this device's currency as the indicative one (charges are always EUR). The
+  session hint can be stale for a moment (a session that expired shows "My account" until the
+  API answers). With scripts switched off the device's display modes and the session hint do
+  not apply (the inline script is a script). The inline script is ~4.9 KB unminified on every
+  page (with three display currencies). No browser but Chromium was run.
 - **An empty offline-kit store can come back after sign-out (2026-11-27):** sign-out deletes
   `ota-kit-v1`, but `public/sw.js` `refreshKitPage` opens it (which creates it, empty) on the
   next full page load the worker controls. No trip or document is in it; changing the worker

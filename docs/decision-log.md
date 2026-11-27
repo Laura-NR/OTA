@@ -867,3 +867,20 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   `prePaint`, inlined from its own source rather than a second copy, and tested against the
   rules it mirrors; the session hint is a device cookie the browser writes after the API
   confirms a session, not the session cookie (which is HttpOnly).
+- 2026-11-27 — cacheable pages Batch 2 (P1a–P8a, `docs/cacheable-pages-plan.md` §6). Three
+  routing changes the plan did not foresee, found only on a production build (`next dev`
+  renders everything per request): the unmatched-path 404 became `global-not-found.tsx` (Next's
+  experimental `globalNotFound`) because the root `not-found.tsx` is rendered into every page
+  and read the locale header; `[locale]/not-found.tsx` lost its `generateMetadata` for the same
+  reason (a cached page's 404 had become a 500); and the default locale's unprefixed paths are
+  rewritten by `next.config.ts`, not by next-intl's middleware, because Next 15.5 renders a page
+  reached by a middleware rewrite per request. Chosen over prefixing the default locale
+  (`localePrefix: 'always'`), which would change every Spanish URL. P7a is applied to the
+  pages' own reads; the layout's reads fall back, since an error in the layout skips
+  `error.tsx` and the banner re-checks advisories anyway (flagged in known limitations, with
+  Next's plain 500 when a page has no kept copy and the API is down). Compare reads its trips
+  with `useSearchParams` under Suspense (it navigates to itself); Packages and Destinations read
+  the address once before the first paint (nothing links to them with a new query while open),
+  keeping their server HTML. The pending-query mark joined `prePaint` rather than a second
+  inline script. Specs that expected a setting at once reload for up to 90 s, the pattern
+  already used for the catalogue.

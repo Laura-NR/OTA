@@ -1,8 +1,8 @@
 # Cacheable public pages: plan for review
 
 - **Date:** 2026-11-27
-- **Status:** Approved 2026-11-27 by the owner, P1a–P8a as recommended. Batch 1 (the layout)
-  first.
+- **Status:** Approved 2026-11-27 by the owner, P1a–P8a as recommended. Batches 1 (the
+  layout) and 2 (the shared reads and the pages) built 2026-11-27; Batch 3 next.
 - **Reader:** the owner, who approves before anything is built. It changes how every public
   storefront page is rendered, so it is planned first (`docs/production-memory-check.md` §4,
   "Later, separately").
@@ -196,5 +196,52 @@ one carrying every device cookie (`e2e/storefront-shared-layout.spec.ts`).
   banner reading their cookies once mounted; `Photo` and the bandwidth strip safe before the
   preferences are read; `getSharedMoney` for the layout; the Cookies page lists the hint (en,
   es, fr).
-- **Not yet:** every page still renders per request (Batch 2), and the shared reads are still
-  uncached and carry the visitor's address.
+
+**Batch 2 (2026-11-27).** The 18 P8 pages are cached: `next build` lists them as ● (SSG), and
+`next start` answers each with `x-nextjs-cache: MISS` then `HIT` (`s-maxage=60`), in es
+unprefixed, en and fr. The account, sign-in, custom-trip, Booking form and checkout pages stay
+per request (ƒ).
+- **Shared reads** (`sharedRead`, `apps/storefront/src/lib/api.ts`): settings in force, rates,
+  advisories, packages, events, the catalog and the worker app's release, kept 60 s in Next's
+  data cache, sent without the visitor's address or cookies. Null only when the API answers 404;
+  any other failure throws (P7a).
+- **The pages**: each sets its locale from the route (`pageLocale`), revalidates every 60 s and
+  has a `generateStaticParams` returning `[]`, so it is rendered on its first request.
+- **Moved to the browser**: the Packages filters and the Destinations province (read from the
+  address before the first paint; while `<html data-query="pending">`, set by `prePaint`, the
+  list is invisible); Compare's trips (`useSearchParams` in a Suspense boundary whose fallback
+  is the empty state, held back the same way); the package page's prices (the existing client
+  price components) and its booking action (both links in the HTML, the session mark shows
+  one); the event page's fee, request form (profile and link targets read once the session is
+  confirmed) and the programme (hidden for a signed-in traveler, whose form lists the nights);
+  the Cookies page's current choice; the worker app page's iPhone notice.
+- **Advisories (P6a)**: the banner is always mounted and asks `/advisories/active` on every page
+  load; the page's list is its first state.
+- **Routing changes the cache needed** (found on the production build, not in the plan):
+  - The unmatched-path 404 moved from `app/not-found.tsx` to `app/global-not-found.tsx`
+    (`experimental.globalNotFound`, Next 15.4+): Next renders a segment's `not-found` into every
+    page under it, and that one read the locale from the request's headers, which made every
+    page per request.
+  - `[locale]/not-found.tsx` lost its `generateMetadata` (a not-found file gets no params, so it
+    read the header and turned a cached page's 404 into a 500). The title comes from the
+    content's `<title>`.
+  - The default locale's unprefixed paths (`/about` → `/es/about`) reach their page by a
+    `beforeFiles` rewrite in `next.config.ts`; the middleware keeps detection, redirects and the
+    cookie but lets those requests through. After next-intl's middleware rewrite, Next 15.5
+    matched the original path, not the rewritten one, and rendered every Spanish page per
+    request.
+- **Where the build departs from the plan's wording:**
+  - P7a holds for the pages' own reads. The layout's reads (the flags for the event strip and
+    footer, the rates, the banner's first state) fall back instead (`getSiteFeatures`,
+    `getSharedMoney`, `SiteStrips`): an error thrown in the layout skips the page's error
+    screen. Only a page with no API read of its own (Blog, a post, Privacy, Cookies) can
+    therefore be kept, for up to 60 s, with the manifest's flags, EUR only and no advisory in
+    its HTML; the banner's re-check still shows the advisories.
+  - When a page has no kept copy and the API is down, the visitor gets Next's plain 500 page,
+    not the site's error page with "Try again": a failed cached render never reaches
+    `error.tsx`. A kept copy is served (`STALE`) while the API is down, and the page recovers on
+    the next request once it is back (both checked).
+  - The e2e specs that expected a setting at once (`feature-flags`, `business-terms`, the
+    advisories' Travel info list) reload for up to 90 s.
+- **Not yet (Batch 3):** the build check (fail when a P8 page is ƒ) and the measurement on the
+  rig.

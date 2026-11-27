@@ -280,13 +280,16 @@ code, the code wins; correct or delete the entry. The short rules every session 
   `notFound()` thrown while rendering as its bare error document (`<html id="__next_error__">`,
   the real page after hydration), because React's server renderer has no error boundaries;
   even a bare Next app does this, nested or not, dev or `next start`. Only an **unmatched** URL
-  is rendered in full (Next's `/_not-found` route under the root `app/layout`). So never add a
+  is rendered in full (Next's `/_not-found` route; since 2026-11-27 from
+  `app/global-not-found.tsx`, which must never move back to `app/not-found.tsx`: a root
+  `not-found` is rendered into every page and its locale read makes every cached page per
+  request). So never add a
   catch-all page that calls `notFound()`; unknown paths must stay unmatched. Wrapping pages in
   `<Suspense>` keeps the layout but turns the status into 200. Probe:
   `curl -s localhost:3000/en/no-such-page | grep -o '<html[^>]*>'` (now `lang="en"`); a slug
   page (`/en/packages/nope`) still shows the error document.
 - **The root layout is a pass-through (2026-11-08):** `app/layout.tsx` returns its children and
-  both `[locale]/layout.tsx` and `app/not-found.tsx` render `<html>` through `SiteDocument`.
+  both `[locale]/layout.tsx` and `app/global-not-found.tsx` render `<html>` through `SiteDocument`.
   Change the site's `<html>`, providers or chrome in `components/site-document.tsx`, never in
   one of the two callers. Following a link from the root 404 swaps the whole document on the
   client (checked: one `html`/`body`/`main`, no console errors).
