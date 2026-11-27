@@ -44,8 +44,11 @@ async function keep(
 export async function readOfflineKit(
   reservationId: string,
 ): Promise<OfflineKitEntry | null> {
-  const cache = await caches.open(OFFLINE_KIT_CACHE);
-  const stored = await cache.match(entryKey(reservationId));
+  // match with a cacheName never creates the cache (open would, and could undo
+  // sign-out's delete when a trip page mounts just after it).
+  const stored = await caches.match(entryKey(reservationId), {
+    cacheName: OFFLINE_KIT_CACHE,
+  });
   return stored ? parseOfflineKitEntry(await stored.json().catch(() => null)) : null;
 }
 

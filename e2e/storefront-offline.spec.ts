@@ -85,4 +85,33 @@ test.describe('storefront offline kit', () => {
     await expect(page.getByRole('button', { name: 'Sign out' })).toHaveCount(0);
     expect(await page.evaluate(() => caches.has('ota-kit-v1'))).toBe(false);
   });
+
+  test('a trip page with nothing saved leaves no kit storage behind', async ({
+    browser,
+  }) => {
+    // The page's own code only: the worker keeps its own copies of saved pages.
+    const context = await browser.newContext({ serviceWorkers: 'block' });
+    const page = await context.newPage();
+    const reservation = await prisma.reservation.findFirstOrThrow({
+      where: { bookingCode: 'DEMO0001' },
+      select: { id: true },
+    });
+    await signIn(page, 'traveler@example.test', {
+      origin: STOREFRONT_URL,
+      callbackPath: '/en/account',
+    });
+    await page.goto(`${STOREFRONT_URL}/en/account/reservations/${reservation.id}`);
+    await expect(
+      page.locator('#offline-kit').getByRole('button', { name: 'Save on this device' }),
+    ).toBeVisible();
+    // Hydrated and settled: the session is confirmed in the browser.
+    await expect(page.locator('html')).toHaveAttribute('data-signed-in', 'true');
+    await expect
+      .poll(() => page.evaluate(() => caches.has('ota-kit-v1')), { timeout: 3_000 })
+      .toBe(false);
+    // Reading the kit must not create it, or sign-out's delete can be undone.
+    await page.waitForTimeout(1_000);
+    expect(await page.evaluate(() => caches.has('ota-kit-v1'))).toBe(false);
+    await context.close();
+  });
 });
