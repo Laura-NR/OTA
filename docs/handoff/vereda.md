@@ -1,76 +1,92 @@
-# Handoff — vereda — updated 2026-11-27 13:30
+# Handoff — vereda — updated 2026-11-27 (evening)
 
 ## Goal
 
 The owner's pick of 2026-11-27: cacheable public storefront pages. Plan
-`docs/cacheable-pages-plan.md`, approved P1a–P8a; this session built Batch 1 (the shared
-layout reads nothing of the visitor's).
+`docs/cacheable-pages-plan.md`, approved P1a–P8a. Batches 1 (layout) and 2 (shared reads and
+pages) are built; Batch 3 (build check, measurement on the rig) is next.
 
 ## State
 
-- **Committed, not pushed:** `0265978` plan, `e1231b0` domain (`prePaint`, `prePaintScript`,
-  `SIGNED_IN_HINT_COOKIE`, `DISMISSED_ADVISORIES_COOKIE`, `displayAttributes` moved in),
-  `9ec335f` i18n (the hint's Cookies-page row), `76ed201` storefront, `7afec27` e2e, `701a824`
-  fix (reading a trip's offline kit no longer creates `ota-kit-v1`); then the docs commit. No
-  migration, no dependency, no API change.
-- **Storefront:** `SiteDocument` has no `cookies()`, no session read and no per-visitor currency;
-  it inlines `prePaintScript` in `<head>` (`<html suppressHydrationWarning>`). New
-  `components/session/session-provider.tsx` (Better Auth `useSession`, hint cookie
-  `ota_signed_in`, `<html data-signed-in>`). The header renders both "Sign in" and "My account"
-  (CSS on the mark). `CurrencyProvider` resolves in the browser (`resolveDisplayCurrency` with
-  `navigator.languages`, `/api/ota/me` for the saved choice) and drops `data-money` in a layout
-  effect; `[data-price]` is invisible while pending (`globals.css`; price components, the
-  currency code, the custom-builder and event-request form roots, the destinations panel line).
-  `DisplayProvider`, `TelemetryProvider` (consent read in an effect before the first page_view;
-  currency via `codeNow()`) and `AdvisoryBanner` (dismissed from the cookie, acknowledgements
-  fetched; conditions strip as `fallback`) read in the browser; `Photo` and the bandwidth strip
-  render a CSS-decided version until `loaded`. `getSharedMoney` feeds the layout.
-- **Not yet (Batch 2):** every page still renders per request; the shared reads (tenant in
-  force, rates, advisories) are uncached and still carry the visitor's address; pages still
-  using `getDisplayCurrency`/`getServerSession` (package, event, compare, account…) are as
-  before.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): Batch 1 as before, then
+  `3e75dbb` domain (`prePaint` marks `data-query="pending"`), `6133e31` routing
+  (`global-not-found.tsx`, the locale not-found without metadata, middleware + `next.config.ts`
+  rewrite for the default locale), `a193b86` storefront (shared reads, pages, browser parts),
+  then the e2e and docs commits. No migration, no dependency, no API change.
+- **Heart of the change:** `apps/storefront/src/lib/api.ts` `sharedRead` (60 s, no visitor
+  headers, null on 404, throws otherwise); `lib/features.ts` `getFeatures` (strict) vs
+  `getSiteFeatures` (layout, falls back); `lib/cached-page.ts` `pageLocale`; each P8 page's
+  `revalidate = 60` + `generateStaticParams` → `[]`; `src/middleware.ts`; `next.config.ts`
+  `beforeFiles`; `components/packages/compare-view.tsx` `CompareFromQuery`;
+  `components/events/event-request-section.tsx`; `lib/url-query.ts`.
+- `getDisplayCurrency` is gone (no caller left); per-request pages still use `apiFetch` and
+  `getServerSession`.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-27): the 4 deferred advisories only.
-- Dev stack found running (owner's `pnpm dev`, not an e2e), stopped with `kill -INT` on turbo.
-- Unit: domain 716 (11 new in `test/pre-paint.test.ts`: equal to `displayAttributes`,
-  `needsCookieChoice`, `resolveDisplayCurrency` over the combinations; runs standalone from its
-  source); the built `dist` script also ran standalone in Node.
+- `pnpm audit --prod` (2026-11-27, evening): the 4 deferred advisories only (deepmerge-ts,
+  uuid, glob, minimatch).
+- Dev stack found running (the owner's `pnpm dev`, not an e2e), stopped with `kill -INT` on turbo;
+  restarted at the end with the Task 0 settings (3000/3001/3002 answer 200).
 - `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31;
-  api 603 + 74 skipped, domain 716, auth 36), `… build` (19/19; every storefront page still `ƒ`),
-  all exit 0. Live: the 19 `test/*.integration.test.ts`, 74/74.
-- New spec `e2e/storefront-shared-layout.spec.ts` 5/5 on the dev stack: the markup (scripts and
-  `?v=` stripped) of `/en/about`, `/en/packages`, `/en/travel-info` is identical for a new
-  visitor and a signed-in one with every device cookie; with Next's chunks refused the marks,
-  hidden prices, "My account" and the banner apply; prices convert to USD after hydration; a
-  new visitor gets the banner from the first paint; sign-out drops the hint.
-- Storefront-related specs on the old dev stack (all `storefront*`, advisories, display
-  currencies, accessibility, feature flags): 65 passed, 4 failed; `storefront-content:93`
-  (asserted the server's `data-text-size`, intended change, spec updated, passes);
-  `storefront.spec:6` passed on rerun (slow compile); the two cache-wait specs above.
-- Chromium at 390/1024/1280 on `/en/packages`, new and returning visitor, before and after
-  hydration: no sideways scroll; 18 px body with larger text; "My account" from the hint before
-  hydration, corrected to "Sign in" when the API found no session; the price hidden ("€240")
-  then visible "$263" (screenshots checked).
-- Full `pnpm e2e` on a fresh stack (seven projects, 1.7 h): 209 passed, 3 skipped, 5 failed.
-  Two were the change's: `storefront-offline.spec.ts:22` (fixed in `701a824`, below) and
-  `storefront-auth.spec.ts:8` (a client navigation that did not commit in 15 s late in the run;
-  passed 11/11 alone, five of them repeated on a fresh stack). Three were `responsive.spec.ts`
-  `goto` timeouts (`[ds07-375]` larger text, `[ds07-1440]` both); rerun alone on a fresh stack:
-  11 passed, 1 skipped (the documented dev-server stall, not the change).
-- Offline kit: `--repeat-each=5` reproduced the sign-out failure 1 in 5 (`caches.has` true after
-  sign-out). The new e2e "a trip page with nothing saved leaves no kit storage behind" failed
-  before the fix and passed after; the whole spec then 6/6 (`--repeat-each=3`). Storefront lint
-  and typecheck, prettier on both files: clean.
+  domain 717 with 1 new, api 603 + 74 skipped), `… build` (19/19), all exit 0. Live: the 19
+  `test/*.integration.test.ts`, 74/74.
+- Build: the 18 P8 pages ● (SSG), account/login/custom/book/checkout ƒ. `next start` with the
+  API: every P8 page `x-nextjs-cache: MISS` then `HIT` (`s-maxage=60`) at `/en/…`, `/fr/…` and
+  unprefixed Spanish (`/`, `/about`, `/packages/<slug>`); an unknown slug is a kept 404;
+  `/es/about` 307 to `/about`; an en browser 307 to `/en/about`; `/no-such`, `/en/no-such`,
+  `/fr/no-such` 404 in their language; `/sw.js`, robots, manifest, `/api/ota/health` and the
+  `/catalog` redirect unchanged.
+- Same bytes for an anonymous request and a signed-in traveler (magic link through Mailpit)
+  carrying `ota_currency`, `ota_display` and the hint: `/en/packages`, `/en/about`,
+  `/packages/trinidad-heritage-trail`, `/en/events`; no email in the HTML.
+- API stopped for 65 s: kept pages served `STALE`; never-rendered `/fr/about`, `/fr/packages`
+  500 (Next's plain page), not kept; API back: `MISS` 200 then `HIT`.
+- Chromium on the production build: a `?q=` Packages link hidden before the scripts
+  (`data-query="pending"`, `visibility: hidden`) and filtered after (0 trip links vs 2
+  unfiltered); Compare from `?trips=` and its removal; `?province=CU07` opens Sancti Spíritus;
+  USD `$263` on the package card; the booking card shows "Sign in" signed out and the request
+  button from the hint before any script; the Cookies line. No sideways scroll at 390, 1024 and
+  1280 on Compare and Cookies (screenshots checked).
+- Full `pnpm e2e` (seven projects, 1.8 h): 215 passed, 3 skipped, 4 failed, all
+  `responsive.spec.ts` at `[ds07-1024]`/`[ds07-1440]` on the 240 s test timeout late in the
+  run; rerun on a fresh stack: 12/12. So 219 passed, 3 skipped of 222.
+- Targeted runs before that: the new `storefront-cached-pages.spec.ts` and the extended
+  same-markup check passed; `storefront-offline.spec.ts:22` failed once late in a group (the
+  sign-out navigation did not commit in 15 s) and passed 3/3 alone (`--repeat-each=3`).
 
 ## Assumptions & unknowns
 
-- Batch 2 must change `feature-flags.spec.ts` ("follow at once") when the settings read is cached.
-- The inline script is ~4.6 KB unminified per page; production minification was not measured.
+- Next's `experimental.globalNotFound` (15.4+) is experimental; recheck on a Next upgrade, with
+  the default-locale config rewrite (the middleware-rewrite behaviour may be fixed upstream).
+- A page with no kept copy while the API is down shows Next's plain 500, not `error.tsx`
+  (flagged in known limitations and the ADR; an `app/global-error.tsx` page would be a new
+  design item for the owner).
+- Unknown slugs are kept as 404s in the page cache (cache growth under a slug scan).
 - Only Chromium was run; no screen reader.
 
 ## Traps
+
+- **`next dev` cannot show whether a page is cached** (2026-11-27): it renders every request.
+  Prove caching with `next build` (● vs ƒ) *and* `next start` (`x-nextjs-cache: MISS` then
+  `HIT`): all 18 pages built as ● and still failed at runtime until the fixes below.
+- **A build-time prerender names a dynamic read; runtime only says `DYNAMIC_SERVER_USAGE`**:
+  temporarily return `[{ locale: 'en' }]` from one page's `generateStaticParams` and build; the
+  log then has "Static generation failed due to dynamic usage on /en/about, reason: headers"
+  with a stack (here next-intl's `get requestLocale`).
+- **A root `app/not-found.tsx` is rendered into every page** and any next-intl call there
+  without a locale reads headers. Keep the unmatched 404 in `app/global-not-found.tsx`.
+- **A `not-found.tsx` gets no params**: no `generateMetadata` with next-intl there, or a
+  cached page's `notFound()` answers 500 ("Page changed from static to dynamic at runtime").
+- **Next 15.5 matches the pre-rewrite path after a middleware rewrite** (`app-page.js` reads
+  `req.url`; only config rewrites are re-applied in `prepare()`), so a page reached by
+  next-intl's rewrite is never served from the cache. Hence the `next.config.ts` rewrite.
+- **Shared reads now sit in the dev server's data cache for 60 s**: a spec that writes a
+  setting, term, advisory, release or rate and reads the storefront must reload inside
+  `toPass` for up to 90 s and raise its test timeout (see `business-terms`, `feature-flags`,
+  `advisories`, `worker-app-distribution`). A warm-up `curl` of a page counts as a visit.
+- **A function exported from a `'use client'` module is a client reference on the server**:
+  `bannerAdvisories` lives in `lib/banner-advisories.ts` for that reason.
 
 - **`page.route` misses what a service worker fetches** (2026-11-27): the storefront registers
   `public/sw.js`, so in a context that already loaded a page, blocking `_next/static/chunks`
@@ -137,18 +153,28 @@ layout reads nothing of the visitor's).
 
 ## Next
 
-1. Batch 2 (plan §3): cache the shared reads (60 s, no visitor headers), the browser's advisory
-   re-check (P6a), mark the P8 pages (`revalidate = 60` + `generateStaticParams` returning `[]`,
-   since a dynamic segment is otherwise rendered per request), move their per-visitor parts to
-   the browser, P7a's fallbacks (a failed read throws; `getPackage` returning null would cache
-   a 404), and the specs that expect a setting at once.
-2. Batch 3: the build check (fail when a P8 page is `ƒ`) and the measurement on the memcheck rig.
-3. Push `vereda`: the owner asked for it at this session's end, but this shell has no GitHub
-   credentials (no `gh`, no credential helper), so 30 commits wait locally; check
+1. Batch 3 (plan §3.3, §3.5): a check after `next build` that fails when a P8 page is ƒ; the
+   measurement on the memory-check rig (`docs/production-memory-check.md` §1,
+   `tools/load-check.mjs`): 30 pages a second for 3 minutes on public pages, cache hits, and a
+   session cookie returning the same page.
+2. Ask the owner: a branded 500 for the "no kept copy and the API is down" case (an
+   `app/global-error.tsx`, static, trilingual like Caddy's pages) or leave Next's plain page.
+3. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 4. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
    the Cookies page (flag for the owner).
-5. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md):
+5. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the five
+   from earlier sessions below stay proposed, plus:
+   - `<2026-11-27: the storefront's 18 public pages are cached 60 s (docs/cacheable-pages-plan.md
+     P8a): each calls pageLocale(params), exports revalidate = 60 and a generateStaticParams
+     returning []; a cached page reads the API only through sharedRead (no visitor headers,
+     throws on failure) and never calls cookies(), headers(), apiFetch or getServerSession. The
+     unmatched 404 is app/global-not-found.tsx (experimental.globalNotFound), never a root
+     not-found.tsx; the default locale's unprefixed paths are rewritten in next.config.ts, not by
+     the middleware. Prove caching with next build + next start, never next dev.>`
+   - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
+     "`app/global-not-found.tsx`".
+   Earlier proposals:
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
      worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
      offboardRefusals) and erasure its anonymizedAt, set only by SupplierRetentionService 30
@@ -246,3 +272,10 @@ layout reads nothing of the visitor's).
   fixing: a read that creates the cache, not a flaky spec. Fixed the reader only; the worker's
   `refreshKitPage` and `readOfflineKits`' has-then-open are recorded, not changed (an empty
   cache, and the worker change would need a `SHELL_CACHE` bump).
+- 2026-11-27 — Batch 2 built the same day as Batch 1, as the session brief named it next.
+  Proved on `next build` + `next start` rather than `next dev`, which found the three routing
+  changes (global not-found, the locale not-found's metadata, the default-locale rewrite).
+- 2026-11-27 — the layout's reads fall back while the pages' reads throw (P7a's intent with the
+  layout's limits); Next's plain 500 for a page with no kept copy is flagged, not designed.
+- 2026-11-27 — the late-run `responsive` timeouts and the offline sign-out stall were rerun on a
+  fresh stack / alone and passed, so they were recorded rather than "fixed".
