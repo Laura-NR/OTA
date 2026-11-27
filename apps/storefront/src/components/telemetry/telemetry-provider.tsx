@@ -107,7 +107,8 @@ export function TelemetryProvider({
   children: ReactNode;
 }) {
   const locale = useLocale();
-  const pathname = usePathname();
+  // Never null under the app router; the type allows it since `pages/` (the 500) exists.
+  const pathname = usePathname() ?? '';
   const { signedIn } = useSession();
   const { codeNow } = useCurrency();
   // The server's HTML is the same for every visitor: the choice is read from

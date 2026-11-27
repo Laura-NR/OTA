@@ -51,3 +51,13 @@ const plexMono = localFont({
 });
 
 export const fontVariables = `${fraunces.variable} ${inter.variable} ${plexMono.variable}`;
+
+/**
+ * The same faces as CSS family names, for the pages router's 500 page
+ * (`pages/_app.tsx`), where `next/font` cannot put the variables on `<html>`.
+ */
+export const fontFamilies = {
+  display: fraunces.style.fontFamily,
+  body: inter.style.fontFamily,
+  mono: plexMono.style.fontFamily,
+};

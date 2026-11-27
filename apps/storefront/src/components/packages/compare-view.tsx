@@ -59,7 +59,7 @@ export function CompareFromQuery({
   /** The empty state's words and link, for a Compare with no trips. */
   empty: ReactNode;
 }) {
-  const wanted = useSearchParams().get('trips') ?? '';
+  const wanted = useSearchParams()?.get('trips') ?? '';
   const trips = wanted
     .split(',')
     .map((slug) => catalogue.find((trip) => trip.slug === slug))
