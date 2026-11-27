@@ -29,9 +29,10 @@ const prisma = new PrismaClient();
 
 /**
  * Runtime feature flags (M9 D8b), end to end: one Super Admin switches five
- * flags off in the Features group, a second applies it, and the storefront,
- * the API and the desk follow at once (the desk's Applications and Custom
- * proposals say their queue is closed, and Messages and Reports lose the AI);
+ * flags off in the Features group, a second applies it, and the API and the
+ * desk follow at once (the desk's Applications and Custom proposals say their
+ * queue is closed, and Messages and Reports lose the AI) and the storefront
+ * within a minute (its public pages are kept 60 s, cacheable pages P2a);
  * switching them on again reopens them.
  * This spec owns the address and booking above and the settings versions
  * whose reason starts with "E2E flags". `afterAll` switches the flags back on
@@ -181,14 +182,20 @@ test.describe('M9 runtime feature flags', () => {
     ).toHaveText('Off');
   });
 
-  test('the storefront, the API and the desk follow at once', async ({ page }) => {
-    await page.goto(`${STOREFRONT_URL}/en/join`);
-    await expect(
-      page.getByRole('heading', { name: 'Applications are closed for now' }),
-    ).toBeVisible();
-    await expect(
-      page.getByRole('contentinfo').getByRole('link', { name: 'Join our network' }),
-    ).toHaveCount(0);
+  test('the API and the desk follow at once, the storefront within a minute', async ({
+    page,
+  }) => {
+    // Public pages and the flags they read are kept 60 s (cacheable pages P2a).
+    test.setTimeout(240_000);
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/en/join`);
+      await expect(
+        page.getByRole('heading', { name: 'Applications are closed for now' }),
+      ).toBeVisible({ timeout: 2_000 });
+      await expect(
+        page.getByRole('contentinfo').getByRole('link', { name: 'Join our network' }),
+      ).toHaveCount(0, { timeout: 2_000 });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
 
     const refused = await page.request.post(
       `${STOREFRONT_URL}/api/ota/supplier-applications`,
@@ -210,11 +217,16 @@ test.describe('M9 runtime feature flags', () => {
     });
 
     // The province map is gone; the province buttons still pick.
-    await page.goto(`${STOREFRONT_URL}/en/destinations`);
-    await expect(page.getByRole('heading', { name: 'Cuba, west to east' })).toHaveCount(
-      0,
-    );
-    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/en/destinations`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible({
+        timeout: 2_000,
+      });
+      await expect(page.getByRole('heading', { name: 'Cuba, west to east' })).toHaveCount(
+        0,
+        { timeout: 2_000 },
+      );
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
     await expect(page.getByText('Pick a province for its hosts')).toBeVisible();
 
     // The desk offers only the transfer rail, and the API refuses a card link.
@@ -265,15 +277,26 @@ test.describe('M9 runtime feature flags', () => {
   });
 
   test('switching them on again reopens the portal and the map', async ({ page }) => {
+    test.setTimeout(240_000);
     await switchFlags(proposer.page, founder.page, true);
     flagsOff = false;
-    await page.goto(`${STOREFRONT_URL}/en/join`);
-    await expect(page.getByRole('heading', { name: 'Join our network' })).toBeVisible();
-    await expect(
-      page.getByRole('contentinfo').getByRole('link', { name: 'Join our network' }),
-    ).toBeVisible();
-    await page.goto(`${STOREFRONT_URL}/en/destinations`);
-    await expect(page.getByRole('heading', { name: 'Cuba, west to east' })).toBeVisible();
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/en/join`);
+      await expect(page.getByRole('heading', { name: 'Join our network' })).toBeVisible({
+        timeout: 2_000,
+      });
+      await expect(
+        page.getByRole('contentinfo').getByRole('link', { name: 'Join our network' }),
+      ).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/en/destinations`);
+      await expect(page.getByRole('heading', { name: 'Cuba, west to east' })).toBeVisible(
+        {
+          timeout: 2_000,
+        },
+      );
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
     await proposer.page.goto('/suppliers/applications');
     await expect(
       proposer.page.getByRole('heading', { name: 'Applications', level: 1 }),

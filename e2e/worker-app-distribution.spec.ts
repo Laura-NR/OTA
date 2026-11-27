@@ -78,11 +78,18 @@ test.describe('worker app distribution', () => {
       storageState: { cookies: [], origins: [] },
     });
     const page = await phone.newPage();
-    await page.goto(`${STOREFRONT_URL}/app`);
-    await expect(
-      page.getByRole('heading', { name: 'App de colaboradores' }),
-    ).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Versión 0.1.0' })).toBeVisible();
+    // The page and its release read are kept 60 s (cacheable pages P2a), so the
+    // release written above can take a minute to show.
+    test.setTimeout(180_000);
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/app`);
+      await expect(
+        page.getByRole('heading', { name: 'App de colaboradores' }),
+      ).toBeVisible({ timeout: 5_000 });
+      await expect(page.getByRole('heading', { name: 'Versión 0.1.0' })).toBeVisible({
+        timeout: 2_000,
+      });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
     await expect(page.getByText('publicada el 15 de noviembre de 2026')).toBeVisible();
     await expect(page.getByTestId('certificate')).toHaveText(FINGERPRINT);
     await expect(page.getByText('Solo para Android')).toHaveCount(0);

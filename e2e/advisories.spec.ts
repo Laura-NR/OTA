@@ -91,6 +91,8 @@ test.describe('M7 advisories', () => {
     page,
     browser,
   }) => {
+    // Travel info's list can take a minute to follow (cacheable pages P2a).
+    test.setTimeout(180_000);
     // The Super Admin drafts it in the Content section.
     await signIn(page);
     await page
@@ -195,13 +197,18 @@ test.describe('M7 advisories', () => {
       )
       .toBe(1);
 
-    // Acknowledged, it starts collapsed on the next page; Travel info lists it.
-    await page.goto(`${STOREFRONT_URL}/en/travel-info`);
-    await expect(
-      page.getByRole('button', { name: 'Show the critical advisory' }),
-    ).toBeVisible();
-    const current = page.locator('#advisories');
-    await expect(current.getByText(HEADLINE, { exact: true })).toBeVisible();
-    await expect(current).toContainText('Source: Insmet watch');
+    // Acknowledged, it starts collapsed on the next page; Travel info lists it
+    // (its list is kept 60 s, cacheable pages P2a; the banner asks on each load).
+    await expect(async () => {
+      await page.goto(`${STOREFRONT_URL}/en/travel-info`);
+      await expect(
+        page.getByRole('button', { name: 'Show the critical advisory' }),
+      ).toBeVisible({ timeout: 5_000 });
+      const current = page.locator('#advisories');
+      await expect(current.getByText(HEADLINE, { exact: true })).toBeVisible({
+        timeout: 2_000,
+      });
+      await expect(current).toContainText('Source: Insmet watch', { timeout: 2_000 });
+    }).toPass({ timeout: 90_000, intervals: [5_000] });
   });
 });

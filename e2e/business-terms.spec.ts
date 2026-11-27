@@ -52,9 +52,18 @@ async function desk(browser: Browser, email?: string) {
   return { context, page };
 }
 
-async function supportContacts(page: Page) {
-  await page.goto(`${STOREFRONT_URL}/en/support`);
-  return page.getByRole('region', { name: /emergenc/i });
+/**
+ * The traveler's Support page lists `shown` and not `gone` among its emergency
+ * contacts. The page and the terms it reads are kept 60 s
+ * (`docs/cacheable-pages-plan.md` P2a), so a change shows within a minute.
+ */
+async function expectSupportContacts(page: Page, shown: string, gone: string) {
+  await expect(async () => {
+    await page.goto(`${STOREFRONT_URL}/en/support`);
+    const region = page.getByRole('region', { name: /emergenc/i });
+    await expect(region.getByText(shown)).toBeVisible({ timeout: 2_000 });
+    await expect(region.getByText(gone)).toHaveCount(0, { timeout: 2_000 });
+  }).toPass({ timeout: 90_000, intervals: [5_000] });
 }
 
 test.describe('M9 business terms', () => {
@@ -96,6 +105,8 @@ test.describe('M9 business terms', () => {
   });
 
   test('a Super Admin proposes new emergency contacts and a second applies them', async () => {
+    // The Support page can take a minute to follow (expectSupportContacts).
+    test.setTimeout(180_000);
     const { page } = proposer;
     await expect(
       page.getByRole('heading', { name: 'Business terms in force' }),
@@ -143,9 +154,7 @@ test.describe('M9 business terms', () => {
     );
 
     // The traveler's Support page and the Manifest tab read the terms in force.
-    const region = await supportContacts(approver);
-    await expect(region.getByText(NIGHT_LINE.label)).toBeVisible();
-    await expect(region.getByText('Operations desk (24/7)')).toHaveCount(0);
+    await expectSupportContacts(approver, NIGHT_LINE.label, 'Operations desk (24/7)');
     await approver.goto('/settings?tab=manifest');
     await expect(
       approver.getByText(
@@ -198,6 +207,8 @@ test.describe('M9 business terms', () => {
   });
 
   test('"Back to the file" restores the manifest contacts once applied', async () => {
+    // The Support page can take a minute to follow (expectSupportContacts).
+    test.setTimeout(180_000);
     const { page } = proposer;
     await page.goto('/settings?tab=terms');
     const contacts = page.getByRole('group', { name: 'Emergency contacts' });
@@ -228,8 +239,6 @@ test.describe('M9 business terms', () => {
       0,
     );
 
-    const region = await supportContacts(approver);
-    await expect(region.getByText('Operations desk (24/7)')).toBeVisible();
-    await expect(region.getByText(NIGHT_LINE.label)).toHaveCount(0);
+    await expectSupportContacts(approver, 'Operations desk (24/7)', NIGHT_LINE.label);
   });
 });

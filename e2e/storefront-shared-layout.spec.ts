@@ -7,7 +7,8 @@ const TRAVELER = 'traveler@example.test';
 
 /**
  * Batch 1 of `docs/cacheable-pages-plan.md`: the storefront's shared layout
- * reads nothing of the visitor's, so a page can later be cached for everyone.
+ * reads nothing of the visitor's, so a page can be cached for everyone (Batch
+ * 2 caches the public pages).
  * What differs per visitor is marked on `<html>` by the top-of-page script
  * before the first paint (P3a–P5a) and read by the providers in the browser.
  */
@@ -65,7 +66,19 @@ test.describe('the storefront layout is the same for every visitor', () => {
 
     const anonymous = await request.newContext();
     try {
-      for (const path of ['/en/about', '/en/packages', '/en/travel-info']) {
+      // Batch 2 caches whole pages, so every page with a per-visitor part
+      // the browser now applies is the same too (cacheable pages P8a).
+      for (const path of [
+        '/en/about',
+        '/en/packages',
+        '/en/travel-info',
+        '/en/packages/trinidad-heritage-trail',
+        '/en/packages/compare',
+        '/en/destinations',
+        '/en/events/havana-jazz-festival-2027',
+        '/en/legal/cookies',
+        '/en/app',
+      ]) {
         const mine = await traveler.request.get(`${STOREFRONT_URL}${path}`);
         const theirs = await anonymous.get(`${STOREFRONT_URL}${path}`);
         expect(mine.status(), path).toBe(200);
