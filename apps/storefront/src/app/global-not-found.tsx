@@ -15,6 +15,12 @@ export async function generateMetadata(): Promise<Metadata> {
  * An unmatched path (`/en/old-link`, `/old-link`, an unknown locale). No route
  * matches, so Next renders this with status 404 entirely on the server, in the
  * locale the middleware resolved and the whole site layout.
+ *
+ * A global not-found (`experimental.globalNotFound`), not the root
+ * `not-found.tsx`: Next renders a segment's `not-found` into every page under
+ * it, and this one reads the middleware's locale header, which would make every
+ * cached page per request (`docs/cacheable-pages-plan.md` P8a). A global one is
+ * rendered only for a path no route matches.
  */
 export default async function RootNotFound() {
   const locale = await getLocale();

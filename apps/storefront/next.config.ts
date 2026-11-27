@@ -1,4 +1,4 @@
-import { SUPPORTED_LOCALES } from '@ota/i18n';
+import { DEFAULT_LOCALE, SUPPORTED_LOCALES } from '@ota/i18n';
 import type { NextConfig } from 'next';
 import createNextIntlPlugin from 'next-intl/plugin';
 
@@ -24,6 +24,8 @@ const LOCALE = `:locale(${SUPPORTED_LOCALES.join('|')})`;
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,
+  // An unmatched path's 404 is app/global-not-found.tsx, outside the page tree.
+  experimental: { globalNotFound: true },
   async redirects() {
     return MOVED.flatMap(([from, to]) => [
       { source: from, destination: to, permanent: false },
@@ -31,10 +33,23 @@ const nextConfig: NextConfig = {
     ]);
   },
   async rewrites() {
-    return [
-      { source: '/api/auth/:path*', destination: `${apiUrl}/api/auth/:path*` },
-      { source: '/api/ota/:path*', destination: `${apiUrl}/:path*` },
-    ];
+    return {
+      // An unprefixed path is the default locale's (`src/middleware.ts` lets it
+      // through): `/about` is `/es/about`. Locale prefixes, `api`, Next's own
+      // paths and files (a dot in the first segment) are left alone.
+      beforeFiles: [
+        { source: '/', destination: `/${DEFAULT_LOCALE}` },
+        {
+          source: `/:first((?!(?:${[...SUPPORTED_LOCALES, 'api', '_next', '_vercel'].join('|')})(?:/|$))[^./]+)/:rest*`,
+          destination: `/${DEFAULT_LOCALE}/:first/:rest*`,
+        },
+      ],
+      afterFiles: [
+        { source: '/api/auth/:path*', destination: `${apiUrl}/api/auth/:path*` },
+        { source: '/api/ota/:path*', destination: `${apiUrl}/:path*` },
+      ],
+      fallback: [],
+    };
   },
 };
 

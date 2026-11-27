@@ -4,7 +4,7 @@ import { getTranslations } from 'next-intl/server';
 import { brand } from '@/lib/brand';
 import { getTenantConfig } from '@/lib/tenant';
 
-/** The site's title, description and icon in a locale: the locale layout's, and the root 404's. */
+/** The site's title, description and icon in a locale: the locale layout's, and the unmatched path's 404. */
 export async function siteMetadata(locale: string): Promise<Metadata> {
   const tenant = getTenantConfig();
   const t = await getTranslations({ locale, namespace: 'metadata' });
