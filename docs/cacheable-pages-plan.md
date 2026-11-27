@@ -237,10 +237,13 @@ per request (ƒ).
     screen. Only a page with no API read of its own (Blog, a post, Privacy, Cookies) can
     therefore be kept, for up to 60 s, with the manifest's flags, EUR only and no advisory in
     its HTML; the banner's re-check still shows the advisories.
-  - When a page has no kept copy and the API is down, the visitor gets Next's plain 500 page,
-    not the site's error page with "Try again": a failed cached render never reaches
-    `error.tsx`. A kept copy is served (`STALE`) while the API is down, and the page recovers on
-    the next request once it is back (both checked).
+  - When a page has no kept copy and the API is down, a failed cached render never reaches
+    `error.tsx`: Next serves a pages-router `/500` if there is one. So the site's 500 is
+    `src/pages/500.tsx` (prerendered at build, the Errors board's words in es/en/fr, the
+    visitor's language first, "Try again" reloads), added at the owner's request the same day;
+    `app/global-error.tsx` shows the same page for a client-side failure of the layout. A kept
+    copy is served (`STALE`) while the API is down, and the page recovers on the next request
+    once it is back (both checked).
   - The e2e specs that expected a setting at once (`feature-flags`, `business-terms`, the
     advisories' Travel info list) reload for up to 90 s.
 - **Not yet (Batch 3):** the build check (fail when a P8 page is ƒ) and the measurement on the

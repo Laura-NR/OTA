@@ -15,9 +15,12 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   a minute late on them (P2a; the API still prices and refuses with what is in force), and an
   e2e spec that changes one waits up to 90 s. The site banner asks for the advisories on
   every page load, so a new advisory shows on the next page, after the page has drawn. When a
-  page has never been rendered since a deploy and the API is down, the visitor gets Next's
-  plain "500 Internal Server Error" page, not the site's error page; a page already kept is
-  served from its copy meanwhile. Blog, a post, Privacy and Cookies read nothing of the API
+  page has never been rendered since a deploy and the API is down, the visitor gets the
+  site's static 500 page (`src/pages/500.tsx`, all three languages); it shows Spanish first
+  until its script has read the address, uses the design system's default colours (a tenant
+  with its own palette is not applied there, as it is read at run time), and has no error
+  digest, so its reference is "500 · <path>". A page already kept is served from its copy
+  meanwhile. Blog, a post, Privacy and Cookies read nothing of the API
   themselves, so if one is first rendered while the API is down it is kept up to 60 s with
   the manifest's flags, EUR only and no advisory in its HTML (the banner's re-check still
   shows one). Each unknown package, event or destination slug requested is kept as a 404 in

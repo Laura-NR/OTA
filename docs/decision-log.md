@@ -884,3 +884,11 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   keeping their server HTML. The pending-query mark joined `prePaint` rather than a second
   inline script. Specs that expected a setting at once reload for up to 90 s, the pattern
   already used for the catalogue.
+- 2026-11-27 — the owner asked for a branded 500 for the "no kept copy and the API is down"
+  case. Next serves a pages-router `/500` for a failed render and never `app/global-error.tsx`
+  (checked on `next start`), so the page is `src/pages/500.tsx`, prerendered, with a minimal
+  `_app`/`_document` (the site's stylesheet, the font tokens on `:root`); `global-error.tsx`
+  shares the component for client-side layout failures. The words are the existing
+  `errors.server` strings carried in the component (the catalogue cannot load there); the
+  visitor's language first, then the other two, as on Caddy's pages. The `pages/` directory
+  makes `next/navigation`'s hooks nullable in Next's types; the three direct callers handle it.

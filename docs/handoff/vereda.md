@@ -51,17 +51,26 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
 - Full `pnpm e2e` (seven projects, 1.8 h): 215 passed, 3 skipped, 4 failed, all
   `responsive.spec.ts` at `[ds07-1024]`/`[ds07-1440]` on the 240 s test timeout late in the
   run; rerun on a fresh stack: 12/12. So 219 passed, 3 skipped of 222.
+- Branded 500 (after the owner's request): `next build` lists `○ /500`; `next start` with the
+  API down: `/en/about`, `/fr/packages`, `/about` answer 500 with `no-store` and the branded
+  page, `/500` itself 404, the 404 pages unchanged. Chromium at 390/1024/1280: English first for
+  `/en/…`, Fraunces/Inter, the wordmark, the primary button `#0b4f6c`, no sideways scroll
+  (screenshots checked); "Réessayer" on `/fr/support` after the API came back loaded the page
+  (200). Lint, format:check, forced typecheck/test/build all exit 0 again (domain 717, api 603).
+  Storefront e2e on `next dev` with the `pages/` directory (every `storefront*`, accessibility,
+  display currencies, events, worker-app distribution; `default` project): 75 passed, 1 failed
+  (`storefront.spec.ts:6`, a client navigation to a not-yet-compiled destination page that did
+  not commit in 15 s), which passed 2/2 alone (`--repeat-each=2`, 8/8 tests).
 - Targeted runs before that: the new `storefront-cached-pages.spec.ts` and the extended
   same-markup check passed; `storefront-offline.spec.ts:22` failed once late in a group (the
   sign-out navigation did not commit in 15 s) and passed 3/3 alone (`--repeat-each=3`).
 
 ## Assumptions & unknowns
 
+- The 500 page can't be reached in `next dev` (it shows the overlay) or by URL, so no e2e covers
+  it; it was checked by hand on `next start`.
 - Next's `experimental.globalNotFound` (15.4+) is experimental; recheck on a Next upgrade, with
   the default-locale config rewrite (the middleware-rewrite behaviour may be fixed upstream).
-- A page with no kept copy while the API is down shows Next's plain 500, not `error.tsx`
-  (flagged in known limitations and the ADR; an `app/global-error.tsx` page would be a new
-  design item for the owner).
 - Unknown slugs are kept as 404s in the page cache (cache growth under a slug scan).
 - Only Chromium was run; no screen reader.
 
@@ -85,6 +94,12 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
   setting, term, advisory, release or rate and reads the storefront must reload inside
   `toPass` for up to 90 s and raise its test timeout (see `business-terms`, `feature-flags`,
   `advisories`, `worker-app-distribution`). A warm-up `curl` of a page counts as a visit.
+- **A failed server render never reaches `app/global-error.tsx`**: Next serves the
+  pages-router `/500` (then its own `_error`). Hence `src/pages/500.tsx`. Its `pages/`
+  directory makes `usePathname`/`useSearchParams` from `next/navigation` nullable in Next's
+  types; `next build` (not `tsc`) is what fails on it.
+- **Reordering keyed sections animates their buttons** (`transition-colors`): the 500 page keys
+  sections by position and language, so a reorder after the path is read does not fade.
 - **A function exported from a `'use client'` module is a client reference on the server**:
   `bannerAdvisories` lives in `lib/banner-advisories.ts` for that reason.
 
@@ -157,13 +172,11 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
    measurement on the memory-check rig (`docs/production-memory-check.md` §1,
    `tools/load-check.mjs`): 30 pages a second for 3 minutes on public pages, cache hits, and a
    session cookie returning the same page.
-2. Ask the owner: a branded 500 for the "no kept copy and the API is down" case (an
-   `app/global-error.tsx`, static, trilingual like Caddy's pages) or leave Next's plain page.
-3. Push `vereda` when the owner can (no GitHub credentials here); check
+2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
-4. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
+3. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
    the Cookies page (flag for the owner).
-5. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the five
+4. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the five
    from earlier sessions below stay proposed, plus:
    - `<2026-11-27: the storefront's 18 public pages are cached 60 s (docs/cacheable-pages-plan.md
      P8a): each calls pageLocale(params), exports revalidate = 60 and a generateStaticParams
@@ -171,7 +184,8 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
      throws on failure) and never calls cookies(), headers(), apiFetch or getServerSession. The
      unmatched 404 is app/global-not-found.tsx (experimental.globalNotFound), never a root
      not-found.tsx; the default locale's unprefixed paths are rewritten in next.config.ts, not by
-     the middleware. Prove caching with next build + next start, never next dev.>`
+     the middleware. Prove caching with next build + next start, never next dev. A failed
+     server render shows src/pages/500.tsx (static, es/en/fr), never app/global-error.tsx.>`
    - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
      "`app/global-not-found.tsx`".
    Earlier proposals:
@@ -279,3 +293,6 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
   layout's limits); Next's plain 500 for a page with no kept copy is flagged, not designed.
 - 2026-11-27 — the late-run `responsive` timeouts and the offline sign-out stall were rerun on a
   fresh stack / alone and passed, so they were recorded rather than "fixed".
+- 2026-11-27 — the owner chose the branded 500. Built as `pages/500.tsx` because Next never uses
+  `global-error.tsx` for a failed server render (proved on `next start` before and after);
+  reused the reviewed `errors.server` strings rather than new copy.

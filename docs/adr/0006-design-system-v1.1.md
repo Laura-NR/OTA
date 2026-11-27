@@ -2346,6 +2346,10 @@ token, migration or dependency was added. The design gaps were resolved with wha
 - **The worker app page**: the "Android only" notice appears once the scripts have run on an
   iPhone, above the release card.
 - **Errors**: a page that cannot be rendered while the API is down, and has no kept copy, shows
-  Next's plain 500 page, not the Errors board's 500; a kept copy is served meanwhile. A page's
+  the Errors board's 500 as a static page (the owner's request): the wordmark, the site's type
+  and colours, the board's words in the visitor's language first and the other two below, "Try
+  again" (a reload), the home link and the booking advice with "500 · <path>" as the
+  reference; the first language's "Try again" is primary, the others secondary. A kept copy is
+  served meanwhile. A page's
   own 404 is unchanged except that its server HTML carries the site's title until the content's
   "Page not found" title takes over on hydration.
