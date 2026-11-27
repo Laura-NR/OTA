@@ -1,0 +1,173 @@
+# Cacheable public pages: plan for review
+
+- **Date:** 2026-11-27
+- **Status:** Proposed. Nothing is built until the owner approves P1–P8.
+- **Reader:** the owner, who approves before anything is built. It changes how every public
+  storefront page is rendered, so it is planned first (`docs/production-memory-check.md` §4,
+  "Later, separately").
+- **Migration:** none. **New dependency:** none. **API change:** none (every read the browser
+  would make already exists behind the `/api/ota` and `/api/auth` rewrites).
+
+## 1. Today
+
+- **Every storefront page is rendered for each request.** The shared layout
+  (`apps/storefront/src/components/site-document.tsx`) reads the visitor's cookies (display
+  preferences `ota_display`, cookie choice `ota_consent`, dismissed advisories) and asks the API
+  who they are. Reading a cookie or a header on the server makes the whole page "dynamic" in
+  Next.js, so nothing is ever served from a page cache.
+- **Five API calls before the page's own data**, none cached: the settings in force
+  (`/tenant/config`: features and business terms), the session (`/api/auth/get-session`), the
+  display currencies (`/catalog/currencies`), the visitor's profile (`/me`, for a saved
+  currency) and the active advisories (`/advisories/active`). A signed-in visitor with a
+  critical advisory adds a sixth (acknowledgements). Only the catalogue reads (package, event
+  and catalog lists) are cached, for 60 s.
+- **Measured 2026-11-22:** about 100 ms of rendering per page, so one storefront process
+  clears about 16 pages a second. Above that it ran out of memory. Since L2a, Caddy turns the
+  excess away with the "too many visitors" page.
+- **What differs per visitor** on a public page: the header's "Sign in"/"Account" link (and
+  the bottom bar and menu), the display currency of every price, the display modes (larger
+  text, reduced motion, high contrast, low bandwidth), the cookie banner, advisories the
+  visitor dismissed or acknowledged, and on a few pages: the filters in the address
+  (Packages, Destinations, Compare), the current cookie choice (Cookies page), the phone type
+  (worker app page), and the event-request button (event page).
+
+## 2. Decisions (options and recommendation)
+
+**P1. How pages become cacheable.**
+- **(a) Recommended.** Next.js's own page cache (ISR) on the version we run (15.5): a public
+  page is rendered once, kept, and re-rendered in the background at most every 60 s. What
+  differs per visitor moves to the browser (P3–P6). No upgrade, no new dependency. Next.js
+  writes the cache under `.next`, which the production image already leaves writable.
+- (b) Upgrade to Next.js 16 and its "cache components" (a cached page with holes filled per
+  visitor). Cleaner in the end, but a major-version upgrade of both web apps (an Article 2
+  decision on its own), and the per-visitor holes would still need the same work as (a).
+- (c) A cache in Caddy. Needs a Caddy plugin (a custom Caddy build, a new dependency), and
+  with today's pages it would serve one visitor's page to another. Not recommended.
+- (d) Leave rendering as is and add a second storefront process when traffic needs it (L2b).
+  About twice the pages a second for ~250–450 MiB more memory; (a) does not rule it out.
+
+**P2. How fresh a cached page is.**
+- **(a) Recommended.** 60 s, as the catalogue already is. Next.js serves the kept copy and
+  re-renders after it, so a page nobody has opened for a while is shown once with the older
+  copy and replaced at once. A package or price change, a switched feature or changed terms
+  can therefore show late on a page, as today for the catalogue. That is safe because the API
+  decides every booking, price and flag: the Booking form prices again and refuses a moved
+  price (409 `PriceChanged`), and a switched-off feature is refused (409 `FEATURE_OFF`).
+- (b) Instant updates: the API tells the storefront to drop its copy when the desk publishes
+  something. Needs a shared secret, a call from the API to every storefront process, and
+  retries. Worth it only if (a)'s delay shows up as a real problem.
+
+**P3. Signed in or not, on a cached page.** The session cookie cannot be read by the
+browser's scripts (by design), so the page cannot know at once.
+- **(a) Recommended.** A device hint cookie, `ota_signed_in=1`, with no identity in it,
+  written by the browser after sign-in and removed at sign-out. A tiny script at the top of
+  the page reads it before anything is drawn, so the header shows "Account" or "Sign in"
+  without a flash. The browser then confirms with one session read, corrects the hint if it
+  was stale (an expired session), and loads what a signed-in page needs (saved currency,
+  acknowledged advisories). The hint decides nothing: `/account` still asks the API, as
+  today. It is a new cookie, so the Cookies page's list gains a row (essential, like
+  `ota_display`).
+- (b) No hint: the header shows "Sign in" until the session read answers, so a signed-in
+  traveler sees the label change on every page.
+
+**P4. Prices in the visitor's currency.**
+- **(a) Recommended.** The cached page carries the day's rates (the same for everyone). The
+  browser picks the visitor's currency with the same rule as today
+  (`resolveDisplayCurrency`: saved choice, then the `ota_currency` cookie, then the browser
+  language) and shows the prices. Visitors whose cookie says EUR see prices at once; for the
+  others the price text stays invisible (its space kept, so nothing moves) until the browser
+  has chosen, usually well under a second. No visitor ever sees a price in the wrong
+  currency. The package page's server-rendered prices become the existing client price
+  components.
+- (b) Show euros first, then switch. Simpler, but non-EUR visitors see every price change
+  on every page.
+- (c) Keep pages with prices per request. That keeps Home, Packages, the package pages and
+  Compare, the most visited pages, out of the cache.
+
+**P5. Display modes, the cookie banner and dismissed advisories.**
+- **(a) Recommended.** The same small script at the top of the page (P3) reads `ota_display`,
+  `ota_consent` and the dismissed-advisories cookie and marks the page before it is drawn:
+  larger text and the other modes apply from the first paint as today, the banner shows only
+  to a visitor who has not chosen, and a dismissed advisory stays hidden. One inline script
+  (there is no Content Security Policy today; if one is added, it needs this script's hash).
+- (b) Apply them after the page loads. A larger-text reader would see small text first, an
+  accessibility regression. Not recommended.
+
+**P6. Advisories (safety notices).**
+- **(a) Recommended.** The cached page carries the advisories as of its copy, and the browser
+  asks the API on every page load (the existing public `/advisories/active`). A critical
+  advisory therefore shows on the next page load, never 60 s or a quiet page's age late. For a
+  signed-in traveler the browser then loads their acknowledgements, as the server does now.
+- (b) Only in the cached copy. Simpler, but a critical notice could reach a visitor late.
+  Not recommended.
+
+**P7. When the API cannot be reached while a page is rendered.** Today a page falls back
+(an empty catalogue, a package page answering "not found", the file's terms) for that one
+request. Kept for 60 s, a fallback would be served to everyone, and a package page would be
+cached as "not found".
+- **(a) Recommended.** On a cached page a failed read fails the render. Next.js then keeps
+  serving the last good copy, and tries again on the next request. Only a page that has no
+  copy yet (the first minutes after a deploy, if the API is also down) shows the error page
+  with "Try again". A real "not found" (the API answers 404) is still a 404.
+- (b) Keep today's fallbacks and accept that they are cached for up to 60 s.
+
+**P8. Which pages.**
+- **(a) Recommended.** Cached: Home, Packages, a package page, Compare, Destinations and a
+  destination, Events and an event, Blog and a post, About, Join our network, Travel info,
+  Support, Privacy, Cookies, the worker app page and the offline page. The address filters
+  (Packages, Destinations, Compare), the Cookies page's current choice, the phone type and the
+  event-request button move to the browser. A link with filters in it hides the list until
+  the browser has applied them, so the visitor never sees the unfiltered list first.
+  Per request as today: the account pages, sign-in, the custom-trip form, the Booking form
+  and both checkout pages (each is about one visitor's own data, and each is seldom opened).
+- (b) Cache only the pages with no prices and no address filters. Far less work, but most
+  traffic would still be rendered per request.
+
+## 3. What lands (P1a–P8a)
+
+1. **The layout without per-visitor reads.** `SiteDocument` reads only shared data (the
+   settings in force, rates and advisories as cached reads, the tenant's words). The new
+   top-of-page script and the session hint (P3, P5); `CurrencyProvider`, `TelemetryProvider`,
+   `DisplayProvider`, the header, menu, bottom bar and strips take what is per visitor from
+   the browser. The cached reads stop sending the visitor's address (as the memory check's L1a
+   requires: Next.js keys its cache on headers).
+2. **The pages.** The P8 list, each marked to revalidate every 60 s; the per-visitor parts as
+   small client components; the package page's prices; the fallback rule (P7).
+3. **A build check.** After `next build`, a check in the storefront's build that fails when a
+   page on the P8 list is reported as rendered per request. A future cookie read in the layout
+   would otherwise switch the whole cache off silently.
+4. **Tests.** Unit tests for the hint and the browser-side choices (currency, filters); the
+   existing e2e suite (it runs `next dev`, which renders per request, so it covers the browser
+   paths), plus specs for the header after sign-in and sign-out, a non-EUR currency on a
+   package page, a dismissed advisory, a filtered Packages link, and the Cookies page's choice.
+   axe and the DS 07 widths as usual.
+5. **Measured before it ships.** The memory-check rig (`docs/production-memory-check.md` §1,
+   `tools/load-check.mjs`, production build): proof that a cached page is served from the
+   cache, that a signed-in visitor's cached page carries no personal data (a request with a
+   session cookie returns the same page as one without), and the same load steps as on
+   2026-11-22. **Target:** 30 pages a second for 3 minutes on the public pages with no
+   failure and no restart (it was 73 % failed). Caddy's 40-in-flight limit (L2a) stays.
+6. **Docs.** The memory-check doc (results), the deployment plan's D5 figures if they move,
+   known limitations (P2's delay, P7's first-minutes case), the decision log, the ADR 0006
+   amendment for the visual choices (invisible prices while choosing, the hidden filtered
+   list), the handoff.
+
+**Size:** larger than recent items. Batch 1 (the layout and the top-of-page script) unlocks
+everything else and is the riskiest; batches 2–3 (the pages, the build check) follow; the
+measurement closes it. It may take two sessions.
+
+## 4. Not in this batch
+
+- Instant updates when the desk publishes (P2b), the Next.js 16 upgrade (P1b), a second
+  storefront process (L2b, after D24).
+- The desk: it is staff-only and rendered per request; its load is a handful of people.
+- Caching the account, booking and checkout pages.
+
+## 5. Risks
+
+- **Hydration warnings** where the top-of-page script changes the page before React takes over
+  (`<html>`'s attributes). The usual answer is to tell React to expect it on `<html>` only.
+- **e2e timing.** Labels and prices now settle a moment after the page appears. Playwright
+  waits for them, but specs that read text at once may need the usual `toPass()`.
+- **`next dev` does not cache**, so only the production build on the rig proves the cache. The
+  build check (§3.3) keeps it proved between measurements.
