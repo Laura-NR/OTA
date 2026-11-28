@@ -25,6 +25,8 @@ function createFakePrisma() {
     {
       status: 'CONFIRMED',
       userId: 'user-a',
+      startDate: new Date('2026-10-01T00:00:00Z'),
+      travelers: [],
       tourismCategory: 'ECOTOURISM',
       partySize: 1,
       user: { nationality: 'ES' },
@@ -40,6 +42,8 @@ function createFakePrisma() {
     {
       status: 'DRAFT',
       userId: 'user-b',
+      startDate: new Date('2026-10-01T00:00:00Z'),
+      travelers: [],
       tourismCategory: 'GENERAL',
       partySize: 1,
       user: { nationality: null },

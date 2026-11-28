@@ -19,13 +19,17 @@ const TRAVELER = {
   role: 'TRAVELER',
 };
 
+const reservationQueries: unknown[] = [];
+
 function createFakePrisma() {
   const reservations = [
     {
-      userId: 'traveler-a',
+      status: 'CONFIRMED',
+      startDate: new Date('2026-10-01T00:00:00Z'),
       tourismCategory: 'ECOTOURISM',
       partySize: 2,
       user: { nationality: 'ES' },
+      travelers: [{ nationality: 'ES' }, { nationality: 'CA' }],
       serviceItems: [
         {
           serviceType: 'ACCOMMODATION',
@@ -36,10 +40,12 @@ function createFakePrisma() {
       ],
     },
     {
-      userId: 'traveler-a',
+      status: 'COMPLETED',
+      startDate: new Date('2026-10-01T00:00:00Z'),
       tourismCategory: 'GENERAL',
       partySize: 1,
       user: { nationality: 'ES' },
+      travelers: [],
       serviceItems: [
         {
           serviceType: 'GUIDE',
@@ -50,10 +56,12 @@ function createFakePrisma() {
       ],
     },
     {
-      userId: 'traveler-b',
+      status: 'IN_PROGRESS',
+      startDate: new Date('2026-11-01T00:00:00Z'),
       tourismCategory: 'NATURE',
       partySize: 3,
       user: { nationality: 'FR' },
+      travelers: [],
       serviceItems: [
         {
           serviceType: 'EXPERIENCE',
@@ -63,6 +71,23 @@ function createFakePrisma() {
         },
       ],
     },
+    // Neither a cancelled nor an unpaid trip counts (S1a).
+    ...['CANCELLED', 'PENDING_PAYMENT'].map((status) => ({
+      status,
+      startDate: new Date('2026-10-05T00:00:00Z'),
+      tourismCategory: 'CULTURAL',
+      partySize: 4,
+      user: { nationality: 'DE' },
+      travelers: [],
+      serviceItems: [
+        {
+          serviceType: 'ACCOMMODATION',
+          province: 'Holguín',
+          serviceDateStart: new Date('2026-10-05T00:00:00Z'),
+          serviceDateEnd: new Date('2026-10-08T00:00:00Z'),
+        },
+      ],
+    })),
   ];
 
   const paidReceipts = [
@@ -95,7 +120,12 @@ function createFakePrisma() {
   ];
 
   return {
-    reservation: { findMany: async () => reservations },
+    reservation: {
+      findMany: async (args: unknown) => {
+        reservationQueries.push(args);
+        return reservations;
+      },
+    },
     paymentReceipt: { findMany: async () => paidReceipts },
     refund: { findMany: async () => sentRefunds },
   };
@@ -119,6 +149,7 @@ describe('regulatory API', () => {
   let app: INestApplication;
 
   beforeEach(async () => {
+    reservationQueries.length = 0;
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
       .useValue(withNoSettingsVersion(createFakePrisma()))
@@ -142,7 +173,7 @@ describe('regulatory API', () => {
     expect(response.status).toBe(200);
     expect(response.body).toMatchObject({
       bookings: 3,
-      travelers: 2,
+      travelers: 6,
       bedNights: 6,
       specialisedRatio: 0.6667,
     });
@@ -151,8 +182,16 @@ describe('regulatory API', () => {
       count: 1,
       ratio: 0.3333,
     });
+    expect(response.body.byCategory).toContainEqual({
+      category: 'CULTURAL',
+      count: 0,
+      ratio: 0,
+    });
+    // One per traveler: the party list's own, else the account holder's first seat.
     expect(response.body.nationalities).toEqual([
       { nationality: 'ES', count: 2 },
+      { nationality: 'Unspecified', count: 2 },
+      { nationality: 'CA', count: 1 },
       { nationality: 'FR', count: 1 },
     ]);
     expect(response.body.circuits).toEqual([
@@ -169,6 +208,38 @@ describe('regulatory API', () => {
     expect(response.status).toBe(200);
     expect(response.body.range.from).toBe('2026-01-01T00:00:00.000Z');
     expect(response.body.range.to).toBe('2026-12-31T00:00:00.000Z');
+  });
+
+  it('counts the trips arriving in a Havana-time window and the nights spent in it', async () => {
+    // November 2026 in Havana (UTC-5).
+    const response = await request(app.getHttpServer())
+      .get(
+        '/analytics/regulatory?from=2026-11-01T05:00:00.000Z&to=2026-12-01T04:59:59.999Z',
+      )
+      .set('x-test-user', SUPER_ADMIN.email);
+
+    expect(response.status).toBe(200);
+    expect(response.body).toMatchObject({ bookings: 1, travelers: 3, bedNights: 0 });
+    expect(response.body.nationalities).toEqual([
+      { nationality: 'Unspecified', count: 2 },
+      { nationality: 'FR', count: 1 },
+    ]);
+
+    expect(reservationQueries).toHaveLength(1);
+    expect(reservationQueries[0]).toMatchObject({
+      where: {
+        status: { in: ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'] },
+        OR: [
+          {
+            startDate: {
+              gte: new Date('2026-11-01T00:00:00Z'),
+              lte: new Date('2026-11-30T00:00:00Z'),
+            },
+          },
+          { serviceItems: { some: { serviceType: 'ACCOMMODATION' } } },
+        ],
+      },
+    });
   });
 
   it('exports the paid ledger with fees and refunds as CSV', async () => {

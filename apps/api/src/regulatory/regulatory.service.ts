@@ -1,5 +1,10 @@
 import { Injectable } from '@nestjs/common';
-import { calculateRegulatory } from '@ota/domain';
+import {
+  REPORTABLE_STATUSES,
+  ServiceType,
+  calculateRegulatory,
+  reportingWindow,
+} from '@ota/domain';
 import type { RegulatoryRangeQuery, RegulatorySummaryDto } from '@ota/schemas';
 
 import { PrismaService } from '../prisma/prisma.service';
@@ -13,28 +18,48 @@ function csvCell(value: string | number): string {
 /**
  * Read-only statutory reporting (spec §4.9.2). Raw rows are fetched and reduced
  * by the pure domain helper, so the MINTUR/ecotourism maths stays testable.
+ * Which trips count, and in which period, is docs/regulatory-scope-plan.md.
  */
 @Injectable()
 export class RegulatoryService {
   constructor(private readonly prisma: PrismaService) {}
 
   async summary(query: RegulatoryRangeQuery): Promise<RegulatorySummaryDto> {
-    const createdAtFilter =
-      query.from || query.to
-        ? {
-            ...(query.from ? { gte: query.from } : {}),
-            ...(query.to ? { lte: query.to } : {}),
-          }
-        : undefined;
-    const where = createdAtFilter ? { createdAt: createdAtFilter } : {};
+    const window = reportingWindow(query.from, query.to);
+    // Narrows the rows only; calculateRegulatory decides what counts. A stay
+    // overlaps the window when it starts by its last day and ends after its
+    // first (the departure day is not a night). One day of slack on each side
+    // keeps a stay whose instants carry a Havana time.
+    const slack = 86_400_000;
+    const startDate = {
+      ...(window.firstDay ? { gte: window.firstDay } : {}),
+      ...(window.lastDay ? { lte: window.lastDay } : {}),
+    };
+    const nightInWindow = {
+      serviceType: ServiceType.Accommodation,
+      ...(window.lastDay
+        ? { serviceDateStart: { lt: new Date(window.lastDay.getTime() + 2 * slack) } }
+        : {}),
+      ...(window.firstDay
+        ? { serviceDateEnd: { gt: new Date(window.firstDay.getTime() - slack) } }
+        : {}),
+    };
+    const where = {
+      status: { in: [...REPORTABLE_STATUSES] },
+      ...(window.firstDay || window.lastDay
+        ? { OR: [{ startDate }, { serviceItems: { some: nightInWindow } }] }
+        : {}),
+    };
 
     const reservations = await this.prisma.reservation.findMany({
       where,
       select: {
-        userId: true,
+        status: true,
+        startDate: true,
         tourismCategory: true,
         partySize: true,
         user: { select: { nationality: true } },
+        travelers: { select: { nationality: true }, orderBy: { position: 'asc' } },
         serviceItems: {
           select: {
             serviceType: true,
@@ -48,12 +73,17 @@ export class RegulatoryService {
 
     const summary = calculateRegulatory(
       reservations.map((reservation) => ({
-        userId: reservation.userId,
+        status: reservation.status,
+        startDate: reservation.startDate,
         tourismCategory: reservation.tourismCategory,
         nationality: reservation.user.nationality,
         partySize: reservation.partySize,
+        travelerNationalities: reservation.travelers.map(
+          (traveler) => traveler.nationality,
+        ),
         serviceItems: reservation.serviceItems,
       })),
+      window,
     );
 
     return {
