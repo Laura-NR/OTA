@@ -1,80 +1,80 @@
-# Handoff — vereda — updated 2026-11-27 (evening)
+# Handoff — vereda — updated 2026-11-28
 
 ## Goal
 
 The owner's pick of 2026-11-27: cacheable public storefront pages. Plan
-`docs/cacheable-pages-plan.md`, approved P1a–P8a. Batches 1 (layout) and 2 (shared reads and
-pages) are built; Batch 3 (build check, measurement on the rig) is next.
+`docs/cacheable-pages-plan.md`, approved P1a–P8a. All three batches are built; the plan is
+complete. The next item is the owner's pick (readiness §4, §5).
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): Batch 1 as before, then
-  `3e75dbb` domain (`prePaint` marks `data-query="pending"`), `6133e31` routing
-  (`global-not-found.tsx`, the locale not-found without metadata, middleware + `next.config.ts`
-  rewrite for the default locale), `a193b86` storefront (shared reads, pages, browser parts),
-  then the e2e and docs commits. No migration, no dependency, no API change.
-- **Heart of the change:** `apps/storefront/src/lib/api.ts` `sharedRead` (60 s, no visitor
-  headers, null on 404, throws otherwise); `lib/features.ts` `getFeatures` (strict) vs
-  `getSiteFeatures` (layout, falls back); `lib/cached-page.ts` `pageLocale`; each P8 page's
-  `revalidate = 60` + `generateStaticParams` → `[]`; `src/middleware.ts`; `next.config.ts`
-  `beforeFiles`; `components/packages/compare-view.tsx` `CompareFromQuery`;
-  `components/events/event-request-section.tsx`; `lib/url-query.ts`.
-- `getDisplayCurrency` is gone (no caller left); per-request pages still use `apiFetch` and
-  `getServerSession`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): Batches 1–2 and the
+  branded 500 as before, then `8827495` the build check and `577aeda` its docs and the
+  measurement. No migration, no dependency, no API change.
+- **The build check:** `apps/storefront/scripts/check-cached-pages.ts`, run by the storefront's
+  `build` script after `next build` (so in CI and in every release image). It requires the
+  prerender manifest's ISR routes to equal the 18 P8 routes, then runs `next start` against a
+  stand-in API answering 404 and asks each route twice in es/en/fr (second answer `HIT` with
+  `s-maxage=60`), and deletes what that run wrote under `.next`. About 6 s. A new public page
+  to cache goes into its `CACHED_ROUTES` (and the plan's P8 review).
+- **Measured** (`docs/production-memory-check.md` §7): 30 pages/s for 3 min, nothing failed or
+  refused, through Caddy and direct; ~60 pages/s per storefront process on this machine.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-27, evening): the 4 deferred advisories only (deepmerge-ts,
-  uuid, glob, minimatch).
-- Dev stack found running (the owner's `pnpm dev`, not an e2e), stopped with `kill -INT` on turbo;
-  restarted at the end with the Task 0 settings (3000/3001/3002 answer 200).
+- `pnpm audit --prod` (2026-11-28): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
+  minimatch).
+- Dev stack found running (the owner's `pnpm dev`, parent `pnpm dev`, no Playwright), stopped
+  with `kill -INT` on turbo.
+- The check, both ways, with the real `pnpm run build`: passes on the code; fails with a
+  `cookies()` read in `[locale]/layout.tsx` (54 addresses 500, no cache header); fails with
+  About `force-dynamic` + Login `revalidate = 60` ("rendered per request", "cached but not on
+  this check's list"). Reverted each. It passed inside the Docker storefront build too, and the
+  image has no `.next/server/route-cache`.
 - `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31;
-  domain 717 with 1 new, api 603 + 74 skipped), `… build` (19/19), all exit 0. Live: the 19
-  `test/*.integration.test.ts`, 74/74.
-- Build: the 18 P8 pages ● (SSG), account/login/custom/book/checkout ƒ. `next start` with the
-  API: every P8 page `x-nextjs-cache: MISS` then `HIT` (`s-maxage=60`) at `/en/…`, `/fr/…` and
-  unprefixed Spanish (`/`, `/about`, `/packages/<slug>`); an unknown slug is a kept 404;
-  `/es/about` 307 to `/about`; an en browser 307 to `/en/about`; `/no-such`, `/en/no-such`,
-  `/fr/no-such` 404 in their language; `/sw.js`, robots, manifest, `/api/ota/health` and the
-  `/catalog` redirect unchanged.
-- Same bytes for an anonymous request and a signed-in traveler (magic link through Mailpit)
-  carrying `ota_currency`, `ota_display` and the hint: `/en/packages`, `/en/about`,
-  `/packages/trinidad-heritage-trail`, `/en/events`; no email in the HTML.
-- API stopped for 65 s: kept pages served `STALE`; never-rendered `/fr/about`, `/fr/packages`
-  500 (Next's plain page), not kept; API back: `MISS` 200 then `HIT`.
-- Chromium on the production build: a `?q=` Packages link hidden before the scripts
-  (`data-query="pending"`, `visibility: hidden`) and filtered after (0 trip links vs 2
-  unfiltered); Compare from `?trips=` and its removal; `?province=CU07` opens Sancti Spíritus;
-  USD `$263` on the package card; the booking card shows "Sign in" signed out and the request
-  button from the hint before any script; the Cookies line. No sideways scroll at 390, 1024 and
-  1280 on Compare and Cookies (screenshots checked).
-- Full `pnpm e2e` (seven projects, 1.8 h): 215 passed, 3 skipped, 4 failed, all
-  `responsive.spec.ts` at `[ds07-1024]`/`[ds07-1440]` on the 240 s test timeout late in the
-  run; rerun on a fresh stack: 12/12. So 219 passed, 3 skipped of 222.
-- Branded 500 (after the owner's request): `next build` lists `○ /500`; `next start` with the
-  API down: `/en/about`, `/fr/packages`, `/about` answer 500 with `no-store` and the branded
-  page, `/500` itself 404, the 404 pages unchanged. Chromium at 390/1024/1280: English first for
-  `/en/…`, Fraunces/Inter, the wordmark, the primary button `#0b4f6c`, no sideways scroll
-  (screenshots checked); "Réessayer" on `/fr/support` after the API came back loaded the page
-  (200). Lint, format:check, forced typecheck/test/build all exit 0 again (domain 717, api 603).
-  Storefront e2e on `next dev` with the `pages/` directory (every `storefront*`, accessibility,
-  display currencies, events, worker-app distribution; `default` project): 75 passed, 1 failed
-  (`storefront.spec.ts:6`, a client navigation to a not-yet-compiled destination page that did
-  not commit in 15 s), which passed 2/2 alone (`--repeat-each=2`, 8/8 tests).
-- Targeted runs before that: the new `storefront-cached-pages.spec.ts` and the extended
-  same-markup check passed; `storefront-offline.spec.ts:22` failed once late in a group (the
-  sign-out navigation did not commit in 15 s) and passed 3/3 alone (`--repeat-each=3`).
+  domain 717, api 603 + 74 skipped), `… build` (19/19, the check passing), all exit 0. Live:
+  the 19 `test/*.integration.test.ts`, 74/74.
+- Rig `ota-cachecheck` (images from `8827495`, own settings, dev data via `pg_dump`; torn down
+  with volumes and images): every P8 page `MISS` → `HIT` through Caddy in es/en/fr; a signed-in
+  traveler (magic link via Mailpit) with the device cookies got the same bytes as an anonymous
+  visitor on 9 pages; the load tables in the memory-check doc §7.
+- Full `pnpm e2e` (seven projects, 1.8 h): 213 passed, 3 skipped, 6 failed, all timeouts or
+  navigations that never committed late in the run (`storefront.spec.ts:6` `toHaveURL`;
+  `responsive.spec.ts` at `[ds07-320]` header, `[ds07-1024]` ×3, `[ds07-1440]`), none a layout
+  assertion. Rerun of those four projects on a fresh stack (ports killed, `.next` deleted):
+  21 passed, 1 skipped (16 min). So 219 passed, 3 skipped of 222.
+- No browser check this session: nothing visible was built.
 
 ## Assumptions & unknowns
 
-- The 500 page can't be reached in `next dev` (it shows the overlay) or by URL, so no e2e covers
-  it; it was checked by hand on `next start`.
-- Next's `experimental.globalNotFound` (15.4+) is experimental; recheck on a Next upgrade, with
-  the default-locale config rewrite (the middleware-rewrite behaviour may be fixed upstream).
-- Unknown slugs are kept as 404s in the page cache (cache growth under a slug scan).
-- Only Chromium was run; no screen reader.
+- The figures are from the 8-core dev machine with a 1-package demo catalog; D24 on the 4 vCPU
+  trial server remains the real test.
+- The build check proves slug routes only up to a kept 404 (known limitations).
+- Still from Batch 2: the 500 page is checked by hand only; `experimental.globalNotFound` and
+  the default-locale config rewrite need a recheck on a Next upgrade; unknown slugs are kept as
+  404s; only Chromium was run, no screen reader.
 
 ## Traps
+
+- **The build's route table is not evidence of caching** (2026-11-28): with a `cookies()` read
+  in the layout, and even with `export const dynamic = 'force-dynamic'`, `next build` still
+  printed the page as ●. `.next/prerender-manifest.json` `dynamicRoutes` dropped the
+  force-dynamic page; only a request to `next start` showed the layout read (500,
+  `DYNAMIC_SERVER_USAGE`). The build check does both.
+- **`next start` writes kept pages into `.next/server/route-cache`** (Next 15.5): a build that is
+  started once and then copied or imaged ships them. The check deletes what it wrote; a manual
+  `next start` probe of a build leaves them, and the next probe then sees `STALE` copies.
+- **Running a rig without the owner's settings:** `docker compose -p <name> --project-directory
+  <scratch> -f deploy/compose.prod.yml -f <scratch>/override.yml` resolves `api.env`, `.env`,
+  `./caddy`, `./postgres` and `./worker-app` against the scratch folder, so `deploy/.env` and
+  `deploy/api.env` are neither read nor used (symlink `caddy` and `postgres`; make
+  `worker-app` a real empty folder, as `deploy/worker-app` does not exist here). Check with
+  `config --format json` listing only key names. Node's loader trusts Caddy's local CA via
+  `docker cp <caddy>:/data/caddy/pki/authorities/local/root.crt` and `NODE_EXTRA_CA_CERTS`.
+- **A `NEXT_LOCALE=en` cookie redirects unprefixed Spanish paths** (307 to `/en/…`), so a
+  same-bytes comparison with that cookie compares a redirect with a page.
+- **`memory.peak` is since the container started**, not per run; read per-run figures from
+  the sampled `docker stats`.
 
 - **`next dev` cannot show whether a page is cached** (2026-11-27): it renders every request.
   Prove caching with `next build` (● vs ƒ) *and* `next start` (`x-nextjs-cache: MISS` then
@@ -168,10 +168,8 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
 
 ## Next
 
-1. Batch 3 (plan §3.3, §3.5): a check after `next build` that fails when a P8 page is ƒ; the
-   measurement on the memory-check rig (`docs/production-memory-check.md` §1,
-   `tools/load-check.mjs`): 30 pages a second for 3 minutes on public pages, cache hits, and a
-   session cookie returning the same page.
+1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
+   server). Nothing of the cacheable-pages plan is left.
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
@@ -185,7 +183,10 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
      unmatched 404 is app/global-not-found.tsx (experimental.globalNotFound), never a root
      not-found.tsx; the default locale's unprefixed paths are rewritten in next.config.ts, not by
      the middleware. Prove caching with next build + next start, never next dev. A failed
-     server render shows src/pages/500.tsx (static, es/en/fr), never app/global-error.tsx.>`
+     server render shows src/pages/500.tsx (static, es/en/fr), never app/global-error.tsx.
+     The storefront's pnpm build runs scripts/check-cached-pages.ts, which fails unless the
+     prerender manifest lists exactly its CACHED_ROUTES and each answers HIT from next start;
+     a new cached page is added there.>`
    - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
      "`app/global-not-found.tsx`".
    Earlier proposals:
@@ -296,3 +297,7 @@ pages) are built; Batch 3 (build check, measurement on the rig) is next.
 - 2026-11-27 — the owner chose the branded 500. Built as `pages/500.tsx` because Next never uses
   `global-error.tsx` for a failed server render (proved on `next start` before and after);
   reused the reviewed `errors.server` strings rather than new copy.
+- 2026-11-28 — Batch 3 ran this session as the brief named it next. The build check checks a
+  real request, not only the build's listing (the listing missed the regression the plan
+  names); details in `docs/decision-log.md`. The rig used its own throwaway settings via
+  `--project-directory`, so the owner's `deploy/*.env` stayed unread.
