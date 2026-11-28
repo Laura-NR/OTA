@@ -2,57 +2,54 @@
 
 ## Goal
 
-The owner's pick of 2026-11-27: cacheable public storefront pages. Plan
-`docs/cacheable-pages-plan.md`, approved P1a–P8a. All three batches are built; the plan is
-complete. The next item is the owner's pick (readiness §4, §5).
+The owner's pick of 2026-11-28: regulatory bed-nights per traveler (the MINTUR summary counted
+each accommodation item's nights once per booking). Built; no migration, no new route, no
+dependency. The next item is the owner's pick (readiness §4, §5).
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): Batches 1–2 and the
-  branded 500 as before, then `8827495` the build check and `577aeda` its docs and the
-  measurement. No migration, no dependency, no API change.
-- **The build check:** `apps/storefront/scripts/check-cached-pages.ts`, run by the storefront's
-  `build` script after `next build` (so in CI and in every release image). It requires the
-  prerender manifest's ISR routes to equal the 18 P8 routes, then runs `next start` against a
-  stand-in API answering 404 and asks each route twice in es/en/fr (second answer `HIT` with
-  `s-maxage=60`), and deletes what that run wrote under `.next`. About 6 s. A new public page
-  to cache goes into its `CACHED_ROUTES` (and the plan's P8 review).
-- **Measured** (`docs/production-memory-check.md` §7): 30 pages/s for 3 min, nothing failed or
-  refused, through Caddy and direct; ~60 pages/s per storefront process on this machine.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the cacheable-pages
+  work as before, then this item.
+- **The rule:** `calculateRegulatory` (`packages/domain/src/analytics/regulatory.ts`) adds
+  `nights × max(1, partySize)` per ACCOMMODATION item; `RegulatoryReservation` gained a
+  required `partySize`, which `RegulatoryService.summary` selects. The desk's Reports card, the
+  XLSX and the PDF digest read the same figure; the card's note (`regulatory.bedNightsNote`,
+  en/es/fr) now says "nights × travelers on each booking".
+- **Not changed, flagged** (known limitations): the summary still takes every booking created in
+  the range, of any status; Travelers is distinct accounts; nationalities are the account
+  holder's once per booking although `ReservationTraveler.nationality` exists.
+- The cacheable-pages plan is complete (details in git history and `docs/cacheable-pages-plan.md`).
 
 ## Verified
 
 - `pnpm audit --prod` (2026-11-28): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
   minimatch).
-- Dev stack found running (the owner's `pnpm dev`, parent `pnpm dev`, no Playwright), stopped
-  with `kill -INT` on turbo.
-- The check, both ways, with the real `pnpm run build`: passes on the code; fails with a
-  `cookies()` read in `[locale]/layout.tsx` (54 addresses 500, no cache header); fails with
-  About `force-dynamic` + Login `revalidate = 60` ("rendered per request", "cached but not on
-  this check's list"). Reverted each. It passed inside the Docker storefront build too, and the
-  image has no `.next/server/route-cache`.
+- Dev stack found running (the owner's `pnpm dev`, no Playwright), stopped with `kill -INT` on
+  turbo; restarted at the end with the Task 0 settings (3000/3001/3002 answer 200).
+- New tests fail on the old rule and pass on the new: domain `regulatory.test.ts` (6 instead of
+  18); API `regulatory.e2e.test.ts` with the service's `partySize` select stashed (`bedNights`
+  null instead of 6); e2e `regulatory.spec.ts` "counts a bed-night for every traveler" with the
+  multiplication removed and the domain rebuilt (no "6" on the card).
 - `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31;
-  domain 717, api 603 + 74 skipped), `… build` (19/19, the check passing), all exit 0. Live:
-  the 19 `test/*.integration.test.ts`, 74/74.
-- Rig `ota-cachecheck` (images from `8827495`, own settings, dev data via `pg_dump`; torn down
-  with volumes and images): every P8 page `MISS` → `HIT` through Caddy in es/en/fr; a signed-in
-  traveler (magic link via Mailpit) with the device cookies got the same bytes as an anonymous
-  visitor on 9 pages; the load tables in the memory-check doc §7.
-- Full `pnpm e2e` (seven projects, 1.8 h): 213 passed, 3 skipped, 6 failed, all timeouts or
-  navigations that never committed late in the run (`storefront.spec.ts:6` `toHaveURL`;
-  `responsive.spec.ts` at `[ds07-320]` header, `[ds07-1024]` ×3, `[ds07-1440]`), none a layout
-  assertion. Rerun of those four projects on a fresh stack (ports killed, `.next` deleted):
-  21 passed, 1 skipped (16 min). So 219 passed, 3 skipped of 222.
-- No browser check this session: nothing visible was built.
+  domain 719, api 603 + 74 skipped), `… build` (19/19, the cached-pages check passing), all exit
+  0. Live: the 19 `test/*.integration.test.ts`, 74/74.
+- Full `pnpm e2e` (seven projects, 1.9 h): 214 passed, 3 skipped, 6 failed, all late-run
+  timeouts or a navigation that never committed (`storefront-builder.spec.ts:65`,
+  `storefront-keep-building.spec.ts:75`, `storefront.spec.ts:6`, `responsive.spec.ts` ds07-1024
+  ×2 and ds07-1440), none an assertion on this change. Rerun on a fresh stack: the three default
+  files 6/6, `responsive` at ds07-1024 and ds07-1440 12/12. So 220 passed, 3 skipped of 223.
+- Browser (dev stack, desk Reports, all time): the Bed-nights card at 390, 1024 and 1280 in en
+  and es: figure 90 (= SQL over the dev data; the dev data has no accommodation booking with a
+  party above 1, so old and new rules agree there), note 12 px muted, 1–2 lines, no card or page
+  overflow; screenshots looked at.
 
 ## Assumptions & unknowns
 
-- The figures are from the 8-core dev machine with a 1-package demo catalog; D24 on the 4 vCPU
-  trial server remains the real test.
-- The build check proves slug routes only up to a kept 404 (known limitations).
-- Still from Batch 2: the 500 page is checked by hand only; `experimental.globalNotFound` and
-  the default-locale config rewrite need a recheck on a Next upgrade; unknown slugs are kept as
-  404s; only Chromium was run, no screen reader.
+- Every traveler in `partySize` is a guest-night, infants included; MINTUR's definition is
+  unconfirmed (a question for counsel or the agency).
+- A desk-intake booking stays at `partySize` 1 until its party is entered.
+- From earlier: D24 on the 4 vCPU trial server is the real load test; the cacheable-pages build
+  check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
 
@@ -158,6 +155,10 @@ complete. The next item is the owner's pick (readiness §4, §5).
   a normal request.
 - **Playwright's `request` context ignores `--host-resolver-rules`**; `*.localhost` resolves to
   127.0.0.1 in Chromium, so a rig on a host port needs no mapping.
+- **A kill script that matches `ps` arguments kills the shell that names them** (2026-11-28):
+  a port-cleanup script matching `next dev|turbo run dev` in `ps` args killed its own caller
+  (exit 144) because that Bash call also ran a `grep` for the same words. Run the cleanup in a
+  call of its own, or match on `ss -ltnpH` PIDs only.
 - **`pgrep -f` / `pkill -f` match your own shell**: take the PID from `ps` or `ss -ltnp`.
   `kill -INT <turbo pid>` stopped the dev stack in about 1 s this session.
 - Still true from 2026-11-21: Playwright's `screenshot()` hydration warning; `jsonb` key
@@ -169,7 +170,10 @@ complete. The next item is the owner's pick (readiness §4, §5).
 ## Next
 
 1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Nothing of the cacheable-pages plan is left.
+   server). Candidates seen this session: which bookings the MINTUR summary counts (status,
+   created vs stayed in the range) and per-traveler nationalities (known limitations,
+   2026-11-28); the two small flagged fixes (item 3, and the Thresholds tab's Spanish button);
+   PDFs on S3 (B12); a shared rate-limit store for more than one API instance.
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
@@ -187,6 +191,10 @@ complete. The next item is the owner's pick (readiness §4, §5).
      The storefront's pnpm build runs scripts/check-cached-pages.ts, which fails unless the
      prerender manifest lists exactly its CACHED_ROUTES and each answers HIT from next start;
      a new cached page is added there.>`
+   - Replace the 2026-09-23 line's "Bed-nights are still per booking (accommodation
+     service-item nights): Reservation.partySize exists since M2, but calculateRegulatory does
+     not read it yet." with "Bed-nights are guest-nights: each accommodation service item's
+     nights × its booking's partySize (at least 1; 2026-11-28)."
    - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
      "`app/global-not-found.tsx`".
    Earlier proposals:
@@ -301,3 +309,8 @@ complete. The next item is the owner's pick (readiness §4, §5).
   real request, not only the build's listing (the listing missed the regression the plan
   names); details in `docs/decision-log.md`. The rig used its own throwaway settings via
   `--project-directory`, so the owner's `deploy/*.env` stayed unread.
+- 2026-11-28 — the owner's pick: bed-nights per traveler, from `Reservation.partySize` rather
+  than counting `ReservationTraveler` rows (a desk booking may have none yet); floored at 1.
+  Which bookings count and per-traveler nationalities flagged, not changed (outside the pick).
+- 2026-11-28 — the e2e fixture is created in 2001 and read with `?year=2001`, so the figure is
+  exact whatever the dev data holds, rather than a before/after delta.
