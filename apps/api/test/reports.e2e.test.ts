@@ -26,6 +26,7 @@ function createFakePrisma() {
       status: 'CONFIRMED',
       userId: 'user-a',
       tourismCategory: 'ECOTOURISM',
+      partySize: 1,
       user: { nationality: 'ES' },
       serviceItems: [
         {
@@ -40,6 +41,7 @@ function createFakePrisma() {
       status: 'DRAFT',
       userId: 'user-b',
       tourismCategory: 'GENERAL',
+      partySize: 1,
       user: { nationality: null },
       serviceItems: [],
     },

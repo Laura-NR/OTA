@@ -33,6 +33,7 @@ export class RegulatoryService {
       select: {
         userId: true,
         tourismCategory: true,
+        partySize: true,
         user: { select: { nationality: true } },
         serviceItems: {
           select: {
@@ -50,6 +51,7 @@ export class RegulatoryService {
         userId: reservation.userId,
         tourismCategory: reservation.tourismCategory,
         nationality: reservation.user.nationality,
+        partySize: reservation.partySize,
         serviceItems: reservation.serviceItems,
       })),
     );

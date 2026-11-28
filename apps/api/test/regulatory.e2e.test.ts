@@ -24,6 +24,7 @@ function createFakePrisma() {
     {
       userId: 'traveler-a',
       tourismCategory: 'ECOTOURISM',
+      partySize: 2,
       user: { nationality: 'ES' },
       serviceItems: [
         {
@@ -37,6 +38,7 @@ function createFakePrisma() {
     {
       userId: 'traveler-a',
       tourismCategory: 'GENERAL',
+      partySize: 1,
       user: { nationality: 'ES' },
       serviceItems: [
         {
@@ -50,6 +52,7 @@ function createFakePrisma() {
     {
       userId: 'traveler-b',
       tourismCategory: 'NATURE',
+      partySize: 3,
       user: { nationality: 'FR' },
       serviceItems: [
         {
@@ -140,7 +143,7 @@ describe('regulatory API', () => {
     expect(response.body).toMatchObject({
       bookings: 3,
       travelers: 2,
-      bedNights: 3,
+      bedNights: 6,
       specialisedRatio: 0.6667,
     });
     expect(response.body.byCategory).toContainEqual({

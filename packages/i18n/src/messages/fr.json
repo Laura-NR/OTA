@@ -2895,7 +2895,7 @@
         "bookings": "Réservations",
         "travelers": "Voyageurs",
         "bedNights": "Nuitées",
-        "bedNightsNote": "par réservation tant que la taille du groupe n'est pas saisie",
+        "bedNightsNote": "nuits × voyageurs de chaque réservation",
         "classification": "Classification touristique",
         "classificationDescription": "L'écotourisme, l'agrotourisme et la nature comptent dans la part spécialisée (Resolución 193/2026).",
         "category": "Catégorie",

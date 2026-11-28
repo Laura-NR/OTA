@@ -35,6 +35,8 @@ export interface RegulatoryReservation {
   userId: string;
   tourismCategory: string;
   nationality: string | null;
+  /** Travelers on the booking (`Reservation.partySize`); below 1 counts as one guest. */
+  partySize: number;
   serviceItems: RegulatoryServiceItem[];
 }
 
@@ -57,7 +59,7 @@ export interface CircuitCount {
 export interface RegulatorySummary {
   bookings: number;
   travelers: number;
-  /** Accommodation nights across the window (per booking — AGENTS.md Section C, 2026-09-23). */
+  /** Guest-nights: each accommodation item's nights times its booking's party size. */
   bedNights: number;
   /** ECOTOURISM + AGROTOURISM + NATURE over all bookings, 0 when empty. */
   specialisedRatio: number;
@@ -104,9 +106,10 @@ export function calculateRegulatory(
     const nationality = reservation.nationality ?? 'Unspecified';
     nationalityCounts.set(nationality, (nationalityCounts.get(nationality) ?? 0) + 1);
 
+    const guests = Math.max(1, reservation.partySize);
     for (const item of reservation.serviceItems) {
       if (item.serviceType === ServiceType.Accommodation) {
-        bedNights += nights(item);
+        bedNights += nights(item) * guests;
       }
       const province = item.province ?? 'Unspecified';
       circuitCounts.set(province, (circuitCounts.get(province) ?? 0) + 1);

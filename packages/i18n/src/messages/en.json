@@ -2895,7 +2895,7 @@
         "bookings": "Bookings",
         "travelers": "Travelers",
         "bedNights": "Bed-nights",
-        "bedNightsNote": "per booking until party size is recorded",
+        "bedNightsNote": "nights × travelers on each booking",
         "classification": "Tourism classification",
         "classificationDescription": "Ecotourism, agrotourism and nature count toward the specialised ratio (Resolución 193/2026).",
         "category": "Category",

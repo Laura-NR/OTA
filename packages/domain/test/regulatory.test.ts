@@ -13,6 +13,7 @@ function reservation(
     userId: overrides.userId ?? 'user-1',
     tourismCategory: overrides.tourismCategory ?? 'GENERAL',
     nationality: overrides.nationality ?? null,
+    partySize: overrides.partySize ?? 1,
     serviceItems: overrides.serviceItems ?? [],
   };
 }
@@ -93,6 +94,50 @@ describe('calculateRegulatory', () => {
 
     const unspecified = calculateRegulatory([reservation({ nationality: null })]);
     expect(unspecified.nationalities).toEqual([{ nationality: 'Unspecified', count: 1 }]);
+  });
+
+  it('counts a bed-night for every traveler in the party, per accommodation night', () => {
+    const stay = {
+      serviceType: 'ACCOMMODATION',
+      province: 'Trinidad',
+      serviceDateStart: new Date('2026-10-01T00:00:00Z'),
+      serviceDateEnd: new Date('2026-10-04T00:00:00Z'),
+    };
+    const summary = calculateRegulatory([
+      reservation({
+        partySize: 4,
+        serviceItems: [
+          stay,
+          {
+            serviceType: 'TRANSPORT',
+            province: 'Trinidad',
+            serviceDateStart: new Date('2026-10-01T00:00:00Z'),
+            serviceDateEnd: new Date('2026-10-04T00:00:00Z'),
+          },
+        ],
+      }),
+      reservation({ userId: 'user-2', partySize: 2, serviceItems: [stay] }),
+    ]);
+
+    expect(summary.bedNights).toBe(3 * 4 + 3 * 2);
+  });
+
+  it('counts a party recorded as empty as one guest', () => {
+    const summary = calculateRegulatory([
+      reservation({
+        partySize: 0,
+        serviceItems: [
+          {
+            serviceType: 'ACCOMMODATION',
+            province: null,
+            serviceDateStart: new Date('2026-10-01T00:00:00Z'),
+            serviceDateEnd: new Date('2026-10-03T00:00:00Z'),
+          },
+        ],
+      }),
+    ]);
+
+    expect(summary.bedNights).toBe(2);
   });
 
   it('never returns negative bed-nights for inverted or same-day ranges', () => {
