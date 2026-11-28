@@ -194,7 +194,7 @@ export async function buildAnalyticsWorkbook(
     tableSheet(
       workbook,
       'Nationalities',
-      ['Nationality', 'Bookings'],
+      ['Nationality', 'Travelers'],
       input.regulatory.nationalities.map((row) => [row.nationality, row.count]),
     );
     tableSheet(

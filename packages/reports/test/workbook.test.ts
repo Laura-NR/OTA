@@ -83,6 +83,12 @@ describe('buildAnalyticsWorkbook', () => {
     const packageType = workbook.getWorksheet('Revenue by package type');
     expect(packageType?.getRow(2).getCell(1).value).toBe('PACKAGE');
     expect(packageType?.getRow(2).getCell(3).value).toBe(70);
+
+    // The regulatory nationality counts are people, not bookings (S4a).
+    const nationalities = workbook.getWorksheet('Nationalities');
+    expect(nationalities?.getRow(1).getCell(1).value).toBe('Nationality');
+    expect(nationalities?.getRow(1).getCell(2).value).toBe('Travelers');
+    expect(nationalities?.getRow(2).getCell(2).value).toBe(1);
   });
 
   it('omits the regulatory sheets when no report is supplied', async () => {
