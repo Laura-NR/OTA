@@ -5,9 +5,10 @@ import { deleteReservationFixture } from './fixtures';
 import { signIn } from './helpers';
 
 const prisma = new PrismaClient();
-// Created in 2001 so `?year=2001` shows this booking alone, whatever the dev data holds.
+// Trips in 2001-2002 so `?year=2001` and `?year=2002` show these alone, whatever the
+// dev data holds.
 const PARTY_CODE = 'E2EBNT01';
-const PARTY_CREATED = new Date('2001-06-15T12:00:00Z');
+const CANCELLED_CODE = 'E2EBNT02';
 
 test.describe('regulatory reporting', () => {
   test.beforeEach(async ({ page }) => {
@@ -16,6 +17,7 @@ test.describe('regulatory reporting', () => {
 
   test.afterAll(async () => {
     await deleteReservationFixture(prisma, PARTY_CODE);
+    await deleteReservationFixture(prisma, CANCELLED_CODE);
     await prisma.$disconnect();
   });
 
@@ -54,37 +56,48 @@ test.describe('regulatory reporting', () => {
     await expect(page.getByText('reservation.classified').first()).toBeVisible();
   });
 
-  test('counts a bed-night for every traveler in the party', async ({ page }) => {
+  test('counts confirmed trips by arrival, each night where it is spent, each traveler', async ({
+    page,
+  }) => {
+    test.setTimeout(60_000);
     const traveler = await prisma.user.findUniqueOrThrow({
       where: { email: 'traveler@example.test' },
     });
     await deleteReservationFixture(prisma, PARTY_CODE);
-    const start = new Date('2001-06-15T00:00:00Z');
-    const end = new Date('2001-06-17T00:00:00Z');
+    await deleteReservationFixture(prisma, CANCELLED_CODE);
+
+    // A party of three across the year end, two of them on the party list.
+    const arrival = new Date('2001-12-30T00:00:00Z');
+    const departure = new Date('2002-01-02T00:00:00Z');
     await prisma.reservation.create({
       data: {
         userId: traveler.id,
         bookingCode: PARTY_CODE,
-        startDate: start,
-        endDate: end,
+        startDate: arrival,
+        endDate: departure,
         status: 'CONFIRMED',
         totalCurrency: 'EUR',
         totalAmount: '300.00',
         partySize: 3,
-        createdAt: PARTY_CREATED,
+        travelers: {
+          create: [
+            { position: 0, isLead: true, fullName: 'E2E Lead', nationality: 'ES' },
+            { position: 1, fullName: 'E2E Companion', nationality: 'FR' },
+          ],
+        },
         serviceItems: {
           create: [
             {
               serviceType: 'ACCOMMODATION',
-              serviceDateStart: start,
-              serviceDateEnd: end,
+              serviceDateStart: arrival,
+              serviceDateEnd: departure,
               province: 'Sancti Spíritus',
               status: 'UNASSIGNED',
             },
             {
               serviceType: 'GUIDE',
-              serviceDateStart: start,
-              serviceDateEnd: end,
+              serviceDateStart: arrival,
+              serviceDateEnd: departure,
               province: 'Sancti Spíritus',
               status: 'UNASSIGNED',
             },
@@ -92,12 +105,58 @@ test.describe('regulatory reporting', () => {
         },
       },
     });
+    // A cancelled trip in the same year counts for nothing.
+    await prisma.reservation.create({
+      data: {
+        userId: traveler.id,
+        bookingCode: CANCELLED_CODE,
+        startDate: new Date('2001-06-15T00:00:00Z'),
+        endDate: new Date('2001-06-17T00:00:00Z'),
+        status: 'CANCELLED',
+        totalCurrency: 'EUR',
+        totalAmount: '200.00',
+        partySize: 4,
+        serviceItems: {
+          create: [
+            {
+              serviceType: 'ACCOMMODATION',
+              serviceDateStart: new Date('2001-06-15T00:00:00Z'),
+              serviceDateEnd: new Date('2001-06-17T00:00:00Z'),
+              province: 'Holguín',
+              status: 'UNASSIGNED',
+            },
+          ],
+        },
+      },
+    });
+
+    const figure = (name: string) =>
+      page.locator('#regulatory').getByText(name, { exact: true }).locator('..');
 
     await page.goto('/reports?year=2001#regulatory');
+    // The year it arrives: one trip, three people, the two nights of 2001.
+    await expect(figure('Bookings').getByText('1', { exact: true })).toBeVisible();
+    await expect(
+      figure('Bookings').getByText('confirmed trips arriving in the period'),
+    ).toBeVisible();
+    await expect(figure('Travelers').getByText('3', { exact: true })).toBeVisible();
+    await expect(figure('Travelers').getByText('people on those trips')).toBeVisible();
+    await expect(figure('Bed-nights').getByText('6', { exact: true })).toBeVisible();
+    await expect(
+      figure('Bed-nights').getByText('nights in the period × travelers'),
+    ).toBeVisible();
+    await expect(page.getByText('Travelers by nationality')).toBeVisible();
+    await expect(
+      page.getByRole('list', { name: 'Nationalities' }).getByRole('listitem'),
+    ).toHaveText([/^ES\s*1$/, /^FR\s*1$/, /^Unspecified\s*1$/]);
+    await expect(
+      page.getByRole('list', { name: 'Geographic circuits' }).getByRole('listitem'),
+    ).toHaveText([/^Sancti Spíritus\s*2$/]);
 
-    // Two nights for a party of three; the guide's days are not bed-nights.
-    const card = page.getByText('Bed-nights', { exact: true }).locator('..');
-    await expect(card.getByText('6', { exact: true })).toBeVisible();
-    await expect(card.getByText('nights × travelers on each booking')).toBeVisible();
+    await page.goto('/reports?year=2002#regulatory');
+    // The next year: no arrival, but its night of 1 January for three people.
+    await expect(figure('Bookings').getByText('0', { exact: true })).toBeVisible();
+    await expect(figure('Travelers').getByText('0', { exact: true })).toBeVisible();
+    await expect(figure('Bed-nights').getByText('3', { exact: true })).toBeVisible();
   });
 });
