@@ -19,6 +19,8 @@
   policies, proposal terms, builder rates, concierge, worker pay office, card surcharge,
   emergency contacts) can be changed on the desk by two Super Admins, Settings › Business
   terms, instead of a deploy; each section is a form checked as you type (2026-11-21).
+  Since 2026-11-28 the MINTUR report's bed-nights count every traveler in a booking (nights ×
+  party size), not one per booking.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).

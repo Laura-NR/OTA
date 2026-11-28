@@ -79,8 +79,8 @@ typecheck, test, build green.
 
 - Accommodation-tier selection for packages (`PackageService.tier`).
 - Package media (a `PackageMedia` table; inventory media already works).
-- Party-size bed-nights (`Reservation.partySize`) for a true guests × nights
-  regulatory figure.
+- *Done 2026-11-28 (no migration; `partySize` arrived with M2):* party-size
+  bed-nights (`Reservation.partySize`) for a true guests × nights regulatory figure.
 - Per-service traveler prices (the invoice currently itemises services without
   unit amounts; `payoutRate` is internal).
 

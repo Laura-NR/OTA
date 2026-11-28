@@ -904,3 +904,12 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   measurement used a throwaway project with its own settings and the dev demo data, as on
   2026-11-22; the API's limit raised for capacity. Target met, so no decision for the owner:
   Caddy's 40-in-flight limit stays, L2b not needed for these figures.
+- 2026-11-28 — the owner's pick: bed-nights per traveler. `calculateRegulatory` multiplies each
+  accommodation item's nights by `Reservation.partySize` (floored at 1, as Ops Lite and the
+  proposal estimate do), which every booking path already writes (the Booking form and the
+  desk's party edit from the traveler list, proposals from adults + children, the column's
+  default 1 otherwise) and departure seats already sum. Chosen over counting
+  `ReservationTraveler` rows, which a desk booking may not have yet. No migration, no new
+  route; the desk note, the XLSX and the PDF digest carry the new figure. Which bookings count
+  (status, created vs stayed in the range) and per-traveler nationalities are flagged in
+  known limitations, not changed.
