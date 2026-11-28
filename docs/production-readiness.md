@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-27
+- **Updated:** 2026-11-28
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -188,9 +188,11 @@ second; they now carry each visitor's address (L1a). PDFs and the API are well w
 limits. Still to do: the D24 run on the trial server (read that doc's §5 first), and a
 second storefront process if real traffic needs it (L2b). The larger fix, public pages served
 from a cache instead of rendered per visitor, is planned in `docs/cacheable-pages-plan.md`
-(approved 2026-11-27); its first two batches are built: the shared layout no longer reads
-anything of the visitor's, and the 18 public pages are kept 60 s (a change on the desk can
-take up to a minute to show on them). The third batch measures it on the rig.
+(approved 2026-11-27), is built: the shared layout no longer reads anything of the visitor's,
+and the 18 public pages are kept 60 s (a change on the desk can take up to a minute to show on
+them). Measured on 2026-11-28 (that doc's §7): 30 pages a second for 3 minutes with nothing
+failed or refused (it was 73 % failed), and one storefront process now clears about 60 pages
+a second instead of 16; the build now fails if a public page stops being cached.
 
 ## 5. Owner actions, step by step
 

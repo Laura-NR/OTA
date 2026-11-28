@@ -2,7 +2,8 @@
 
 - **Date:** 2026-11-27
 - **Status:** Approved 2026-11-27 by the owner, P1a–P8a as recommended. Batches 1 (the
-  layout) and 2 (the shared reads and the pages) built 2026-11-27; Batch 3 next.
+  layout) and 2 (the shared reads and the pages) built 2026-11-27; Batch 3 (the build check
+  and the measurement) done 2026-11-28. The plan is complete.
 - **Reader:** the owner, who approves before anything is built. It changes how every public
   storefront page is rendered, so it is planned first (`docs/production-memory-check.md` §4,
   "Later, separately").
@@ -246,5 +247,45 @@ per request (ƒ).
     once it is back (both checked).
   - The e2e specs that expected a setting at once (`feature-flags`, `business-terms`, the
     advisories' Travel info list) reload for up to 90 s.
-- **Not yet (Batch 3):** the build check (fail when a P8 page is ƒ) and the measurement on the
-  rig.
+
+**Batch 3 (2026-11-28): the build check.** `pnpm build` (and so CI and every release image)
+runs `apps/storefront/scripts/check-cached-pages.ts` after `next build`:
+- **The manifest.** `.next/prerender-manifest.json` must list exactly the 18 P8 routes. A
+  missing one is rendered per request; an extra one is cached without having been reviewed as
+  the same for every visitor (a `revalidate` added to Login, say). The build's printed table
+  is not enough: with `export const dynamic = 'force-dynamic'` it still printed About as ●
+  while the manifest dropped it.
+- **A real request.** It starts `next start` against a stand-in API that answers 404 to
+  everything (every shared read is then null, so no data is needed) and asks each route twice
+  in es (unprefixed), en and fr: the second answer must be `x-nextjs-cache: HIT` with
+  `s-maxage=60`, and 200 (404 for a route with a slug, asked for one that does not exist). This
+  is the part the plan's wording missed: with a `cookies()` read in the layout, `next build`
+  still lists all 18 pages as ● and the manifest is unchanged, but in production every one of
+  them answers 500 (`DYNAMIC_SERVER_USAGE`), while `next dev`, and so the e2e suite, renders
+  them fine.
+- **Nothing ships from it.** Everything `next start` wrote under `.next` (the kept pages, in
+  `.next/server/route-cache`) is deleted afterwards, and a file of the build that changed fails
+  the check; an earlier `next start`'s route cache is cleared first. About 6 s.
+- **Proved both ways** with the real build script: the code as it is passes; a `cookies()` read
+  in `[locale]/layout.tsx` failed it (all 54 addresses 500, no cache header); About with
+  `force-dynamic` plus Login with `revalidate = 60` failed it with "rendered per request" and
+  "cached but not on this check's list". Each mutation was reverted.
+- **Finding the read it reports:** production hides the reason. Return `[{ locale: 'en' }]`
+  from one page's `generateStaticParams` for one build; Next then prerenders it and names the
+  read ("Static generation failed due to dynamic usage on /en/about, reason: headers") with a
+  stack.
+- **Its limit:** a slug route is proved up to the page's read (a kept 404), not a page that
+  renders a real trip, event or destination; the rig below covers those with data.
+
+**Batch 3 (2026-11-28): the measurement** (`docs/production-memory-check.md` §7), on a
+throwaway production stack built from `8827495` with the dev demo data:
+- Every public page `MISS` then `HIT` through Caddy, in es, en and fr; a signed-in traveler with
+  the device cookies got byte-identical pages to an anonymous visitor (9 pages), with no
+  personal data in them.
+- **Target met:** 30 pages a second for 3 minutes, no failure and no restart, both through
+  Caddy (nothing refused; p95 99 ms) and straight to the storefront (p95 90 ms). On 2026-11-22
+  the same run had 73 % failed and 6 crashes.
+- One storefront process clears about 60 pages a second here (was ~16); at 100 it queues
+  without errors. Peak memory 588 MiB of 768 in that run, under 360 MiB up to 60 a second.
+- Caddy's 40-in-flight limit (L2a) stays; at 60 a second it refused 1 % in bursts.
+- No visual change in Batch 3, so no ADR 0006 amendment.

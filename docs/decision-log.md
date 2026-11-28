@@ -892,3 +892,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   `errors.server` strings carried in the component (the catalogue cannot load there); the
   visitor's language first, then the other two, as on Caddy's pages. The `pages/` directory
   makes `next/navigation`'s hooks nullable in Next's types; the three direct callers handle it.
+- 2026-11-28 — cacheable pages Batch 3 (`docs/cacheable-pages-plan.md` §6). The build check
+  goes beyond the plan's "fail when a P8 page is ƒ": the build listed every page as ● even with
+  a `cookies()` read in the layout (then every page answers 500 in production) and even with
+  `force-dynamic`, so it checks the prerender manifest against the P8 list exactly (an extra
+  cached route fails too) and asks each route twice of `next start` against a stand-in API
+  that answers 404, deleting what that run wrote. Chosen over a manifest-only check (misses the
+  regression the plan names) and over prerendering a locale at build (bakes the build's
+  fallbacks into the first copy; the API is not running there). Written in TypeScript inside
+  the storefront (Node 22 strips types; lint and typecheck cover it), no dependency. The
+  measurement used a throwaway project with its own settings and the dev demo data, as on
+  2026-11-22; the API's limit raised for capacity. Target met, so no decision for the owner:
+  Caddy's 40-in-flight limit stays, L2b not needed for these figures.

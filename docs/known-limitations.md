@@ -9,8 +9,14 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
-- **Cacheable pages, Batches 1–2 (2026-11-27, `docs/cacheable-pages-plan.md`):** the 18 public
-  pages are kept 60 s (proved with `next start`; the load measurement on the rig is Batch 3).
+- **Cacheable pages (2026-11-27/28, `docs/cacheable-pages-plan.md`):** the 18 public
+  pages are kept 60 s (proved with `next start` and measured on a production stack,
+  `docs/production-memory-check.md` §7: about 60 pages a second per storefront process on the
+  8-core dev machine, not yet on the 4 vCPU server). The build check
+  (`apps/storefront/scripts/check-cached-pages.ts`) proves each slug route only up to a kept
+  404 for a made-up slug, against a stand-in API, so a request-time read that only a real
+  trip, event or destination reaches would pass it; such a page would answer 500 in
+  production while `next dev` shows it.
   A package, price, feature flag, business term or Travel info's advisory list can show up to
   a minute late on them (P2a; the API still prices and refuses with what is in force), and an
   e2e spec that changes one waits up to 90 s. The site banner asks for the advisories on

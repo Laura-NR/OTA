@@ -233,7 +233,7 @@ Rough memory budget (*estimate*):
 |---|---|---|
 | Postgres (platform) | 1 GB | more with traffic |
 | API + Chromium | 0.7–1.5 GB | Chromium peaks while rendering PDFs. *Measured 2026-11-22: 0.2–0.3 GB; 0.7 GB with 16 PDFs at once* |
-| Storefront + desk (`next start`) | 0.3–0.6 GB each | *Measured 2026-11-22: storefront 0.15–0.47 GB up to its ceiling (~16 pages/s), desk under 0.2 GB (`docs/production-memory-check.md`)* |
+| Storefront + desk (`next start`) | 0.3–0.6 GB each | *Measured 2026-11-22: storefront 0.15–0.47 GB up to its ceiling (~16 pages/s), desk under 0.2 GB. With the public pages cached (2026-11-28): storefront under 0.36 GB up to ~60 pages/s, 0.59 GB peak at 100 pages/s (`docs/production-memory-check.md` §7)* |
 | Redis | < 0.2 GB | |
 | Plausible app + ClickHouse + its Postgres | ~2.5–4 GB | ClickHouse is the heavy one; upstream's floor is 2 GB for Plausible alone |
 | Caddy | < 0.1 GB | |

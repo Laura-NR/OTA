@@ -2,6 +2,7 @@
 
 - **Date:** 2026-11-22
 - **Status:** Measured. L1(a) and L2(a) approved by the owner on 2026-11-22 and built (§6).
+  Measured again with the public pages cached on 2026-11-28 (§7).
 - **Reader:** the owner.
 - **Source:** readiness §4 "Known issue" (the storefront *dev* server grows to about 8 GB;
   production `next start` was never measured), deployment plan D5 (memory budget) and D24
@@ -179,3 +180,57 @@ unroutable address (after 3 s) gave the page; with the trial gate the desk's 401
 hosts: no horizontal scroll, 16 px gutter at 390, 44 px buttons, no axe violation; "Try again"
 loaded the desk and the download page once their stub was back.
 
+
+## 7. With the public pages cached (2026-11-28)
+
+`docs/cacheable-pages-plan.md` Batch 3 (§3.5): the same measurement after the 18 public pages
+became cacheable (Batches 1–2).
+
+**How.** Images built from `vereda` at `8827495` (`ota/{api,storefront,desk}:cachecheck`), run
+as the production stack with its memory limits in a throwaway project `ota-cachecheck`, started
+from a scratchpad project directory with its own throwaway settings (so `deploy/.env` and
+`deploy/api.env` were never read or used), `SITE_GATE=open`, the API's limit raised
+(`RATE_LIMIT_MAX=100000`), the dev demo data restored from a `pg_dump` (1 published package,
+2 events, 14 destinations, 5 bookings, as on 2026-11-22). The page mix and the load driver are
+unchanged (`tools/load-check.mjs`). Torn down with its volumes afterwards.
+
+**The cache.** Through Caddy, every public page (es unprefixed, en, fr; a package, an event, a
+destination, Compare) answered `x-nextjs-cache: MISS`, then `HIT` with `s-maxage=60`; a
+`?q=` address of Packages was a `HIT` of the same page. A traveler signed in by a magic link
+(Mailpit) and carrying `ota_signed_in`, `ota_currency=USD` and `ota_display` got byte-identical
+pages to an anonymous visitor on 9 pages (Packages, a package page in en and unprefixed es,
+an event, About, Home in en and es, Cookies), none carrying the email; `/en/account` still
+rendered per request for them.
+
+**Straight to the storefront** (in the stack's network, 50 visitor addresses):
+
+| Run | Result | p50 / p95 | Storefront memory (sampled max) | Storefront CPU |
+|---|---|---|---|---|
+| 6 pages/s, 10 min | 3,600, none failed, no restart | 51 / 109 ms | 221 → 250–300 MiB, no climb | ~66 % |
+| 10 pages/s, 2 min | none failed | 48 / 95 ms | 312 MiB | ~75 % |
+| 20 pages/s, 2 min | none failed (was 72 % failed, 4 crashes) | 32 / 92 ms | 313 MiB | ~132 % |
+| **30 pages/s, 3 min** | **5,400, none failed, no restart** (was 73 % failed, 6 crashes) | 26 / 90 ms | 332 MiB | ~148 % |
+| 60 pages/s, 2 min | 7,200, none failed | 27 / 242 ms | 360 MiB | ~186 % |
+| 100 pages/s, 2 min | none failed, but queued: 1,055 held back by the driver's 200 in flight | 1.4 / 3.9 s | 502 MiB | ~350 % |
+
+**Through Caddy** (its 40-in-flight limit, L2a):
+
+| Run | Served | Refused (503, busy page) | p95 | Restarts |
+|---|---|---|---|---|
+| **30 pages/s, 3 min** | **all 5,400** (was ~16/s served, 1,244 refused in 90 s) | 0 | 99 ms | 0 |
+| 60 pages/s, 90 s | 5,345 | 55 (1 %) | 0.48 s | 0 |
+
+- **The plan's target is met:** 30 pages a second for 3 minutes on the public pages, no failure
+  and no restart, through Caddy and straight to the storefront.
+- **One storefront process now clears about 60 pages a second** on this 8-core machine (it was
+  ~16): above that it queues rather than crashing (100 a second: no error, p95 3.9 s). The
+  4 vCPU server will clear fewer; D24 on it stays the real test.
+- **Memory:** the storefront peaked at 588 MiB (`memory.peak`, during the 100-a-second run) under
+  its 768 MiB limit and sat at 420 MiB idle afterwards (Node keeps the heap it grew); in the
+  runs up to 60 a second it stayed under 360 MiB. API 0.19–0.21 GiB throughout (peak 233 MB),
+  desk ~0.15 GiB, Caddy under 30 MiB.
+- **What still renders per request** in the mix: `/custom` (it sends an anonymous visitor to
+  sign-in, the 307s above) and the browser's `/api/ota/catalog/packages`; the account, Booking
+  form and checkout pages were not in the mix.
+- **Decisions:** none needed. Caddy's 40-in-flight limit stays (plan §3.5); it now trims only
+  bursts above ~60 a second. A second storefront process (L2b) is not needed for these figures.
