@@ -268,14 +268,17 @@ export {
   type RailTotal,
 } from './analytics/kpi';
 export {
+  REPORTABLE_STATUSES,
   SPECIALISED_TOURISM_CATEGORIES,
   TOURISM_CATEGORIES,
   TourismCategory,
   calculateRegulatory,
+  reportingWindow,
   type CategoryCount,
   type CircuitCount,
   type NationalityCount,
   type RegulatoryReservation,
+  type ReportingWindow,
   type RegulatoryServiceItem,
   type RegulatorySummary,
 } from './analytics/regulatory';
