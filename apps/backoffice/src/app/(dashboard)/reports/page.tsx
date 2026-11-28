@@ -386,10 +386,12 @@ export default async function ReportsPage({
               <Figure
                 overline={t('regulatory.bookings')}
                 value={String(regulatory.bookings)}
+                note={t('regulatory.bookingsNote')}
               />
               <Figure
                 overline={t('regulatory.travelers')}
                 value={String(regulatory.travelers)}
+                note={t('regulatory.travelersNote')}
               />
               <Figure
                 overline={t('regulatory.bedNights')}
