@@ -913,3 +913,13 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   route; the desk note, the XLSX and the PDF digest carry the new figure. Which bookings count
   (status, created vs stayed in the range) and per-traveler nationalities are flagged in
   known limitations, not changed.
+- 2026-11-29 — the owner's pick: which bookings the MINTUR summary counts, planned first
+  (`docs/regulatory-scope-plan.md`), S1a–S4a approved as recommended. Only `CONFIRMED`,
+  `IN_PROGRESS` and `COMPLETED` count (paid trips). Trips are counted in the period they arrive
+  (`Reservation.startDate`) and nights in the period they are spent, so a year-end stay
+  splits and yearly totals add up. "Travelers" is the sum of party sizes. Nationalities are
+  one per seat from the party list, with the account holder's for the first seat of a
+  booking with no list. The domain decides everything; the API's `where` only narrows rows
+  (one day of slack each side for stays with a Havana time). A stay's days are read as
+  dispatch reads them (`serviceCalendarDay`). The other Reports sections keep the creation
+  date. No migration, no route, no DTO shape change.

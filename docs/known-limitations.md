@@ -9,14 +9,17 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
-- **Regulatory bed-nights (2026-11-28):** the MINTUR summary's bed-nights are each
-  accommodation item's nights × its booking's `partySize` (at least 1), so every traveler counts,
-  infants included; whether MINTUR counts an infant in a cot as a guest-night is unconfirmed.
-  A booking taken at the desk keeps `partySize` 1 until its party is entered. Still as before
-  and not changed by this item: the summary takes every booking *created* in the range, of any
-  status (drafts and cancelled ones included), not the nights that fall in it; "Travelers" is
-  distinct booking accounts, not party members; and nationalities are the account holder's,
-  once per booking, although each `ReservationTraveler` has its own nationality.
+- **Regulatory summary (2026-11-28/29, `docs/regulatory-scope-plan.md`):** the MINTUR summary
+  counts confirmed, in-progress and completed trips only. Bookings, travelers, nationalities,
+  categories and circuits are the trips *arriving* in the range; bed-nights are the
+  accommodation nights *spent* in it × the booking's `partySize` (at least 1), so every
+  traveler counts, infants included. Whether MINTUR counts an infant in a cot as a guest-night
+  is unconfirmed. "Travelers" is the sum of party sizes, so one person on two trips counts
+  twice. Nothing identifies a person across bookings. Nationalities are per seat: the party
+  list's own; a booking with no party list gives its first seat the account holder's; any
+  other seat without a traveler entered is Unspecified. A desk booking keeps `partySize` 1
+  until its party is entered. A trip cancelled while in progress drops out entirely, because
+  nothing records the day it ended. The other Reports sections still use the creation date.
 - **Cacheable pages (2026-11-27/28, `docs/cacheable-pages-plan.md`):** the 18 public
   pages are kept 60 s (proved with `next start` and measured on a production stack,
   `docs/production-memory-check.md` §7: about 60 pages a second per storefront process on the

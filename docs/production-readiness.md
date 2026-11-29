@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-28
+- **Updated:** 2026-11-29
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -20,7 +20,9 @@
   emergency contacts) can be changed on the desk by two Super Admins, Settings › Business
   terms, instead of a deploy; each section is a form checked as you type (2026-11-21).
   Since 2026-11-28 the MINTUR report's bed-nights count every traveler in a booking (nights ×
-  party size), not one per booking.
+  party size), not one per booking. Since 2026-11-29 (your choices S1a–S4a,
+  `docs/regulatory-scope-plan.md`) it counts only confirmed trips, by the period they arrive
+  in and the nights spent in it, with travelers and nationalities per person.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -31,7 +33,9 @@
   and memory-tested locally (§4, "Measured"), with two fixes you approved.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
-  new commits since (PII Tier 3, business terms), pushed but not yet merged into `main`.
+  new commits since. Those up to business terms (2026-11-21) are pushed; the later ones (the
+  memory check onward) are committed but not pushed, because the agent's shell has no GitHub
+  credentials. None are merged into `main`.
 
 ## 2. What the owner decided on 2026-11-08
 

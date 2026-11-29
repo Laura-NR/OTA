@@ -1,57 +1,80 @@
-# Handoff — vereda — updated 2026-11-28
+# Handoff — vereda — updated 2026-11-29
 
 ## Goal
 
-The owner's pick of 2026-11-28: regulatory bed-nights per traveler (the MINTUR summary counted
-each accommodation item's nights once per booking). Built; no migration, no new route, no
-dependency. The next item is the owner's pick (readiness §4, §5).
+The owner's pick of 2026-11-28: which bookings the MINTUR summary counts. Planned in
+`docs/regulatory-scope-plan.md` and approved 2026-11-29 (S1a–S4a as recommended). Built: no
+migration, no route, no dependency, no DTO shape change. The next item is the owner's pick
+(readiness §4, §5).
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the cacheable-pages
-  work as before, then this item.
-- **The rule:** `calculateRegulatory` (`packages/domain/src/analytics/regulatory.ts`) adds
-  `nights × max(1, partySize)` per ACCOMMODATION item; `RegulatoryReservation` gained a
-  required `partySize`, which `RegulatoryService.summary` selects. The desk's Reports card, the
-  XLSX and the PDF digest read the same figure; the card's note (`regulatory.bedNightsNote`,
-  en/es/fr) now says "nights × travelers on each booking".
-- **Not changed, flagged** (known limitations): the summary still takes every booking created in
-  the range, of any status; Travelers is distinct accounts; nationalities are the account
-  holder's once per booking although `ReservationTraveler.nationality` exists.
-- The cacheable-pages plan is complete (details in git history and `docs/cacheable-pages-plan.md`).
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything since
+  2026-11-21 (the memory check onward), then this item. `origin/vereda` is `7cf7449`.
+- **The rule** (`packages/domain/src/analytics/regulatory.ts`): only `REPORTABLE_STATUSES`
+  (`CONFIRMED`, `IN_PROGRESS`, `COMPLETED`) count. Arrivals (bookings, travelers,
+  nationalities, categories, circuits) are trips whose `startDate` falls in the window. Bed-nights
+  are accommodation nights spent in the window (`nightsInWindow`; a stay's days via
+  `serviceCalendarDay`) × `max(1, partySize)`. Travelers is the sum of party sizes.
+  Nationalities are one per seat (`seatNationalities`). `reportingWindow(from, to)` turns the
+  desk's Havana instants into calendar days.
+- **API** (`RegulatoryService.summary`): `where` narrows the rows to reportable trips that
+  arrive in the window or have an accommodation item overlapping it (one day of slack each
+  side); it selects the party list's nationalities in `position` order. The domain decides.
+- **Desk** (Reports › Regulatory, en/es/fr): notes under Bookings, Travelers and Bed-nights;
+  the nationalities panel says "Travelers by nationality". XLSX: the Nationalities sheet's
+  count column is "Travelers". The PDF digest has no nationality table.
+- The other Reports sections still use the creation date; the fiscal CSV is unchanged.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-28): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
+- `pnpm audit --prod` (2026-11-29): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
   minimatch).
-- Dev stack found running (the owner's `pnpm dev`, no Playwright), stopped with `kill -INT` on
-  turbo; restarted at the end with the Task 0 settings (3000/3001/3002 answer 200).
-- New tests fail on the old rule and pass on the new: domain `regulatory.test.ts` (6 instead of
-  18); API `regulatory.e2e.test.ts` with the service's `partySize` select stashed (`bedNights`
-  null instead of 6); e2e `regulatory.spec.ts` "counts a bed-night for every traveler" with the
-  multiplication removed and the domain rebuilt (no "6" on the card).
-- `pnpm lint`, `pnpm format:check`, `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31;
-  domain 719, api 603 + 74 skipped), `… build` (19/19, the cached-pages check passing), all exit
-  0. Live: the 19 `test/*.integration.test.ts`, 74/74.
-- Full `pnpm e2e` (seven projects, 1.9 h): 214 passed, 3 skipped, 6 failed, all late-run
-  timeouts or a navigation that never committed (`storefront-builder.spec.ts:65`,
-  `storefront-keep-building.spec.ts:75`, `storefront.spec.ts:6`, `responsive.spec.ts` ds07-1024
-  ×2 and ds07-1440), none an assertion on this change. Rerun on a fresh stack: the three default
-  files 6/6, `responsive` at ds07-1024 and ds07-1440 12/12. So 220 passed, 3 skipped of 223.
-- Browser (dev stack, desk Reports, all time): the Bed-nights card at 390, 1024 and 1280 in en
-  and es: figure 90 (= SQL over the dev data; the dev data has no accommodation booking with a
-  party above 1, so old and new rules agree there), note 12 px muted, 1–2 lines, no card or page
-  overflow; screenshots looked at.
+- Dev stack found running (the owner's `pnpm dev`, started about 2 h 23 min earlier, no
+  Playwright), stopped with `kill -INT` on turbo.
+- With the domain rule and the service stashed (old code, domain rebuilt), the API test's two
+  new cases fail (`reduces bookings…`, `counts the trips arriving…`); the domain test cannot
+  import the old module (`reportingWindow` is new). Restored: domain 11/11, API regulatory
+  6/6, reports 4/4.
+- `pnpm lint`, `pnpm format:check` exit 0.
+- `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31; domain 724, api 604 + 74
+  skipped, reports 4; first run had 2 API failures, `reports.e2e.test.ts`'s fake rows lacked
+  `startDate`/`travelers`, fixed), `… build` (19/19), all exit 0. Live: the 19
+  `test/*.integration.test.ts`, 74/74.
+- e2e `regulatory.spec.ts` 3/3 on a fresh stack; its new test fails on the old rule (domain
+  and service swapped back to `60315cb`, domain rebuilt: Bookings showed no "1").
+- Full `pnpm e2e` (seven projects, 2.1 h of test time; the machine slept for about 13 h
+  shortly after the start, and the run resumed when it woke): 206 passed, 3 skipped,
+  12 failed. All 12 were timeouts or missing elements after a long wait, none in this
+  change's area (business-terms:209, keep-building:75, packages:261, supplier-resources:156,
+  worker-app-distribution:72, responsive :133/:141/:203 at 375–1440). Rerun on fresh stacks:
+  the five default tests pass; `responsive` at ds07-375/768/1024/1440 passes 22, skips 1 and
+  fails 1, a different test (:153 at 768, a `goto` that never loaded), which then passes alone.
+  So 220 passed, 3 skipped of 223.
+- Browser (dev stack, desk Reports, default period, en and es, 390/1024/1280): no page or card
+  overflow; notes 12 px in the muted tone (`rgb(110,102,94)`), at most 3 lines at 390 in
+  Spanish; "Travelers by nationality" / "Viajeros por nacionalidad". Screenshots checked.
+- Dev stack restarted with the Task 0 settings (3000/3001/3002 answer 200).
 
 ## Assumptions & unknowns
 
-- Every traveler in `partySize` is a guest-night, infants included; MINTUR's definition is
-  unconfirmed (a question for counsel or the agency).
-- A desk-intake booking stays at `partySize` 1 until its party is entered.
+- MINTUR's definitions are unconfirmed (a question for counsel or the agency): every traveler
+  in `partySize` is a guest-night, infants included; arrivals by start day; per-seat
+  nationality.
+- A trip cancelled while `IN_PROGRESS` drops out entirely (nothing records the day it ended).
+- A desk-intake booking stays at `partySize` 1, and its nationality is the account holder's,
+  until its party is entered.
 - From earlier: D24 on the 4 vCPU trial server is the real load test; the cacheable-pages build
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **The machine suspends during a long e2e** (2026-11-29): the full run paused for about 13 h
+  between tests (`journalctl -b | grep -i suspend` showed the resume). A paused run looks
+  wedged, but its test durations are normal and the log grows again after the wake. Check
+  `journalctl` before killing a "stalled" run. A test-fixture fake in an API test (for
+  example `reports.e2e.test.ts`) feeds every service that reads the same model, so a new
+  selected field must be added to every fake that serves it, or the route answers 500.
 
 - **The build's route table is not evidence of caching** (2026-11-28): with a `cookies()` read
   in the layout, and even with `export const dynamic = 'force-dynamic'`, `next build` still
@@ -170,16 +193,14 @@ dependency. The next item is the owner's pick (readiness §4, §5).
 ## Next
 
 1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates seen this session: which bookings the MINTUR summary counts (status,
-   created vs stayed in the range) and per-traveler nationalities (known limitations,
-   2026-11-28); the two small flagged fixes (item 3, and the Thresholds tab's Spanish button);
-   PDFs on S3 (B12); a shared rate-limit store for more than one API instance.
+   server). Candidates: the two small flagged fixes (`ota_currency` is not listed on the
+   Cookies page; the Thresholds tab's Spanish button overflows at 390); PDFs on S3 (B12); a
+   shared rate-limit store for more than one API instance; MINTUR's own definitions (infants,
+   arrivals, nationality per seat) once counsel or the agency answers.
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
-3. Pre-existing, not this item: `ota_currency` is written by the currency menu but not listed on
-   the Cookies page (flag for the owner).
-4. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the five
-   from earlier sessions below stay proposed, plus:
+3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
+   ones from earlier sessions below stay proposed, plus:
    - `<2026-11-27: the storefront's 18 public pages are cached 60 s (docs/cacheable-pages-plan.md
      P8a): each calls pageLocale(params), exports revalidate = 60 and a generateStaticParams
      returning []; a cached page reads the API only through sharedRead (no visitor headers,
@@ -193,8 +214,11 @@ dependency. The next item is the owner's pick (readiness §4, §5).
      a new cached page is added there.>`
    - Replace the 2026-09-23 line's "Bed-nights are still per booking (accommodation
      service-item nights): Reservation.partySize exists since M2, but calculateRegulatory does
-     not read it yet." with "Bed-nights are guest-nights: each accommodation service item's
-     nights × its booking's partySize (at least 1; 2026-11-28)."
+     not read it yet." with "The MINTUR summary counts only REPORTABLE_STATUSES (CONFIRMED,
+     IN_PROGRESS, COMPLETED; docs/regulatory-scope-plan.md, 2026-11-29): bookings, travelers
+     (the sum of partySize), per-seat nationalities, categories and circuits are the trips
+     whose startDate falls in the range; bed-nights are the accommodation nights spent in it
+     × partySize (at least 1). calculateRegulatory decides; the service's where only narrows."
    - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
      "`app/global-not-found.tsx`".
    Earlier proposals:
@@ -314,3 +338,11 @@ dependency. The next item is the owner's pick (readiness §4, §5).
   Which bookings count and per-traveler nationalities flagged, not changed (outside the pick).
 - 2026-11-28 — the e2e fixture is created in 2001 and read with `?year=2001`, so the figure is
   exact whatever the dev data holds, rather than a before/after delta.
+- 2026-11-29 — the owner's pick: the MINTUR booking scope, planned first
+  (`docs/regulatory-scope-plan.md`), S1a–S4a approved as recommended. The domain decides
+  everything and the API's `where` only narrows, so the fake-Prisma API test proves the rules
+  and a test records the narrowing query. A party list longer than the party is cut at
+  `partySize`, so the nationality counts always add up to Travelers (not in the plan; it
+  only matters for inconsistent data).
+- 2026-11-29 — the XLSX Nationalities sheet's count column relabelled "Travelers" (it would
+  have been wrong otherwise); the plan had said the labels stay.

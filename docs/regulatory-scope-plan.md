@@ -1,7 +1,8 @@
 # MINTUR summary: which bookings count, plan for review
 
 - **Date:** 2026-11-28
-- **Status:** Approved 2026-11-29 by the owner, S1a–S4a as recommended.
+- **Status:** Approved 2026-11-29 by the owner, S1a–S4a as recommended. Built 2026-11-29 as
+  §3 lists.
 - **Reader:** the owner. This plan changes what the desk's statutory figures mean (Reports ›
   Regulatory, the XLSX and the PDF digest), so it is planned first.
 - **Migration:** none. **New dependency:** none. **New route:** none. The API answer keeps its
@@ -82,9 +83,11 @@ tourism category is set on a booking), over the set S1 and S2 choose.
 2. **API** (`RegulatoryService.summary`): fetch the reportable trips that start in the range
    *or* have an accommodation night in it, with their party list's nationalities. The
    regulatory API test covers the new rules.
-3. **Desk** (Reports › Regulatory, en/es/fr): notes under Bookings ("confirmed trips starting
+3. **Desk** (Reports › Regulatory, en/es/fr): notes under Bookings ("confirmed trips arriving
    in the period"), Travelers ("people on those trips") and Bed-nights ("nights in the period
-   × travelers"). The XLSX and PDF keep their labels.
+   × travelers"); the nationalities panel reads "Travelers by nationality". The XLSX's
+   Nationalities sheet labels its count "Travelers" (it said "Bookings"); the PDF has no
+   nationality table.
 4. **E2E** (`e2e/regulatory.spec.ts`): its fixture becomes a confirmed trip and gains a
    cancelled one that must not count.
 5. **Docs:** known limitations (the cancelled-in-progress case, infants, the desk booking
