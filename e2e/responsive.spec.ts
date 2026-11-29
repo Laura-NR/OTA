@@ -8,7 +8,8 @@ import { signIn } from './helpers';
  * DS 07 (DS-Responsive): no page scrolls sideways at the test widths, and type
  * does not scale with the viewport (16 px body on customer pages, 14 px on the
  * desk); customer pages also fit with the larger-text preference (18 px). Each `ds07-<width>` project in playwright.config.ts runs this file at
- * one width; the desk is a laptop tool, so it is checked from 768 up.
+ * one width; the desk is a laptop tool, so it is checked from 768 up, except Ops
+ * Lite and Settings' proposal forms, which are checked from 320.
  */
 const STOREFRONT_URL = process.env.E2E_STOREFRONT_URL ?? 'http://localhost:3000';
 const DESK_MIN_WIDTH = 768;
@@ -205,6 +206,24 @@ test.describe('DS 07 responsive widths', () => {
     for (const path of ['/lite/alerts', '/lite/pipeline', '/lite/inbox']) {
       await page.goto(path);
       await expectFits(page, path, '14px');
+    }
+  });
+
+  test('Settings’ proposal forms fit a phone in every language', async ({ page }) => {
+    // A Super Admin may approve a second-person change from a phone: the long
+    // Spanish and French button labels once pushed these tabs wider at 390.
+    test.setTimeout(180_000);
+    await signIn(page);
+    for (const locale of SUPPORTED_LOCALES) {
+      await page
+        .context()
+        .addCookies([{ name: 'OTA_LOCALE', value: locale, url: page.url() }]);
+      for (const tab of ['thresholds', 'terms']) {
+        const path = `/settings?tab=${tab}`;
+        await page.goto(path);
+        await expect(page.locator('html')).toHaveAttribute('lang', locale);
+        await expectFits(page, `${path} (${locale})`, '14px');
+      }
     }
   });
 

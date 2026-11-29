@@ -349,6 +349,8 @@ export function ThresholdsProposal({
         <Button
           type="submit"
           disabled={pendingAction}
+          // The label is long in Spanish and French: let it wrap on a phone.
+          className="h-auto min-h-10 whitespace-normal py-2 text-left"
           unavailableReason={
             changes.length === 0
               ? why('thresholdsChange')
@@ -362,6 +364,7 @@ export function ThresholdsProposal({
         <Button
           type="button"
           variant="secondary"
+          className="h-auto min-h-10 whitespace-normal py-2 text-left"
           // The business terms are not thresholds: they keep what is in force.
           onClick={() => setValues({ ...defaults, terms: values.terms })}
         >

@@ -125,6 +125,8 @@ export function IpAllowlistEditor({
           <Button
             type="button"
             variant="secondary"
+            // The label is long in French: let it wrap on a small phone.
+            className="h-auto min-h-10 whitespace-normal py-2 text-left"
             onClick={() =>
               onChange([
                 ...entries,
