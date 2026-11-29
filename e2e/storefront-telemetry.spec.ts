@@ -168,6 +168,7 @@ test.describe('cookie choice and T-Events', () => {
     await expect(page.getByText('You have not chosen yet')).toBeVisible();
     const stored = page.getByRole('region', { name: 'Cookies and storage we use' });
     await expect(stored.getByRole('cell', { name: 'ota_consent' })).toBeVisible();
+    await expect(stored.getByRole('cell', { name: 'ota_currency' })).toBeVisible();
     await expect(
       stored.getByRole('cell', { name: 'ota_telemetry_session' }),
     ).toBeVisible();

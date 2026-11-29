@@ -1,5 +1,6 @@
 import {
   CONSENT_COOKIE,
+  CURRENCY_COOKIE,
   DISMISSED_ADVISORIES_COOKIE,
   SIGNED_IN_HINT_COOKIE,
 } from '@ota/domain';
@@ -38,6 +39,7 @@ const STORED = [
   { key: 'signedIn', name: SIGNED_IN_HINT_COOKIE, category: 'essential' },
   { key: 'locale', name: 'NEXT_LOCALE', category: 'essential' },
   { key: 'display', name: 'ota_display', category: 'essential' },
+  { key: 'currency', name: CURRENCY_COOKIE, category: 'essential' },
   { key: 'consent', name: CONSENT_COOKIE, category: 'essential' },
   { key: 'advisories', name: DISMISSED_ADVISORIES_COOKIE, category: 'essential' },
   { key: 'telemetry', name: TELEMETRY_SESSION_KEY, category: 'analytics' },

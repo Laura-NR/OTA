@@ -5097,6 +5097,10 @@
         "purpose": "Texte agrandi, mouvements réduits, contraste élevé et mode bas débit.",
         "lifetime": "12 mois"
       },
+      "currency": {
+        "purpose": "La devise choisie pour afficher les prix. Tout montant payé reste en euros.",
+        "lifetime": "12 mois"
+      },
       "consent": {
         "purpose": "Votre choix de cookies et la version du texte que vous avez vue.",
         "lifetime": "12 mois"

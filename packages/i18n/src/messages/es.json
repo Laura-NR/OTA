@@ -5097,6 +5097,10 @@
         "purpose": "Texto más grande, movimiento reducido, alto contraste y modo de bajo consumo de datos.",
         "lifetime": "12 meses"
       },
+      "currency": {
+        "purpose": "La moneda que elegiste para ver los precios. Todo importe que pagas sigue en euros.",
+        "lifetime": "12 meses"
+      },
       "consent": {
         "purpose": "Tu elección de cookies y la versión del texto que viste.",
         "lifetime": "12 meses"
