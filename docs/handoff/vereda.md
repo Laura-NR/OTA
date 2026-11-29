@@ -1,63 +1,62 @@
-# Handoff — vereda — updated 2026-11-29
+# Handoff — vereda — updated 2026-11-29 (evening)
 
 ## Goal
 
-The owner's pick of 2026-11-28: which bookings the MINTUR summary counts. Planned in
-`docs/regulatory-scope-plan.md` and approved 2026-11-29 (S1a–S4a as recommended). Built: no
-migration, no route, no dependency, no DTO shape change. The next item is the owner's pick
-(readiness §4, §5).
+The owner's pick of 2026-11-29 (after the MINTUR booking scope, built and committed earlier the
+same day): the two small flagged fixes. Built; no migration, route, dependency or DTO change.
+The next item is the owner's pick (readiness §4, §5).
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything since
-  2026-11-21 (the memory check onward), then this item. `origin/vereda` is `7cf7449`.
-- **The rule** (`packages/domain/src/analytics/regulatory.ts`): only `REPORTABLE_STATUSES`
-  (`CONFIRMED`, `IN_PROGRESS`, `COMPLETED`) count. Arrivals (bookings, travelers,
-  nationalities, categories, circuits) are trips whose `startDate` falls in the window. Bed-nights
-  are accommodation nights spent in the window (`nightsInWindow`; a stay's days via
-  `serviceCalendarDay`) × `max(1, partySize)`. Travelers is the sum of party sizes.
-  Nationalities are one per seat (`seatNationalities`). `reportingWindow(from, to)` turns the
-  desk's Havana instants into calendar days.
-- **API** (`RegulatoryService.summary`): `where` narrows the rows to reportable trips that
-  arrive in the window or have an accommodation item overlapping it (one day of slack each
-  side); it selects the party list's nationalities in `position` order. The domain decides.
-- **Desk** (Reports › Regulatory, en/es/fr): notes under Bookings, Travelers and Bed-nights;
-  the nationalities panel says "Travelers by nationality". XLSX: the Nationalities sheet's
-  count column is "Travelers". The PDF digest has no nationality table.
-- The other Reports sections still use the creation date; the fiscal CSV is unchanged.
+  2026-11-21 (the memory check onward), the MINTUR scope, then this item. `origin/vereda` is
+  `7cf7449`.
+- **Cookie settings** (`apps/storefront/src/app/[locale]/legal/cookies/page.tsx`): the list
+  gains `ota_currency` (essential, 12 months; `cookies.items.currency` in en/es/fr), `005b472`.
+  Still not listed, found while checking (owner's call, not added): the compare selection
+  (`ota.compare`, sessionStorage, `lib/compare-selection.ts`), the service worker's shell cache
+  and the opt-in offline kit (`ota-kit-v1`, Cache Storage; holds the trip page and documents
+  until sign-out).
+- **Settings › Thresholds** (`thresholds-proposal.tsx`, `ip-allowlist-editor.tsx`): the
+  propose, reset and "add my sign-in address" buttons wrap like the Terms tab's propose button,
+  `eec37b7`. `e2e/responsive.spec.ts` "Settings' proposal forms fit a phone in every language"
+  loads both proposal tabs in en/es/fr at every DS 07 width.
+- MINTUR scope as built (unchanged): `packages/domain/src/analytics/regulatory.ts` decides
+  (`REPORTABLE_STATUSES`, arrivals by `startDate`, nights in the window × party size, per-seat
+  nationalities); `RegulatoryService.summary`'s `where` only narrows.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-11-29): the 4 deferred advisories only (deepmerge-ts, uuid, glob,
-  minimatch).
-- Dev stack found running (the owner's `pnpm dev`, started about 2 h 23 min earlier, no
-  Playwright), stopped with `kill -INT` on turbo.
-- With the domain rule and the service stashed (old code, domain rebuilt), the API test's two
-  new cases fail (`reduces bookings…`, `counts the trips arriving…`); the domain test cannot
-  import the old module (`reportingWindow` is new). Restored: domain 11/11, API regulatory
-  6/6, reports 4/4.
-- `pnpm lint`, `pnpm format:check` exit 0.
-- `TURBO_FORCE=true pnpm typecheck` (34/34), `… test` (31/31; domain 724, api 604 + 74
-  skipped, reports 4; first run had 2 API failures, `reports.e2e.test.ts`'s fake rows lacked
-  `startDate`/`travelers`, fixed), `… build` (19/19), all exit 0. Live: the 19
-  `test/*.integration.test.ts`, 74/74.
-- e2e `regulatory.spec.ts` 3/3 on a fresh stack; its new test fails on the old rule (domain
-  and service swapped back to `60315cb`, domain rebuilt: Bookings showed no "1").
-- Full `pnpm e2e` (seven projects, 2.1 h of test time; the machine slept for about 13 h
-  shortly after the start, and the run resumed when it woke): 206 passed, 3 skipped,
-  12 failed. All 12 were timeouts or missing elements after a long wait, none in this
-  change's area (business-terms:209, keep-building:75, packages:261, supplier-resources:156,
-  worker-app-distribution:72, responsive :133/:141/:203 at 375–1440). Rerun on fresh stacks:
-  the five default tests pass; `responsive` at ds07-375/768/1024/1440 passes 22, skips 1 and
-  fails 1, a different test (:153 at 768, a `goto` that never loaded), which then passes alone.
-  So 220 passed, 3 skipped of 223.
-- Browser (dev stack, desk Reports, default period, en and es, 390/1024/1280): no page or card
-  overflow; notes 12 px in the muted tone (`rgb(110,102,94)`), at most 3 lines at 390 in
-  Spanish; "Travelers by nationality" / "Viajeros por nacionalidad". Screenshots checked.
-- Dev stack restarted with the Task 0 settings (3000/3001/3002 answer 200).
+- `pnpm audit --prod` (2026-11-29, second session): the 4 deferred advisories only.
+- Dev stack found running (the owner's `pnpm dev`, 56 min old, no Playwright); the targeted
+  runs below reused it; then stopped with `kill -INT` on turbo, ports free.
+- Reproduced before the fix (scratch Playwright probe, desk Settings › Thresholds, signed in
+  through Mailpit): sideways scroll 39 px at 390 in Spanish, 38 in French, 0 in English;
+  after: 0 at 320/375/390/414/768/1024/1280/1440 in all three, both Thresholds and Terms, and
+  every button inside its column.
+- With the old app files swapped back: the cookie-settings e2e fails (no `ota_currency` cell);
+  the new DS 07 test fails at 320 and 375 on Thresholds in es, en and fr (overflow 109/64/108
+  and 54/9/53 px), Terms passes. With the fix: cookie e2e 1/1, the new test 6/6 projects.
+- `pnpm lint`, `pnpm format:check` exit 0. `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
+  31/31 (domain 724, api 604 + 74 skipped, i18n 4), `… build` 19/19 (cached pages: 18 routes ×
+  3 locales HIT).
+- Browser (dev stack, 390/1024/1280): the Cookies row in es/en/fr, no overflow, the name in
+  Plex Mono (14 px; 16 px in the phone cards like every row); the Thresholds button row in
+  es/fr/en, screenshots checked.
+- Full `pnpm e2e` (seven projects, 2.1 h of test time): 214 passed, 3 skipped, 7 failed,
+  5 did not run. All 7 were timeouts or waits outside this change (display-currencies GBP
+  deposit, storefront-auth, storefront-shared-layout:57, worker-app:439, and `responsive`
+  customer pages at ds07-1024 and ds07-1440); the storefront's `next-server` had restarted at
+  19:51. Rerun on a fresh stack (those four default files whole, `responsive` at 1024 and
+  1440): 31 passed, shared-layout:57 failed again (cold compile, see Traps), 4 did not run;
+  that file then passed 5/5 on a warm stack. So 226 passed, 3 skipped of 229.
+- Live tests (from apps/api, `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379`, the 19
+  `test/*.integration.test.ts`): 74/74.
 
 ## Assumptions & unknowns
 
+- The `ota_currency` row's words are the agent's, in the style of the other rows; the cookie
+  words are on counsel's list (readiness §4).
 - MINTUR's definitions are unconfirmed (a question for counsel or the agency): every traveler
   in `partySize` is a guest-night, infants included; arrivals by start day; per-seat
   nationality.
@@ -68,6 +67,21 @@ migration, no route, no dependency, no DTO shape change. The next item is the ow
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **`storefront-shared-layout.spec.ts:57` fails on a cold dev server** (2026-11-29): the first
+  request to a page `next dev` has not compiled streams its metadata (`<!--$?--><template
+  id="B:0">`, the `<title>` sent later), the second has it inline. The test compares the
+  signed-in fetch (first) with the anonymous one (second), so on a fresh stack it fails
+  whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
+  session: pending 1, 0, 0). In a full run earlier specs warm the pages. Run it on a warm stack;
+  a throwaway GET of each path before comparing would make it order-proof (not done: outside
+  the two fixes).
+
+- **The DS 07 spec does not check the desk below 768** (2026-11-29): its desk test skips
+  there, so a desk page that scrolls sideways on a phone passes the suite; only Ops Lite and
+  Settings' two proposal tabs are checked from 320. `@ota/ui`'s `Button` is `whitespace-nowrap`
+  with a fixed `h-10`, so a long es/fr label never wraps by itself: measure a new desk form
+  at 390 in Spanish and French (the scratch probe signed in through Mailpit as the e2e does).
 
 - **The machine suspends during a long e2e** (2026-11-29): the full run paused for about 13 h
   between tests (`journalctl -b | grep -i suspend` showed the resume). A paused run looks
@@ -185,18 +199,18 @@ migration, no route, no dependency, no DTO shape change. The next item is the ow
 - **`pgrep -f` / `pkill -f` match your own shell**: take the PID from `ps` or `ss -ltnp`.
   `kill -INT <turbo pid>` stopped the dev stack in about 1 s this session.
 - Still true from 2026-11-21: Playwright's `screenshot()` hydration warning; `jsonb` key
-  order; the Thresholds tab's 380 px Spanish button at 390; long e2e runs wedge the dev
-  servers (rerun failures on a fresh stack); `fakeOperatingSettings(overrides, tenant)`;
-  read business terms through `tenantInForce()`/`getTerms()`; a live test's departure date
+  order; long e2e runs wedge the dev servers (rerun failures on a fresh stack);
+  `fakeOperatingSettings(overrides, tenant)`; read business terms through `tenantInForce()`/`getTerms()`; a live test's departure date
   must be its own; Docker here uses the legacy builder.
 
 ## Next
 
 1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates: the two small flagged fixes (`ota_currency` is not listed on the
-   Cookies page; the Thresholds tab's Spanish button overflows at 390); PDFs on S3 (B12); a
-   shared rate-limit store for more than one API instance; MINTUR's own definitions (infants,
-   arrivals, nationality per seat) once counsel or the agency answers.
+   server). Candidates: whether Cookie settings should also list the compare selection, the
+   shell cache and the offline kit (State); PDFs on S3 (B12); a shared rate-limit store for
+   more than one API instance; MINTUR's own definitions (infants, arrivals, nationality per
+   seat) once counsel or the agency answers; a warm-up GET per path in
+   `storefront-shared-layout.spec.ts`:57 (Traps).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
@@ -346,3 +360,9 @@ migration, no route, no dependency, no DTO shape change. The next item is the ow
   only matters for inconsistent data).
 - 2026-11-29 — the XLSX Nationalities sheet's count column relabelled "Travelers" (it would
   have been wrong otherwise); the plan had said the labels stay.
+- 2026-11-29 — the owner's pick: the two small flagged fixes. Only `ota_currency` added to
+  Cookie settings; the other unlisted storage was flagged rather than added (not in the
+  pick, and its words would be new disclosure copy). The buttons wrap per button, following the
+  Terms tab, rather than changing `Button` for every form; the IP allowlist's button joined
+  because it overflowed the same tab. The e2e proof checks both Settings proposal tabs at
+  every DS 07 width, not only 390.

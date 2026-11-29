@@ -923,3 +923,12 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   (one day of slack each side for stays with a Havana time). A stay's days are read as
   dispatch reads them (`serviceCalendarDay`). The other Reports sections keep the creation
   date. No migration, no route, no DTO shape change.
+- 2026-11-29 — the owner's pick: the two small flagged fixes. Cookie settings gains the
+  `ota_currency` row (essential, 12 months, as `docs/schema-m9-display-currencies.md` filed it);
+  the other storage the storefront keeps but does not list (the compare selection in
+  sessionStorage, the service worker's shell cache and the opt-in offline kit) was found and
+  left for the owner, not added. The Thresholds tab's long buttons wrap per button, as the
+  Terms tab's already did, rather than changing `@ota/ui`'s `Button` for every form; the IP
+  allowlist's "add my address" joined them because it overflowed the same tab at 320 in
+  French. The DS 07 spec checks the two Settings proposal tabs from 320, the rest of the desk
+  from 768 as before.

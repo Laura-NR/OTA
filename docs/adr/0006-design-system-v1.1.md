@@ -2353,3 +2353,23 @@ token, migration or dependency was added. The design gaps were resolved with wha
   served meanwhile. A page's
   own 404 is unchanged except that its server HTML carries the site's title until the content's
   "Page not found" title takes over on hydration.
+
+## Amendment, 2026-11-29: the Thresholds tab on a phone
+
+The owner picked the overflow flagged in "Business terms as forms" (2026-11-21): on Settings ›
+Thresholds, "Proponer · requiere un segundo Super Admin" was 380 px and pushed the page 39 px
+wider at 390. Measured before the fix, the tab also scrolled in French at 390 and in every
+language at 320 and 375 (the English label is 335 px), and the IP allowlist's "Ajouter mon
+adresse de connexion" (302 px) did at 320 in French. There is no board for the desk below 768
+(DS 07 checks the desk from 768); no token, migration or dependency was added.
+
+- **Long button labels wrap** on that tab as the Terms tab's propose button already does
+  (`h-auto min-h-10 whitespace-normal py-2 text-left`): the propose and reset buttons and the
+  IP allowlist's "add my sign-in address". `@ota/ui`'s `Button` keeps `whitespace-nowrap`; a
+  form whose labels are long in Spanish or French opts in per button.
+- **Height**: a wrapping button is 42 px on one line (the 40 px of `h-10` plus its 1 px
+  border, since `h-auto` sizes it from its padding), 66 px on two. Kept rather than an
+  off-scale padding, the same as the Terms tab.
+- **Checked**: `e2e/responsive.spec.ts` loads Settings › Thresholds and › Business terms in
+  every language at every DS 07 width (320 to 1440); the rest of the desk stays checked from
+  768.
