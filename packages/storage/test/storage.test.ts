@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
 
-import { createObjectStorage, InMemoryObjectStorage, S3ObjectStorage } from '../src';
+import {
+  createObjectStorage,
+  InMemoryObjectStorage,
+  isObjectStorageConfigured,
+  S3ObjectStorage,
+} from '../src';
 
 describe('InMemoryObjectStorage', () => {
   it('round-trips an object and deletes it', async () => {
@@ -34,5 +39,24 @@ describe('createObjectStorage', () => {
         secretAccessKey: 'minio123',
       }),
     ).toBeInstanceOf(S3ObjectStorage);
+  });
+});
+
+describe('isObjectStorageConfigured', () => {
+  const complete = {
+    bucket: 'ota-documents',
+    region: 'us-east-1',
+    endpoint: 'http://localhost:9000',
+    accessKeyId: 'minio',
+    secretAccessKey: 'minio123',
+  };
+
+  it('is true only with an endpoint and both credentials', () => {
+    expect(isObjectStorageConfigured(complete)).toBe(true);
+    expect(isObjectStorageConfigured({ ...complete, endpoint: undefined })).toBe(false);
+    expect(isObjectStorageConfigured({ ...complete, accessKeyId: '' })).toBe(false);
+    expect(isObjectStorageConfigured({ ...complete, secretAccessKey: undefined })).toBe(
+      false,
+    );
   });
 });
