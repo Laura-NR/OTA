@@ -1,8 +1,9 @@
 import { Module } from '@nestjs/common';
-import { join } from 'node:path';
+import type { ObjectStorage } from '@ota/storage';
 
+import { OBJECT_STORAGE } from '../storage/storage.module';
 import { DOCUMENT_RENDERER, PlaywrightDocumentRenderer } from './document-renderer';
-import { DOCUMENT_STORAGE, LocalDocumentStorage } from './document-storage';
+import { DOCUMENT_STORAGE, documentStorageFromEnv } from './document-storage';
 import { DocumentDownloadsController } from './document-downloads.controller';
 import { DocumentsController } from './documents.controller';
 import { DocumentsService } from './documents.service';
@@ -14,10 +15,8 @@ import { DocumentsService } from './documents.service';
     { provide: DOCUMENT_RENDERER, useClass: PlaywrightDocumentRenderer },
     {
       provide: DOCUMENT_STORAGE,
-      useFactory: () =>
-        new LocalDocumentStorage(
-          process.env.DOCUMENTS_DIR ?? join(process.cwd(), '.documents'),
-        ),
+      useFactory: (objects: ObjectStorage) => documentStorageFromEnv(objects),
+      inject: [OBJECT_STORAGE],
     },
   ],
   exports: [DocumentsService, DOCUMENT_RENDERER],
