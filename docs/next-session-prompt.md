@@ -21,9 +21,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-11-29) built the owner's picks, the MINTUR booking scope (no migration), then
-the two small flagged fixes (the `ota_currency` row on Cookie settings; the Thresholds tab's
-buttons on a phone). Nothing is in progress: ask the owner to pick the next item (docs/production-readiness.md §4, §5; the
+Last session (2026-11-30) built the owner's pick, generated PDFs in object storage (B12,
+docs/document-storage-plan.md; no migration). Nothing is in progress: ask the owner to pick the next item (docs/production-readiness.md §4, §5; the
 handoff's Next lists candidates).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
@@ -47,8 +46,8 @@ then `TURBO_FORCE=true pnpm typecheck && TURBO_FORCE=true pnpm test && TURBO_FOR
 build`; kill any listener on 3000–3003 by PID and confirm the ports are free (`ss -ltnp`;
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
-REDIS_URL=redis://localhost:6379 on the 19 `test/*.integration.test.ts` files (74/74 on
-2026-11-21). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
+REDIS_URL=redis://localhost:6379 on the 20 `test/*.integration.test.ts` files (75/75 on
+2026-11-30). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
 

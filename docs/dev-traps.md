@@ -243,6 +243,9 @@ code, the code wins; correct or delete the entry. The short rules every session 
   three passed alone on a fresh stack. 2026-11-22 (memory-check run, 1.7 h; storefront 7.0 GB,
   desk 7.8 GB at the end): `storefront-packages.spec.ts:75` again and `[ds07-375]` responsive
   customer pages at both text sizes (`goto` timeouts); all passed alone on a fresh stack.
+  2026-11-30 (B12 run, 2.0 h; desk 9.7 GB at the end): `inventory.spec.ts:16`,
+  `travel-party.spec.ts:62` and responsive customer pages at `ds07-768`, `ds07-1024` and
+  `ds07-1440` (`goto`/`evaluate` timeouts); all passed alone on a fresh stack.
 - **Better Auth bearer (2026-11-09):** the stock `bearer()` plugin's after-hook puts every new
   session's token in a readable `set-auth-token` header (staff ones too), so only its
   before-hook is used. User hooks run before plugin hooks, so the session gate never sees a

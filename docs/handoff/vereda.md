@@ -46,6 +46,20 @@ dependency, route or DTO change.
 - `pnpm lint`, `pnpm format:check` exit 0. `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
   31/31 (domain 724, api 612 + 75 skipped, storage 4 + 1 skipped, i18n 4), `… build` 19/19
   (cached pages: 18 routes × 3 locales).
+- `pnpm e2e` (seven projects, folder storage, 2.0 h): 220 passed, 3 skipped, 6 failed, all
+  late-run stalls that passed alone on a fresh stack: `inventory.spec.ts:16` and
+  `travel-party.spec.ts:62` (2/2), and `responsive.spec.ts` customer pages at `ds07-768`
+  (larger text), `ds07-1024` (both) and `ds07-1440` (`goto`/`evaluate` timeouts; the three
+  projects rerun whole, 21/21). The desk's dev server held 9.7 GB at the end.
+- e2e on `DOCUMENT_STORAGE=s3` (dev MinIO, bucket `ota-documents`): notifications (4), ofac,
+  payments, storefront-confirmation and the offline kit's empty-trip test passed (8/9), and the
+  PDFs they issued landed under `documents/`. The offline kit's saved-trip test failed because
+  seeded DEMO0001's PDFs were only in the folder (download error, "The kit could not be saved").
+  After `dist/cli/documents-to-object-storage.js` copied the folder (15 files) into a
+  throwaway bucket, the spec passed on that bucket (2/2). The throwaway bucket was dropped and
+  the six objects the run wrote into `ota-documents` were deleted (prefix empty, as before).
+- Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
+  test/*.integration.test.ts` from apps/api: 20 files, 75/75.
 
 ## Assumptions & unknowns
 
@@ -70,6 +84,11 @@ dependency, route or DTO change.
 
 ## Traps
 
+- **Dev on `DOCUMENT_STORAGE=s3` cannot serve PDFs rendered to the folder** (2026-11-30): the
+  seeded DEMO0001's documents live in `apps/api/.documents`, so its downloads fail and
+  `storefront-offline.spec.ts`'s saved-trip test fails on S3 until the copy tool has run
+  (`S3_*=… node dist/cli/documents-to-object-storage.js` from apps/api). Rows are unchanged
+  either way; this is the plan's "a missing file is a server error".
 - **`ota/backup:local` holds the script of its build** (2026-11-30): the B12 script change only
   reaches a rehearsal after `docker build -f deploy/docker/backup.Dockerfile`; the rig used its
   own tag and removed it. The same for `ota/api:local` (built 2026-11-22, before B12).
