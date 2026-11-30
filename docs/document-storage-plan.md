@@ -1,7 +1,9 @@
 # Generated PDFs in object storage (B12): plan for review
 
 - **Date:** 2026-11-30
-- **Status:** Proposed. Waiting for the owner's choices on P1–P5.
+- **Status:** Approved 2026-11-30 by the owner, P1a–P5a as recommended. Built 2026-11-30 as
+  §3 lists. §4's live test reads through `DocumentsService.read`, the call the download route
+  makes, rather than over HTTP; the rig check also ran the built API image.
 - **Reader:** the owner. This plan changes where vouchers, invoices and work orders are kept
   in production and what the nightly backup copies, so it is planned first.
 - **Migration:** none (no schema change; `documents.storage_key` keeps its values).

@@ -932,3 +932,13 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   allowlist's "add my address" joined them because it overflowed the same tab at 320 in
   French. The DS 07 spec checks the two Settings proposal tabs from 320, the rest of the desk
   from 768 as before.
+- 2026-11-30 — the owner's pick: generated PDFs in object storage (B12, D12b), planned first
+  (`docs/document-storage-plan.md`), P1a–P5a approved as recommended. `DOCUMENT_STORAGE` is
+  explicit (`local` default, `s3` in `compose.prod.yml`) and `s3` refuses to start without the
+  `S3_*` keys, because `createObjectStorage` falls back to memory silently. PDFs sit at
+  `documents/<storage_key>` in the platform bucket, so `documents` rows do not change and need
+  no migration. Production has no `documents` volume; the backup copies the prefix with rclone
+  (`DOCUMENTS_REMOTE`, its own copy of the keys in `backup.env`) into the same encrypted archive
+  and a live restore copies it back (it keeps files not in the backup, as unpacking over the
+  volume did). A one-off `documents-to-object-storage.js` copies a folder; the API image keeps
+  its `DOCUMENTS_DIR` default for `local` and that command.

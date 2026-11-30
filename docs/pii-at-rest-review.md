@@ -35,7 +35,7 @@ supplier legal documents. Booking codes, UUIDs, and amounts are pseudonymous.
 | `Incident.description` | free text (often medical/emergency) | Untouched | **G1** |
 | `ServiceItem.declineReason`, `DispatchOffer.declineReason` | supplier free text | Untouched | **G1** |
 | `AuditLog.metadata` | applicant `email`, decline/rejection `reason`/`note` free text | Untouched | **G1/G3** |
-| `Document` + PDFs (`DOCUMENTS_DIR/<bookingCode>/*.pdf`) | traveler name + email, supplier name + phone (`packages/documents/src/data.ts`) | Untouched | **G2** |
+| `Document` + PDFs (`documents/<bookingCode>/*.pdf` in the bucket; `DOCUMENTS_DIR` in dev) | traveler name + email, supplier name + phone (`packages/documents/src/data.ts`) | Untouched | **G2** |
 | `SupplierProfile` | `primaryPhone`, `rtnLicenseNumber`, `vehicleDetails` | **Erased** 30 days after the desk off-boards the supplier (placeholders, vehicle null; Tier 3, `docs/schema-pii-tier3.md`) | None |
 | `SupplierCredential` + its object (`credentials/<supplierId>/…`) | licence, inspection and insurance photos with their numbers; no identity-card photo is kept (W-Credentials V5a) | Private, API-gated, every desk read audited; a superseded or rejected version's file is deleted (V7a); expiry-scanned; **deleted** with their files when the supplier is erased (Tier 3) | None |
 | `SupplierApplication` | `fullName`, `email`, `phone`, `rtnLicenseNumber`, `message` | **Deleted** by the retention scan 90 days after review, 12 months after arrival if never reviewed, or when the supplier is erased; its audit rows lose the email and reason (Tier 3) | None |
@@ -80,8 +80,9 @@ is the largest residual.
 
 **G2 — Generated PDFs contain name + email.** The voucher, invoice, and work
 order embed `travelerName`, `travelerEmail`, `supplierName`, `supplierPhone`
-(`packages/documents/src/data.ts`), stored under
-`DOCUMENTS_DIR/<bookingCode>/*.pdf` (`documents.service.ts`). Anonymization does
+(`packages/documents/src/data.ts`), stored at `<bookingCode>/*.pdf`
+(`documents.service.ts`) under `documents/` in the bucket (`DOCUMENT_STORAGE=s3`,
+production since B12) or under `DOCUMENTS_DIR` (dev). Anonymization does
 not delete these. Fiscal/legal retention may require keeping invoices — a legal
 call.
 

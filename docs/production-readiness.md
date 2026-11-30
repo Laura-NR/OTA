@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-29
+- **Updated:** 2026-11-30
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -73,12 +73,16 @@
       - **Decided 2026-11-18:** a fifth, `picomatch` (high, GHSA-fc5q-39xc-vjpf, ReDoS), has
         no patched version yet. It comes only through build and test tooling (Expo's Metro
         bundler, vitest/vite under Better Auth), never a server. You chose to leave it like the
-        other four and re-check when a patch ships.
+        other four and re-check when a patch ships. *2026-11-30: `pnpm audit --prod` no longer
+        lists it; the other four remain.*
 - [ ] **A2. Deployment build B1–B13** (`docs/deployment-plan.md` §6), all approved, rehearsed
       as a production-like stack on the dev machine before any server exists. *2026-11-08:
       B1–B11 and B13 are built and rehearsed on `*.localhost` (B3's workflow first runs on
       your first `v*` tag, after you set the repository variable `DESK_DOMAIN`); B12 is
-      optional.*
+      optional.* *2026-11-30: B12 built (your pick, `docs/document-storage-plan.md`): vouchers,
+      invoices and work orders live in the same bucket as the uploads, under `documents/`, and
+      the nightly backup copies them from there. `deploy/backup.env` gains `DOCUMENTS_REMOTE`
+      and a second copy of the bucket's keys (`RCLONE_CONFIG_PLATFORM_*`).*
 - [ ] **A3. Supplier confirmations.** Only a worker can accept an offer, and there is no worker
       screen yet, so no service item can reach ACCEPTED and work orders cannot name a confirmed
       supplier. The owner chose the worker app (Phase 7, Expo Android). Expo is a new
@@ -178,7 +182,6 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - the traveler and admin mobile apps;
 - PII purge Tier 2 (generated PDFs; Tier 3 was built 2026-11-20);
 - the load test (plan D24);
-- PDFs on S3 (B12);
 - more than one API instance.
 
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not

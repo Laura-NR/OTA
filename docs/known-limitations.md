@@ -9,6 +9,13 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **Generated PDFs in the bucket (2026-11-30, `docs/document-storage-plan.md`):** proved on a
+  throwaway stack with MinIO standing in for the provider, never against the provider's own S3.
+  `/health/ready` does not check the bucket, so an unreachable bucket shows only as failed
+  downloads and emails sent without their attachment (logged). Regenerating a booking's
+  documents overwrites the same keys while older rows stay, so they open the newest file (as on
+  disk before). The backup holds only the bucket's `documents/`; the rest of the bucket relies
+  on the provider's versioning.
 - **Regulatory summary (2026-11-28/29, `docs/regulatory-scope-plan.md`):** the MINTUR summary
   counts confirmed, in-progress and completed trips only. Bookings, travelers, nationalities,
   categories and circuits are the trips *arriving* in the range; bed-nights are the

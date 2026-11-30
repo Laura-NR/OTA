@@ -85,7 +85,7 @@ then, the cheapest path is to **build the deployment pieces in the repo** (§6, 
 |---|---|---|
 | Storefront | Next.js 15 app (`apps/storefront`), es/en/fr | nothing (build output only) |
 | Back-office ("desk") | Next.js 15 app (`apps/backoffice`) | nothing |
-| API | NestJS (`apps/api`): REST, Better Auth, Socket.IO (`/ops`, `/conversations`), BullMQ workers, PDF rendering with headless Chromium | generated PDFs in `DOCUMENTS_DIR` (local disk today) |
+| API | NestJS (`apps/api`): REST, Better Auth, Socket.IO (`/ops`, `/conversations`), BullMQ workers, PDF rendering with headless Chromium | generated PDFs in the bucket under `documents/` (B12; `DOCUMENTS_DIR` in dev) |
 | PostgreSQL 16 | all business data, including encrypted passport numbers | **yes, the crown jewels** |
 | Redis 7 | BullMQ queues: dispatch timeouts and seven scheduled jobs | yes (delayed jobs; losing them is recoverable, see runbook) |
 | Object storage (S3) | supplier credentials, inventory images | **yes** |
@@ -122,7 +122,7 @@ These came from reading the code on 2026-10-29. Each one shapes a decision or a 
   which D7 relies on.
 - **F5 — Generated PDFs live on local disk.** `LocalDocumentStorage` writes under `DOCUMENTS_DIR`
   (`apps/api/src/documents`). They need a persistent volume that is backed up, or a later S3
-  adapter. → D12.
+  adapter. → D12. *Since 2026-11-30 (B12): production keeps them in the bucket.*
 - **F6 — The API needs Chromium.** `packages/documents` launches Playwright's Chromium (pinned
   `playwright@^1.63.0`) for vouchers, work orders, invoices and the PDF digest. The API image
   must contain a matching Chromium and its system libraries. → B1.
@@ -390,7 +390,7 @@ bookings from emails and bank statements.
 | Data | How | Where |
 |---|---|---|
 | Postgres (platform) | nightly `pg_dump -Fc`, encrypted with `age` before it leaves the server | object storage at a **different provider or region** than the VM |
-| Generated PDFs (`DOCUMENTS_DIR` volume) | nightly sync, encrypted | same |
+| Generated PDFs (the bucket's `documents/`, B12) | nightly copy, encrypted with the dump | same |
 | Uploads bucket (S3) | provider versioning plus a weekly copy off-provider | same |
 | Plausible's Postgres | nightly dump | same (ClickHouse events are best-effort, per the plan) |
 | `tenant/` | already in git | — |
@@ -430,6 +430,8 @@ every day.
 | (b) A `DocumentStorage` adapter over `packages/storage` (S3) | PDFs live with the uploads; a second API instance becomes possible | A small build (the interface exists; `LocalDocumentStorage` says so) |
 
 **Recommendation: uploads (a), PDFs (a) now and (b) later.** B12 lists the adapter as optional.
+*2026-11-30: you chose (b) for PDFs before the first deploy (`docs/document-storage-plan.md`,
+P1a–P5a): `DOCUMENT_STORAGE=s3` in production, no `documents` volume.*
 
 ### D13 — Email
 
@@ -641,11 +643,11 @@ machine the API's per-visitor limits apply to the whole test.
                     └──┬──────────┬──────────┬──────┘
                        │          │          │
                 ┌──────▼───┐ ┌────▼────┐ ┌───▼─────────────────┐
-                │ Postgres │ │  Redis  │ │ volume: DOCUMENTS_DIR│
+                │ Postgres │ │  Redis  │ │ bucket: documents/   │
                 └──────────┘ └─────────┘ └──────────────────────┘
                        │ nightly encrypted dumps + PDFs
                        ▼
-        Off-site object storage (other provider/region)      Provider S3 bucket (uploads)
+        Off-site object storage (other provider/region)      Provider S3 bucket (uploads, PDFs)
         SMTP provider (outbound mail)                         External uptime checker
 ```
 
@@ -672,7 +674,7 @@ The agent can do all of this before any spend. Items marked **(approval)** need 
 | B9 | A one-off, audited bootstrap command to promote named emails to Super Admin, refusing to run when any Super Admin exists | **(approval)**: it writes production data when you run it *Built 2026-11-08: `node dist/cli/bootstrap-super-admins.js` in the API image (rule `superAdminBootstrapRefusals`, `packages/domain`); all or none, audited `staff.super_admin_bootstrapped`; runbook "First Super Admins".* |
 | B10 | A deploy smoke script: `/health/ready`, magic-link round trip on both hosts, socket handshake on `desk.<domain>/socket.io`, the forwarded-IP check (runbook "Going live" step 4) | *Built 2026-11-08: `deploy/smoke.sh`, 18 checks.* |
 | B11 | Backup and restore scripts: `pg_dump` + `age` encryption + upload; a restore-into-a-throwaway-container drill; the "re-run anonymisation after restore" step | **(approval)** `age` and the upload tool (e.g. `rclone`) are new tools on the server *Built 2026-11-08: the compose service `backup` (`deploy/docker/backup.Dockerfile`, `deploy/backup/ota-backup.sh`; Debian's `age`, `rclone`, `curl` in a container, nothing installed on the host), `restore_drill_db`, the email of each result (D17), and `node dist/cli/retention-scan.js` for the anonymisation pass; runbook "Backups and restore".* |
-| B12 | *Optional:* an S3 `DocumentStorage` adapter (D12b) | |
+| B12 | *Optional:* an S3 `DocumentStorage` adapter (D12b) | *Built 2026-11-30 (`docs/document-storage-plan.md`): `DOCUMENT_STORAGE=s3` in `compose.prod.yml`, PDFs at `documents/<storage_key>`, the backup copies that prefix (`DOCUMENTS_REMOTE`), `dist/cli/documents-to-object-storage.js`.* |
 | B13 | Runbook: a "Production" section (deploy, rollback, restore, rotate a secret, add a staff member, renew nothing because Caddy does) | *Built 2026-11-08: runbook "Production procedures".* |
 
 *Estimate:* B1–B11 and B13 are about two to three sessions of agent work, verified locally with a
@@ -837,7 +839,7 @@ In order of likely need:
 3. **More than one API instance** needs, first:
    - a shared rate-limit store (F7);
    - the Socket.IO Redis adapter (a new dependency);
-   - PDFs on S3 (B12);
+   - PDFs on S3 (B12; built 2026-11-30);
    - a check that every BullMQ scheduler is safe with several workers (`upsertJobScheduler` is
      idempotent; the workers share the queue).
 

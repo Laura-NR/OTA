@@ -105,6 +105,25 @@ Object storage is behind `packages/storage`: MinIO/S3 when `S3_ENDPOINT` +
 credentials are set, otherwise an in-memory fallback (dev only, lost on
 restart). For a persistent environment, verify the S3 endpoint and bucket.
 
+### Generated documents (B12)
+
+Vouchers, work orders and invoices go where `DOCUMENT_STORAGE` says
+(`docs/document-storage-plan.md`): `local` (the default, dev) writes them under
+`DOCUMENTS_DIR` (dev: `apps/api/.documents`); `s3` (production, set by
+`deploy/compose.prod.yml`) keeps them in the same bucket as the uploads, at
+`documents/<storage_key>`. With `s3` the API refuses to start unless
+`S3_ENDPOINT`, `S3_ACCESS_KEY_ID` and `S3_SECRET_ACCESS_KEY` are set, so they
+never fall back to memory. A download that answers 500 or an email without its
+attachment means the file is missing: check the object (or the file) at the
+row's `storage_key`, or reissue with the desk's Regenerate.
+
+To move PDFs from a folder to the bucket before switching a deployment to `s3`,
+run `node dist/cli/documents-to-object-storage.js` with the `S3_*` settings and
+`DOCUMENTS_DIR` set. In dev, from `apps/api` after `pnpm build`:
+`node --env-file=.env dist/cli/documents-to-object-storage.js`. It overwrites
+the same keys and deletes nothing, so it can be run again; then set
+`DOCUMENT_STORAGE=s3` and restart the API.
+
 ### Supplier documents (W-Credentials)
 
 - The worker uploads a photo in the app; the desk uploads on the supplier page ("Credentials").
@@ -572,8 +591,9 @@ Deployment plan D3–D20; build items B1–B5, B9–B11, B13 (`deploy/`,
   passwords) and `deploy/api.env` (only the API loads it), from
   `deploy/.env.production.example` and `deploy/api.env.example`. Both are
   gitignored. An optional setting stays commented out: `KEY=` is an empty value,
-  not unset. Without the `S3_*` keys uploads live in memory and vanish on
-  restart; without `SMTP_HOST` and `MAIL_FROM` mail is only logged.
+  not unset. The `S3_*` keys are required: the API keeps generated PDFs in the
+  bucket (`DOCUMENT_STORAGE=s3`) and refuses to start without them; without
+  `SMTP_HOST` and `MAIL_FROM` mail is only logged.
 - **Database roles:** the owner (`POSTGRES_USER`) runs `migrate` only; the API
   connects as `POSTGRES_APP_USER` (default `ota_app`): data, no DDL.
   `deploy/postgres/init/10-runtime-role.sh` creates it on an empty volume; on an
@@ -692,13 +712,15 @@ packages need the server login below.
 ### Backups and restore (B11)
 
 What runs: `$C run --rm backup backup` dumps the database (`pg_dump -Fc`) and
-tars the generated documents, encrypts both with `age` for `AGE_RECIPIENTS`,
+copies the generated documents from the API's bucket (`DOCUMENTS_REMOTE`, its
+`documents/` prefix, B12) into a tar, encrypts both with `age` for `AGE_RECIPIENTS`,
 uploads them with `rclone` to `BACKUP_REMOTE/daily/` (the month's first also to
 `monthly/`), deletes dailies and pre-deploy dumps older than 30 days and
 monthlies older than 186 days (pending counsel, D11), and emails "Backup OK" or
 "Backup FAILED" to `BACKUP_MAIL_TO`. Settings: `deploy/backup.env` from
-`deploy/backup.env.example`. Not covered: the uploads bucket (turn on the
-provider's versioning) and Plausible's database.
+`deploy/backup.env.example`; the backup refuses to run without
+`DOCUMENTS_REMOTE`. Not covered: the rest of the bucket, the uploads (turn on
+the provider's versioning), and Plausible's database.
 
 - **Keys:** make the pair on a trusted machine
   (`$C run --rm --entrypoint age-keygen backup`). The public key
@@ -726,7 +748,8 @@ provider's versioning) and Plausible's database.
   $C up -d && shred -u /root/age-key.txt
   ```
   The restore drops and re-creates the database from the dump, re-creates the
-  API's role grants (B4), and unpacks the documents over the volume. The
+  API's role grants (B4), and copies the documents back into the bucket's
+  `documents/` prefix (files there that are not in the backup are kept). The
   retention pass anonymizes again the travelers anonymized since the dump; it
   also sends any notices that are due, as the 05:00 job would. A traveler who
   confirmed a keep-alive link after the dump has lost that confirmation: check

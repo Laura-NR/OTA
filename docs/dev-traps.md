@@ -673,7 +673,8 @@ code, the code wins; correct or delete the entry. The short rules every session 
 - The shell defaults to Node 20: run `nvm use` before every pnpm call (Nest is 12.0.3).
 - The dev API runs under `node --watch`, so editing `apps/api/src` restarts it mid-session.
 - **Deployment:** never run the demo seed outside dev (it creates Super Admins); generated
-  PDFs are on local disk (`DOCUMENTS_DIR`), not S3. A desk component must not send
+  PDFs are on local disk (`DOCUMENTS_DIR`) in dev; production sets `DOCUMENT_STORAGE=s3`
+  (B12), which refuses to start without the `S3_*` keys. A desk component must not send
   `booking_state_changed` (`wrong_surface`).
 - **M8:** the disruption e2e owns booking E2EDIS01 and every case titled "E2E outage…" (it
   deletes their audit rows first); a desk form that seeds its state from props is keyed by

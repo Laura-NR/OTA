@@ -2,67 +2,61 @@
 
 ## Goal
 
-The owner's pick of 2026-11-30: generated PDFs in object storage (B12, D12b). Planned first in
-`docs/document-storage-plan.md` (P1–P5); **waiting for the owner's approval**, nothing built.
-The two small fixes of 2026-11-29 are built and committed (below).
+The owner's pick of 2026-11-30: generated PDFs in object storage (B12, D12b), planned in
+`docs/document-storage-plan.md`, P1a–P5a approved as recommended. Built; no migration,
+dependency, route or DTO change.
 
 ## State
 
-- **B12 plan** (`docs/document-storage-plan.md`): recommends an explicit `DOCUMENT_STORAGE=s3`
-  (refuse to start without the `S3_*` keys: `createObjectStorage` otherwise falls back to
-  memory), `documents/<storage_key>` in the platform bucket, production on S3 from the first
-  deploy, the backup copying `documents/` with rclone, and a one-off copy command. No
-  migration, dependency or route.
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything since
-  2026-11-21 (the memory check onward), the MINTUR scope, then this item. `origin/vereda` is
-  `7cf7449`.
-- **Cookie settings** (`apps/storefront/src/app/[locale]/legal/cookies/page.tsx`): the list
-  gains `ota_currency` (essential, 12 months; `cookies.items.currency` in en/es/fr), `005b472`.
-  Still not listed, found while checking (owner's call, not added): the compare selection
-  (`ota.compare`, sessionStorage, `lib/compare-selection.ts`), the service worker's shell cache
-  and the opt-in offline kit (`ota-kit-v1`, Cache Storage; holds the trip page and documents
-  until sign-out).
-- **Settings › Thresholds** (`thresholds-proposal.tsx`, `ip-allowlist-editor.tsx`): the
-  propose, reset and "add my sign-in address" buttons wrap like the Terms tab's propose button,
-  `eec37b7`. `e2e/responsive.spec.ts` "Settings' proposal forms fit a phone in every language"
-  loads both proposal tabs in en/es/fr at every DS 07 width.
-- MINTUR scope as built (unchanged): `packages/domain/src/analytics/regulatory.ts` decides
-  (`REPORTABLE_STATUSES`, arrivals by `startDate`, nights in the window × party size, per-seat
-  nationalities); `RegulatoryService.summary`'s `where` only narrows.
+  2026-11-21 (the memory check onward), the MINTUR scope, the two small fixes, then B12.
+  `origin/vereda` is `7cf7449`.
+- **B12 as built:** `DOCUMENT_STORAGE` (`local` default, `s3`) decided in
+  `apps/api/src/documents/document-storage.ts` (`documentStorageFromEnv`; `s3` throws without
+  `isObjectStorageConfigured` from `@ota/storage`); `ObjectDocumentStorage` keeps PDFs at
+  `documents/<storage_key>` in the global `OBJECT_STORAGE`; `DocumentsModule` injects it.
+  `apps/api/src/cli/documents-to-object-storage.ts` copies a `DOCUMENTS_DIR`.
+  `deploy/compose.prod.yml` sets `DOCUMENT_STORAGE: s3` and has no `documents` volume;
+  `deploy/backup/ota-backup.sh` copies `DOCUMENTS_REMOTE` (rclone, `RCLONE_CONFIG_PLATFORM_*`)
+  into its archive and a live restore copies it back. Dev and e2e stay `local`.
+- Still flagged from 2026-11-29 (owner's call, not added): Cookie settings does not list the
+  compare selection (`ota.compare`, sessionStorage), the service worker's shell cache and the
+  opt-in offline kit (`ota-kit-v1`).
 
 ## Verified
 
 - 2026-11-30: `pnpm audit --prod`: the 4 deferred advisories only (`deepmerge-ts`, `uuid`,
   `glob`, `minimatch`); `picomatch` no longer listed. The dev stack was not running at session
   start (no listener on 3000–3003, no turbo/next/Playwright process).
-- `pnpm audit --prod` (2026-11-29, second session): the 4 deferred advisories only.
-- Dev stack found running (the owner's `pnpm dev`, 56 min old, no Playwright); the targeted
-  runs below reused it; then stopped with `kill -INT` on turbo, ports free.
-- Reproduced before the fix (scratch Playwright probe, desk Settings › Thresholds, signed in
-  through Mailpit): sideways scroll 39 px at 390 in Spanish, 38 in French, 0 in English;
-  after: 0 at 320/375/390/414/768/1024/1280/1440 in all three, both Thresholds and Terms, and
-  every button inside its column.
-- With the old app files swapped back: the cookie-settings e2e fails (no `ota_currency` cell);
-  the new DS 07 test fails at 320 and 375 on Thresholds in es, en and fr (overflow 109/64/108
-  and 54/9/53 px), Terms passes. With the fix: cookie e2e 1/1, the new test 6/6 projects.
+- Unit: `apps/api/test/document-storage.test.ts` (8: prefix and content type, a missing
+  object throws, `local`/unset/`s3`/incomplete keys/unknown value, the copy twice, a missing
+  folder); `@ota/storage` `isObjectStorageConfigured`.
+- Live: `RUN_DB_INTEGRATION=1 pnpm exec vitest run test/document-storage.integration.test.ts`
+  (from apps/api, dev MinIO by default): a booking's voucher and invoice rendered by Chromium
+  sit at `documents/<key>` as `application/pdf`, start `%PDF-`, read back identical; 1/1.
+- Throwaway rig (`-p ota-b12`, `--project-directory` in the scratchpad, own MinIO standing in
+  for the provider and the off-site store; the owner's `deploy/*.env` unread; torn down with
+  volumes): the copy command refused without `S3_*` (exit 1), then copied the dev folder's 15
+  PDFs twice (md5 identical to the folder); backup without `DOCUMENTS_REMOTE` exit 1 with the
+  message; backup uploaded both archives; drill "decrypts and lists: 15 files"; after purging
+  the prefix, `restore live` put back all 15 with identical md5; a backup of an empty prefix
+  exits 0. The new API image (`ota/api:b12`, removed after) restarted with "DOCUMENT_STORAGE=s3
+  needs …" without keys, ran healthy with them, and rendered a PDF into
+  `documents/RIG00001/invoice-1.pdf` from inside the container.
 - `pnpm lint`, `pnpm format:check` exit 0. `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (domain 724, api 604 + 74 skipped, i18n 4), `… build` 19/19 (cached pages: 18 routes ×
-  3 locales HIT).
-- Browser (dev stack, 390/1024/1280): the Cookies row in es/en/fr, no overflow, the name in
-  Plex Mono (14 px; 16 px in the phone cards like every row); the Thresholds button row in
-  es/fr/en, screenshots checked.
-- Full `pnpm e2e` (seven projects, 2.1 h of test time): 214 passed, 3 skipped, 7 failed,
-  5 did not run. All 7 were timeouts or waits outside this change (display-currencies GBP
-  deposit, storefront-auth, storefront-shared-layout:57, worker-app:439, and `responsive`
-  customer pages at ds07-1024 and ds07-1440); the storefront's `next-server` had restarted at
-  19:51. Rerun on a fresh stack (those four default files whole, `responsive` at 1024 and
-  1440): 31 passed, shared-layout:57 failed again (cold compile, see Traps), 4 did not run;
-  that file then passed 5/5 on a warm stack. So 226 passed, 3 skipped of 229.
-- Live tests (from apps/api, `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379`, the 19
-  `test/*.integration.test.ts`): 74/74.
+  31/31 (domain 724, api 612 + 75 skipped, storage 4 + 1 skipped, i18n 4), `… build` 19/19
+  (cached pages: 18 routes × 3 locales).
 
 ## Assumptions & unknowns
 
+- B12: regenerating a booking's documents writes the same key (`<code>/<type>-<n>.pdf`) and
+  adds new rows, so older rows read the newest file (as on disk before; unchanged). With
+  provider versioning on, the old bytes stay as object versions.
+- `/health/ready` does not check object storage: an unreachable bucket shows only as failed
+  downloads and emails without attachments (logged). Not in the plan.
+- The off-site backup now needs a second copy of the bucket's keys in `backup.env`; on the
+  server, keys limited to read/write on that bucket are the owner's choice at the provider.
+- `pnpm e2e` ran on `DOCUMENT_STORAGE=local` (the dev default); see Verified for the S3 run.
 - The `ota_currency` row's words are the agent's, in the style of the other rows; the cookie
   words are on counsel's list (readiness §4).
 - MINTUR's definitions are unconfirmed (a question for counsel or the agency): every traveler
@@ -75,6 +69,18 @@ The two small fixes of 2026-11-29 are built and committed (below).
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **`ota/backup:local` holds the script of its build** (2026-11-30): the B12 script change only
+  reaches a rehearsal after `docker build -f deploy/docker/backup.Dockerfile`; the rig used its
+  own tag and removed it. The same for `ota/api:local` (built 2026-11-22, before B12).
+- **The rig's `edge` network is named `ota_edge` for every project** (`compose.prod.yml`
+  `name:`), so two rigs, or a rig and a rehearsal, share it; `down` of either removes it.
+- **A `node` probe in the API container resolves from its own folder**: copy it to `/tmp` and
+  load modules with `require('module').createRequire('/app/apps/api/package.json')` and
+  absolute `dist` paths (`/app` is not writable by `node`).
+- **The live tests are 20 files now** (`test/document-storage.integration.test.ts`): it defaults
+  to the dev MinIO (`docker-compose.yml` credentials) unless `S3_*` name another, and needs
+  `docker compose up -d`.
 
 - **`storefront-shared-layout.spec.ts:57` fails on a cold dev server** (2026-11-29): the first
   request to a page `next dev` has not compiled streams its metadata (`<!--$?--><template
@@ -213,13 +219,12 @@ The two small fixes of 2026-11-29 are built and committed (below).
 
 ## Next
 
-0. On the owner's approval of `docs/document-storage-plan.md`, build its §3 and prove its §4.
-1. After B12, the owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
+1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: whether Cookie settings should also list the compare selection, the
-   shell cache and the offline kit (State); PDFs on S3 (B12); a shared rate-limit store for
-   more than one API instance; MINTUR's own definitions (infants, arrivals, nationality per
-   seat) once counsel or the agency answers; a warm-up GET per path in
-   `storefront-shared-layout.spec.ts`:57 (Traps).
+   shell cache and the offline kit (State); a shared rate-limit store for more than one API
+   instance (with B12 done, the remaining per-process piece); MINTUR's own definitions
+   (infants, arrivals, nationality per seat) once counsel or the agency answers; a warm-up GET
+   per path in `storefront-shared-layout.spec.ts`:57 (Traps).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
@@ -244,6 +249,13 @@ The two small fixes of 2026-11-29 are built and committed (below).
      × partySize (at least 1). calculateRegulatory decides; the service's where only narrows."
    - Replace the 2026-11-08 line's "and the root `not-found.tsx`" with
      "`app/global-not-found.tsx`".
+   - `<2026-11-30: generated PDFs go where DOCUMENT_STORAGE says (docs/document-storage-plan.md):
+     local (default, DOCUMENTS_DIR) or s3, which keeps them at documents/<storage_key> in the
+     platform bucket and refuses to start without S3_ENDPOINT and both keys (createObjectStorage
+     would fall back to memory). compose.prod.yml sets s3 and has no documents volume; the backup
+     copies DOCUMENTS_REMOTE (the bucket's documents/ prefix) with rclone. A folder moves with
+     dist/cli/documents-to-object-storage.js.>` (and the 2026-09-20 DOCUMENTS_DIR line's "Local
+     now, S3/MinIO later" becomes "Local in dev, S3 in production since B12").
    Earlier proposals:
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
      worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
@@ -375,3 +387,11 @@ The two small fixes of 2026-11-29 are built and committed (below).
   Terms tab, rather than changing `Button` for every form; the IP allowlist's button joined
   because it overflowed the same tab. The e2e proof checks both Settings proposal tabs at
   every DS 07 width, not only 390.
+- 2026-11-30 — the owner's pick: B12, planned first (`docs/document-storage-plan.md`), P1a–P5a
+  approved as recommended. The factory injects the global `OBJECT_STORAGE` rather than building
+  a second S3 client, and the refusal reuses `@ota/storage`'s own completeness test
+  (`isObjectStorageConfigured`) so the two cannot disagree. The backup copies the prefix to a
+  temporary folder and tars it (rclone cannot stream a tree into tar) and refuses to run without
+  `DOCUMENTS_REMOTE` (a failure must be loud, D17). The API image keeps its `DOCUMENTS_DIR`
+  default for `local` and the copy command. Proven on a throwaway rig and the built image rather
+  than the full production stack: Caddy and the web apps are untouched by B12.
