@@ -127,14 +127,15 @@ services:
       # The runtime role: data only, no DDL (deploy/postgres/init, B4).
       DATABASE_URL: postgresql://${POSTGRES_APP_USER:-ota_app}:${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}@postgres:5432/${POSTGRES_DB:-ota}
       REDIS_URL: redis://:${REDIS_PASSWORD:?set REDIS_PASSWORD}@redis:6379
-      DOCUMENTS_DIR: /data/documents
+      # Generated PDFs in the object storage of api.env's S3_* (B12,
+      # docs/document-storage-plan.md); the API refuses to start without it.
+      DOCUMENT_STORAGE: s3
       # The worker app's releases, copied from the APK machine (runbook "Releasing the worker app").
       WORKER_APP_DIR: /srv/worker-app
       # Scheduled jobs run on Cuban time (D19); timestamps stay UTC in the database.
       TZ: America/Havana
       TRUST_PROXY: '1'
     volumes:
-      - documents:/data/documents
       - ./worker-app:/srv/worker-app:ro
     # Chromium renders PDFs; the default 64 MB /dev/shm is too small for it.
     shm_size: 256m
@@ -184,7 +185,7 @@ services:
       dockerfile: deploy/docker/backup.Dockerfile
     profiles: [ops]
     logging: *logging
-    # AGE_RECIPIENTS, BACKUP_REMOTE and the off-site keys (backup.env.example).
+    # AGE_RECIPIENTS, BACKUP_REMOTE, DOCUMENTS_REMOTE and their keys (backup.env.example).
     env_file:
       - path: backup.env
         required: false
@@ -199,12 +200,11 @@ services:
       POSTGRES_DB: ${POSTGRES_DB:-ota}
       POSTGRES_APP_USER: ${POSTGRES_APP_USER:-ota_app}
       POSTGRES_APP_PASSWORD: ${POSTGRES_APP_PASSWORD:?set POSTGRES_APP_PASSWORD}
-    volumes:
-      - documents:/data/documents
     depends_on:
       postgres:
         condition: service_healthy
-    # backend for the database; edge, which has a way out, for the upload.
+    # backend for the database; edge, which has a way out, for the upload and the
+    # API's bucket.
     networks: [backend, edge]
     mem_limit: 512m
 
@@ -282,6 +282,5 @@ networks:
 volumes:
   pgdata:
   redisdata:
-  documents:
   caddy_data:
   caddy_config:

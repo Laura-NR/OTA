@@ -11,7 +11,7 @@ RUN apt-get update \
 COPY deploy/backup/ota-backup.sh /usr/local/bin/ota-backup
 # A live restore re-creates the API's role grants with the init script (B4).
 COPY deploy/postgres/init/10-runtime-role.sh /usr/local/bin/ota-runtime-role
-# The API image's user, so restored documents stay writable by the API.
+# Not root: the API image's user.
 USER 1000:1000
 # The off-site remote is defined by RCLONE_CONFIG_* variables, not a file.
 ENV HOME=/tmp \

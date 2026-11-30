@@ -1,6 +1,6 @@
 #!/bin/bash
-# Encrypted off-site backups of the platform database and generated documents,
-# and their restore (docs/deployment-plan.md D11, B11; runbook "Backups and
+# Encrypted off-site backups of the platform database and generated documents
+# (the documents/ prefix of the API's bucket, DOCUMENTS_REMOTE), and their restore (docs/deployment-plan.md D11, B11; runbook "Backups and
 # restore"). Runs in the compose service `backup` (deploy/compose.prod.yml).
 # The private key never stays on the server: a restore reads it from
 # /run/age/identity, mounted for that run only. A backup streams the dump
@@ -10,7 +10,6 @@ set -euo pipefail
 umask 077
 
 IDENTITY=/run/age/identity
-DOCUMENTS=/data/documents
 
 die() {
   echo "ota-backup: $*" >&2
@@ -32,10 +31,16 @@ EOF
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+need_documents_remote() {
+  [ -n "${DOCUMENTS_REMOTE:-}" ] ||
+    die "set DOCUMENTS_REMOTE (deploy/backup.env), the API bucket's documents/ prefix, e.g. platform:ota-documents/documents"
+}
+
 backup() {
   local kind=${1:-daily}
   case $kind in daily | pre-deploy) ;; *) usage ;; esac
   [ -n "${AGE_RECIPIENTS:-}" ] || die 'set AGE_RECIPIENTS (one or more age1... public keys)'
+  need_documents_remote
   # shellcheck disable=SC2086 # one recipient per word
   printf '%s\n' $AGE_RECIPIENTS >"$work/recipients"
 
@@ -44,7 +49,10 @@ backup() {
   db="db-$stamp.dump.age"
   docs="documents-$stamp.tar.age"
   pg_dump --format=custom | age -R "$work/recipients" -o "$work/$db"
-  tar -C "$DOCUMENTS" -cf - . | age -R "$work/recipients" -o "$work/$docs"
+  mkdir "$work/documents"
+  rclone copy "$DOCUMENTS_REMOTE" "$work/documents"
+  tar -C "$work/documents" -cf - . | age -R "$work/recipients" -o "$work/$docs"
+  rm -rf "$work/documents"
 
   rclone copyto "$work/$db" "$BACKUP_REMOTE/$kind/$db"
   rclone copyto "$work/$docs" "$BACKUP_REMOTE/$kind/$docs"
@@ -99,6 +107,7 @@ restore() {
       [ -n "${2:-}" ] || die 'name the backup to restore over the live database: restore live <stamp>'
       [ "${CONFIRM_RESTORE:-}" = "$PGDATABASE" ] ||
         die "this replaces the database $PGDATABASE; set CONFIRM_RESTORE=$PGDATABASE to go ahead"
+      need_documents_remote
       path=$(find_dump "$2")
       ;;
     *) usage ;;
@@ -124,9 +133,11 @@ restore() {
 
   if [ "$mode" = live ]; then
     ota-runtime-role
-    tar -C "$DOCUMENTS" -xf "$work/documents.tar"
-    files=$(find "$DOCUMENTS" -type f | wc -l)
-    echo "Documents restored into the volume ($files files there now)."
+    mkdir "$work/documents"
+    tar -C "$work/documents" -xf "$work/documents.tar"
+    files=$(find "$work/documents" -type f | wc -l)
+    rclone copy "$work/documents" "$DOCUMENTS_REMOTE"
+    echo "Documents restored into $DOCUMENTS_REMOTE ($files files from the backup)."
   else
     files=$(tar -tf "$work/documents.tar" | grep -vc '/$' || true)
     echo "Documents archive decrypts and lists: $files files."
