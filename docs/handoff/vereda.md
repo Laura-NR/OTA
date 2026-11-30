@@ -1,13 +1,18 @@
-# Handoff — vereda — updated 2026-11-29 (evening)
+# Handoff — vereda — updated 2026-11-30
 
 ## Goal
 
-The owner's pick of 2026-11-29 (after the MINTUR booking scope, built and committed earlier the
-same day): the two small flagged fixes. Built; no migration, route, dependency or DTO change.
-The next item is the owner's pick (readiness §4, §5).
+The owner's pick of 2026-11-30: generated PDFs in object storage (B12, D12b). Planned first in
+`docs/document-storage-plan.md` (P1–P5); **waiting for the owner's approval**, nothing built.
+The two small fixes of 2026-11-29 are built and committed (below).
 
 ## State
 
+- **B12 plan** (`docs/document-storage-plan.md`): recommends an explicit `DOCUMENT_STORAGE=s3`
+  (refuse to start without the `S3_*` keys: `createObjectStorage` otherwise falls back to
+  memory), `documents/<storage_key>` in the platform bucket, production on S3 from the first
+  deploy, the backup copying `documents/` with rclone, and a one-off copy command. No
+  migration, dependency or route.
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything since
   2026-11-21 (the memory check onward), the MINTUR scope, then this item. `origin/vereda` is
   `7cf7449`.
@@ -27,6 +32,9 @@ The next item is the owner's pick (readiness §4, §5).
 
 ## Verified
 
+- 2026-11-30: `pnpm audit --prod`: the 4 deferred advisories only (`deepmerge-ts`, `uuid`,
+  `glob`, `minimatch`); `picomatch` no longer listed. The dev stack was not running at session
+  start (no listener on 3000–3003, no turbo/next/Playwright process).
 - `pnpm audit --prod` (2026-11-29, second session): the 4 deferred advisories only.
 - Dev stack found running (the owner's `pnpm dev`, 56 min old, no Playwright); the targeted
   runs below reused it; then stopped with `kill -INT` on turbo, ports free.
@@ -205,7 +213,8 @@ The next item is the owner's pick (readiness §4, §5).
 
 ## Next
 
-1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
+0. On the owner's approval of `docs/document-storage-plan.md`, build its §3 and prove its §4.
+1. After B12, the owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: whether Cookie settings should also list the compare selection, the
    shell cache and the offline kit (State); PDFs on S3 (B12); a shared rate-limit store for
    more than one API instance; MINTUR's own definitions (infants, arrivals, nationality per
