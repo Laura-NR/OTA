@@ -130,6 +130,8 @@ services:
       # Generated PDFs in the object storage of api.env's S3_* (B12,
       # docs/document-storage-plan.md); the API refuses to start without it.
       DOCUMENT_STORAGE: s3
+      # Rate limits counted in Redis, shared by every API copy (docs/rate-limit-store-plan.md).
+      RATE_LIMIT_STORE: redis
       # The worker app's releases, copied from the APK machine (runbook "Releasing the worker app").
       WORKER_APP_DIR: /srv/worker-app
       # Scheduled jobs run on Cuban time (D19); timestamps stay UTC in the database.
