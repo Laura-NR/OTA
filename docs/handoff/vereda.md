@@ -1,4 +1,4 @@
-# Handoff — vereda — updated 2026-11-30
+# Handoff — vereda — updated 2026-12-02
 
 ## Goal
 
@@ -8,9 +8,9 @@ dependency, route or DTO change.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything since
-  2026-11-21 (the memory check onward), the MINTUR scope, the two small fixes, then B12.
-  `origin/vereda` is `7cf7449`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the six B12 commits
+  (plan, storage, api, deploy, docs, verify). `origin/vereda` is `c0715c6` (pushed
+  2026-11-30, before B12).
 - **B12 as built:** `DOCUMENT_STORAGE` (`local` default, `s3`) decided in
   `apps/api/src/documents/document-storage.ts` (`documentStorageFromEnv`; `s3` throws without
   `isObjectStorageConfigured` from `@ota/storage`); `ObjectDocumentStorage` keeps PDFs at

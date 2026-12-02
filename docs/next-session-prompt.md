@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-11-29, after the two small flagged fixes were built on `vereda`. Paste the
+Prepared 2026-11-30, after B12 (generated PDFs in object storage) was built on `vereda`. Paste the
 block below to start the next session. It holds only what starts a session; the state of the
 work is in `docs/production-readiness.md` and the branch's handoff, so do not copy their content
 here.
