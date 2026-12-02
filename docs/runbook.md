@@ -237,9 +237,17 @@ The API mounts a dependency-free fixed-window limiter as Express middleware
 - `RATE_LIMIT_WINDOW_MS` (default 60000) sets the window.
 - `/health` and `/health/ready` are never limited (orchestrator probes).
 - A throttled client gets `429` with `Retry-After` and `X-RateLimit-*` headers.
-- Counters are **in-memory and per process**: a multi-instance deployment must
-  use a shared store (e.g. Redis) or each pod limits independently. Single-instance
-  deploys are unaffected.
+- Where the counters live is `RATE_LIMIT_STORE` (`docs/rate-limit-store-plan.md`):
+  `memory` (the default; dev and e2e) keeps them in the process; `redis` (production,
+  set by `compose.prod.yml`) keeps them in Redis, so every API copy shares one count,
+  and Better Auth's own limits (production only: sign-in 3 per 10 s, password reset
+  3 per 60 s, other auth routes 100 per 10 s) are counted there too. With `redis` the
+  API refuses to start without `REDIS_URL`; any other value also refuses to start.
+  Keys are `ota:rl:*` and expire with their window.
+- **Redis down or stalled:** each request is counted in its own process instead (the
+  limits hold per process, nobody is locked out) and the API logs "Redis did not
+  answer … counting rate limits in this process" at most once a minute. A stalled
+  Redis costs each request up to 0.5 s (the command timeout) until it answers again.
 - Behind a reverse proxy set `TRUST_PROXY=1` (hop count) or `TRUST_PROXY=true`,
   otherwise every request keys on the proxy IP and shares one bucket. The same
   address is what Better Auth records for a sign-in (the API writes it into

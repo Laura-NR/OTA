@@ -942,3 +942,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   and a live restore copies it back (it keeps files not in the backup, as unpacking over the
   volume did). A one-off `documents-to-object-storage.js` copies a folder; the API image keeps
   its `DOCUMENTS_DIR` default for `local` and that command.
+- 2026-12-02 — six new `pnpm audit --prod` advisories (engine.io and ws 8 on the API's Socket.IO
+  path; cross-spawn, ws 7, terser, node-forge in build tooling): the owner chose to patch them
+  all, inside their declared ranges, plus an `engine.io-client>ws: ^8.23.0` override (its
+  latest still pins `~8.21`). A second `minimatch` advisory (GHSA-c859-jr93-m5j4) falls under
+  the existing Expo deferral.
+- 2026-12-02 — the owner's pick: a shared rate-limit store (F7), planned first
+  (`docs/rate-limit-store-plan.md`), R1a–R3a approved as recommended. `RATE_LIMIT_STORE` is
+  explicit (`memory` default, `redis` in `compose.prod.yml`) and `redis` refuses to start
+  without `REDIS_URL`. When Redis does not answer, a request is counted in its own process and
+  the failure logged once a minute (fallback, not fail-closed or fail-open). Better Auth's own
+  limiter counts in the same Redis through `rateLimit.customStorage`, its rule kept exactly by
+  one Lua script on Redis's clock. No migration, no dependency (`ioredis` was already direct).

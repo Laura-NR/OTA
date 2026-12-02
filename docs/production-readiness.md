@@ -22,7 +22,8 @@
   Since 2026-11-28 the MINTUR report's bed-nights count every traveler in a booking (nights ×
   party size), not one per booking. Since 2026-11-29 (your choices S1a–S4a,
   `docs/regulatory-scope-plan.md`) it counts only confirmed trips, by the period they arrive
-  in and the nights spent in it, with travelers and nationalities per person.
+  in and the nights spent in it, with travelers and nationalities per person. Since
+  2026-12-02 production counts the rate limits in Redis, shared by every API copy.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -74,7 +75,9 @@
         no patched version yet. It comes only through build and test tooling (Expo's Metro
         bundler, vitest/vite under Better Auth), never a server. You chose to leave it like the
         other four and re-check when a patch ships. *2026-11-30: `pnpm audit --prod` no longer
-        lists it; the other four remain.*
+        lists it; the other four remain.* *2026-12-02: six new ones (two on the API's Socket.IO
+        path, engine.io and ws; four in build tooling) were patched inside their ranges, your
+        choice; the four deferred remain.*
 - [ ] **A2. Deployment build B1–B13** (`docs/deployment-plan.md` §6), all approved, rehearsed
       as a production-like stack on the dev machine before any server exists. *2026-11-08:
       B1–B11 and B13 are built and rehearsed on `*.localhost` (B3's workflow first runs on
@@ -182,7 +185,9 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - the traveler and admin mobile apps;
 - PII purge Tier 2 (generated PDFs; Tier 3 was built 2026-11-20);
 - the load test (plan D24);
-- more than one API instance.
+- more than one API instance (the shared rate-limit store is built, 2026-12-02,
+  `docs/rate-limit-store-plan.md`; still needed: the Socket.IO Redis adapter, a new
+  dependency, and a check of the BullMQ schedulers with several workers).
 
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
 grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront

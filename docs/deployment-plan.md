@@ -129,6 +129,8 @@ These came from reading the code on 2026-10-29. Each one shapes a decision or a 
 - **F7 — The API assumes one process.** The rate limiter, the operating-settings cache (60 s)
   and the mock telemetry buffer are per process. The Socket.IO gateways have no Redis adapter.
   Running two API copies needs work first (§12). One instance is fine for launch.
+  *Since 2026-12-02 the rate limits (ours and Better Auth's) are counted in Redis in
+  production (`RATE_LIMIT_STORE=redis`, `docs/rate-limit-store-plan.md`).*
 - **F8 — Scheduled jobs use the server's clock zone.** The BullMQ schedulers use cron patterns
   with no `tz` (`apps/api/src/*/bullmq-*.scheduler.ts`). In a container the zone is UTC, so
   "daily 07:00" would be 02:00 or 03:00 in Havana. → D19.
@@ -837,7 +839,7 @@ In order of likely need:
 2. **Move Postgres to a managed service** or its own VM: only `DATABASE_URL` changes; restore from
    a dump.
 3. **More than one API instance** needs, first:
-   - a shared rate-limit store (F7);
+   - a shared rate-limit store (F7; built 2026-12-02, `docs/rate-limit-store-plan.md`);
    - the Socket.IO Redis adapter (a new dependency);
    - PDFs on S3 (B12; built 2026-11-30);
    - a check that every BullMQ scheduler is safe with several workers (`upsertJobScheduler` is

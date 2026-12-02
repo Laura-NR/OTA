@@ -1,7 +1,13 @@
 # A shared rate-limit store (F7): plan for review
 
 - **Date:** 2026-12-02
-- **Status:** Approved 2026-12-02 by the owner, R1a–R3a as recommended.
+- **Status:** Approved 2026-12-02 by the owner, R1a–R3a as recommended. Built 2026-12-02 as
+  §3 lists, with two differences: keys are `ota:rl:<address>:<bucket>` (the limiter's existing
+  key under the prefix), and the transaction also runs `PEXPIRE … NX`, so a key can never be
+  left without an expiry. One finding against R2a: a *stalled* Redis (paused, not refusing
+  connections) makes `/health/ready` hang rather than answer 503, because its Redis ping has no
+  command timeout (`apps/api/src/health/redis-health.ts`, unchanged); a refused connection
+  does answer 503. The rate limits themselves fall back within 0.5 s either way.
 - **Reader:** the owner. This plan changes how the API's rate limits are counted in production,
   which is a security control, so it is planned first.
 - **Migration:** none. **New dependency:** none (`ioredis` is already a direct dependency of
