@@ -1,5 +1,11 @@
 import type { NextFunction, Request, Response } from 'express';
 
+import {
+  MemoryRateLimitStore,
+  type RateLimitHit,
+  type RateLimitStore,
+} from './rate-limit-store';
+
 export type RateLimitBucket = 'auth' | 'default';
 
 export interface RateLimitRule {
@@ -21,21 +27,18 @@ export interface RateLimitOptions {
   keyGenerator?: (req: Request) => string;
   /** Sweep interval in milliseconds; defaults to the window length. */
   sweepIntervalMs?: number;
+  /** Where the counters live; this process's memory unless given (`rate-limit-store.ts`). */
+  store?: RateLimitStore;
 }
 
 export interface RateLimiter {
-  middleware: (req: Request, res: Response, next: NextFunction) => void;
-  /** Drop expired counters; returns the number still tracked. */
+  middleware: (req: Request, res: Response, next: NextFunction) => Promise<void>;
+  /** Drop expired in-process counters; returns the number still tracked here. */
   sweep: (at?: number) => number;
-  /** Clear all counters (tests). */
+  /** Clear the in-process counters (tests). */
   reset: () => void;
   /** Stop the background sweep (tests / shutdown). */
   close: () => void;
-}
-
-interface Counter {
-  count: number;
-  resetAt: number;
 }
 
 /**
@@ -70,18 +73,23 @@ function clientKey(req: Request, keyGenerator?: (req: Request) => string): strin
 }
 
 /**
- * A dependency-free, in-memory fixed-window rate limiter. Mounted as Express
- * middleware (not a Nest guard) in `main.ts` so it also covers the Better Auth
- * routes, which are handled before Nest. Limits are per process: a multi-instance
- * deployment needs a shared store (see the runbook).
+ * A dependency-free fixed-window rate limiter. Mounted as Express middleware
+ * (not a Nest guard) in `main.ts` so it also covers the Better Auth routes,
+ * which are handled before Nest. The counters live in `options.store`: this
+ * process's memory by default, or Redis, shared by every API process, with
+ * `RATE_LIMIT_STORE=redis` (docs/rate-limit-store-plan.md).
  */
 export function createRateLimiter(options: RateLimitOptions): RateLimiter {
   const now = options.now ?? Date.now;
-  const counters = new Map<string, Counter>();
+  const store = options.store ?? new MemoryRateLimitStore();
   const limitFor = (bucket: RateLimitBucket): number =>
     bucket === 'auth' ? options.authMax : options.max;
 
-  const middleware = (req: Request, res: Response, next: NextFunction): void => {
+  const middleware = async (
+    req: Request,
+    res: Response,
+    next: NextFunction,
+  ): Promise<void> => {
     const path = req.path ?? req.url ?? '/';
     if (options.skip?.(path)) {
       next();
@@ -93,12 +101,13 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     const limit = limitFor(bucket);
     const key = `${clientKey(req, options.keyGenerator)}:${bucket}`;
 
-    let counter = counters.get(key);
-    if (!counter || counter.resetAt <= at) {
-      counter = { count: 0, resetAt: at + options.windowMs };
-      counters.set(key, counter);
+    let counter: RateLimitHit;
+    try {
+      counter = await store.hit(key, options.windowMs, at);
+    } catch (error) {
+      next(error);
+      return;
     }
-    counter.count += 1;
 
     const remaining = Math.max(0, limit - counter.count);
     const resetSeconds = Math.max(1, Math.ceil((counter.resetAt - at) / 1000));
@@ -114,14 +123,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
     next();
   };
 
-  const sweep = (at: number = now()): number => {
-    for (const [key, counter] of counters) {
-      if (counter.resetAt <= at) {
-        counters.delete(key);
-      }
-    }
-    return counters.size;
-  };
+  const sweep = (at: number = now()): number => store.sweep(at);
 
   const interval = setInterval(
     () => sweep(),
@@ -133,7 +135,7 @@ export function createRateLimiter(options: RateLimitOptions): RateLimiter {
   return {
     middleware,
     sweep,
-    reset: () => counters.clear(),
+    reset: () => store.reset(),
     close: () => clearInterval(interval),
   };
 }

@@ -27,6 +27,7 @@ import { OpsLiteModule } from './ops-lite/ops-lite.module';
 import { PackagesModule } from './packages/packages.module';
 import { PaymentsModule } from './payments/payments.module';
 import { PrismaModule } from './prisma/prisma.module';
+import { RateLimitModule } from './common/rate-limit.module';
 import { ProposalsModule } from './proposals/proposals.module';
 import { JobsModule } from './jobs/jobs.module';
 import { WorkerMessagesModule } from './worker-messages/worker-messages.module';
@@ -81,6 +82,7 @@ export const httpLoggerOptions = {
     EmailModule,
     StorageModule,
     PrismaModule,
+    RateLimitModule,
     ReservationsModule,
     SuppliersModule,
     DispatchModule,

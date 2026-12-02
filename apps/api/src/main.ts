@@ -20,6 +20,8 @@ import {
 import { writeClientIp } from './common/client-ip';
 import { registerJsonParsers } from './common/json-body';
 import { createRateLimiter } from './common/rate-limit';
+import { createRateLimitStores, RateLimitShutdown } from './common/rate-limit.module';
+import { rateLimitStoreSettingFromEnv } from './common/rate-limit-store';
 import { trustedOrigins } from './common/trusted-origins';
 import { resolveTenantConfigPath } from './tenant/tenant.path';
 import { WorkerCodesService } from './worker/worker-codes.service';
@@ -42,6 +44,10 @@ async function bootstrap(): Promise<void> {
   }
 
   const tenant = loadTenantConfig(resolveTenantConfigPath());
+  // Before Better Auth, which counts its own limits in the same store; a bad
+  // RATE_LIMIT_STORE refuses to start here.
+  const rateLimitSetting = rateLimitStoreSettingFromEnv();
+  const rateLimitStores = createRateLimitStores(rateLimitSetting);
   const mailer = createMailer();
   const origins = trustedOrigins();
 
@@ -102,6 +108,7 @@ async function bootstrap(): Promise<void> {
       send: (input) => workerCodes().send(input),
       redeem: (input) => workerCodes().redeem(input),
     },
+    rateLimitStorage: rateLimitStores.authStorage,
   });
   setAuthRuntime({ auth, toWebHeaders });
   const authHandler = createAuthMiddleware(auth);
@@ -114,6 +121,12 @@ async function bootstrap(): Promise<void> {
   resolved.recoveryCodes = app.get(RecoveryCodesService);
   resolved.signInDevices = app.get(SignInDevicesService);
   resolved.workerCodes = app.get(WorkerCodesService);
+  app.get(RateLimitShutdown).adopt(rateLimitStores);
+  if (rateLimitSetting.kind === 'redis') {
+    new NestLogger('Bootstrap').log(
+      'RATE_LIMIT_STORE=redis: rate limits are counted in Redis, shared by every API process',
+    );
+  }
   if (process.env.STAFF_PASSKEYS_OVERRIDE?.trim().toLowerCase() === 'off') {
     new NestLogger('Bootstrap').warn(
       'STAFF_PASSKEYS_OVERRIDE=off: the staff passkey rule is suspended (break-glass)',
@@ -139,12 +152,14 @@ async function bootstrap(): Promise<void> {
   }
 
   // Rate limiting runs as Express middleware (not a Nest guard) so it also
-  // covers the Better Auth routes mounted below. Limits are per process.
+  // covers the Better Auth routes mounted below. Limits are per process unless
+  // RATE_LIMIT_STORE=redis shares them (docs/rate-limit-store-plan.md).
   const limiter = createRateLimiter({
     windowMs: positiveInt(process.env.RATE_LIMIT_WINDOW_MS, 60_000),
     max: positiveInt(process.env.RATE_LIMIT_MAX, 600),
     authMax: positiveInt(process.env.RATE_LIMIT_AUTH_MAX, 30),
     skip: (path) => path === '/health' || path.startsWith('/health/'),
+    store: rateLimitStores.store,
   });
   expressApp.use(limiter.middleware);
 
