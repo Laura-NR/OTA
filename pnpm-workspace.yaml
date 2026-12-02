@@ -22,3 +22,6 @@ overrides:
   # @prisma/config pins effect to exactly 3.21.0 (GHSA-7589-6fvf-x4pw); 3.22.2
   # is the same major, and no newer Prisma 6 bumps it.
   '@prisma/config>effect': 3.22.2
+  # engine.io-client 6.6.8 (the latest) pins ws ~8.21.0 (GHSA-37g9-w4hg-h9qr);
+  # 8.23 is the same major, and engine.io 6.6.13 already asks for ^8.23.0.
+  'engine.io-client>ws': ^8.23.0
