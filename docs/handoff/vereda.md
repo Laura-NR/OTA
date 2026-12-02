@@ -2,67 +2,82 @@
 
 ## Goal
 
-The owner's pick of 2026-11-30: generated PDFs in object storage (B12, D12b), planned in
-`docs/document-storage-plan.md`, P1a–P5a approved as recommended. Built; no migration,
-dependency, route or DTO change.
+The owner's picks of 2026-12-02: patch the six new `pnpm audit --prod` advisories (done), then
+a shared rate-limit store (F7), planned in `docs/rate-limit-store-plan.md`, R1a–R3a approved as
+recommended. Built; no migration, dependency, route or DTO change.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the six B12 commits
-  (plan, storage, api, deploy, docs, verify). `origin/vereda` is `c0715c6` (pushed
-  2026-11-30, before B12).
-- **B12 as built:** `DOCUMENT_STORAGE` (`local` default, `s3`) decided in
-  `apps/api/src/documents/document-storage.ts` (`documentStorageFromEnv`; `s3` throws without
-  `isObjectStorageConfigured` from `@ota/storage`); `ObjectDocumentStorage` keeps PDFs at
-  `documents/<storage_key>` in the global `OBJECT_STORAGE`; `DocumentsModule` injects it.
-  `apps/api/src/cli/documents-to-object-storage.ts` copies a `DOCUMENTS_DIR`.
-  `deploy/compose.prod.yml` sets `DOCUMENT_STORAGE: s3` and has no `documents` volume;
-  `deploy/backup/ota-backup.sh` copies `DOCUMENTS_REMOTE` (rclone, `RCLONE_CONFIG_PLATFORM_*`)
-  into its archive and a live restore copies it back. Dev and e2e stay `local`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the B12 commits of
+  2026-11-30 and this session's (deps patch, plan, auth, api, deploy, docs). `origin/vereda`
+  is `c0715c6`.
+- **Rate-limit store as built:** `RATE_LIMIT_STORE` (`memory` default, `redis`) decided in
+  `apps/api/src/common/rate-limit-store.ts` (`rateLimitStoreSettingFromEnv`; `redis` throws
+  without `REDIS_URL`). `RedisRateLimitStore` runs one MULTI (SET NX PX, INCR, PEXPIRE NX,
+  PTTL) on keys `ota:rl:<address>:<bucket>`; `apps/api/src/common/auth-rate-limit.ts` keeps
+  Better Auth's rule in one Lua script (`ota:rl:ba:<key>`, Redis's clock). Both fall back to an
+  in-process twin and log once a minute when Redis fails (500 ms command timeout, no offline
+  queue). `main.ts` builds them before `createAuth` (`createRateLimitStores`,
+  `rate-limit.module.ts`), passes `rateLimitStorage` to `@ota/auth`, and `RateLimitShutdown`
+  disconnects after the HTTP drain. `compose.prod.yml` sets `redis`; dev and e2e stay `memory`.
+- **Deps:** engine.io 6.6.13, socket.io-adapter 2.5.9, ws 8.23.1 / 7.5.14, cross-spawn 7.1.2,
+  terser 5.51.4, node-forge 1.4.4 (lockfile via `pnpm update`), plus the
+  `engine.io-client>ws: ^8.23.0` override in `pnpm-workspace.yaml`.
 - Still flagged from 2026-11-29 (owner's call, not added): Cookie settings does not list the
   compare selection (`ota.compare`, sessionStorage), the service worker's shell cache and the
   opt-in offline kit (`ota-kit-v1`).
 
 ## Verified
 
-- 2026-11-30: `pnpm audit --prod`: the 4 deferred advisories only (`deepmerge-ts`, `uuid`,
-  `glob`, `minimatch`); `picomatch` no longer listed. The dev stack was not running at session
-  start (no listener on 3000–3003, no turbo/next/Playwright process).
-- Unit: `apps/api/test/document-storage.test.ts` (8: prefix and content type, a missing
-  object throws, `local`/unset/`s3`/incomplete keys/unknown value, the copy twice, a missing
-  folder); `@ota/storage` `isObjectStorageConfigured`.
-- Live: `RUN_DB_INTEGRATION=1 pnpm exec vitest run test/document-storage.integration.test.ts`
-  (from apps/api, dev MinIO by default): a booking's voucher and invoice rendered by Chromium
-  sit at `documents/<key>` as `application/pdf`, start `%PDF-`, read back identical; 1/1.
-- Throwaway rig (`-p ota-b12`, `--project-directory` in the scratchpad, own MinIO standing in
-  for the provider and the off-site store; the owner's `deploy/*.env` unread; torn down with
-  volumes): the copy command refused without `S3_*` (exit 1), then copied the dev folder's 15
-  PDFs twice (md5 identical to the folder); backup without `DOCUMENTS_REMOTE` exit 1 with the
-  message; backup uploaded both archives; drill "decrypts and lists: 15 files"; after purging
-  the prefix, `restore live` put back all 15 with identical md5; a backup of an empty prefix
-  exits 0. The new API image (`ota/api:b12`, removed after) restarted with "DOCUMENT_STORAGE=s3
-  needs …" without keys, ran healthy with them, and rendered a PDF into
-  `documents/RIG00001/invoice-1.pdf` from inside the container.
-- `pnpm lint`, `pnpm format:check` exit 0. `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (domain 724, api 612 + 75 skipped, storage 4 + 1 skipped, i18n 4), `… build` 19/19
-  (cached pages: 18 routes × 3 locales).
-- `pnpm e2e` (seven projects, folder storage, 2.0 h): 220 passed, 3 skipped, 6 failed, all
-  late-run stalls that passed alone on a fresh stack: `inventory.spec.ts:16` and
-  `travel-party.spec.ts:62` (2/2), and `responsive.spec.ts` customer pages at `ds07-768`
-  (larger text), `ds07-1024` (both) and `ds07-1440` (`goto`/`evaluate` timeouts; the three
-  projects rerun whole, 21/21). The desk's dev server held 9.7 GB at the end.
-- e2e on `DOCUMENT_STORAGE=s3` (dev MinIO, bucket `ota-documents`): notifications (4), ofac,
-  payments, storefront-confirmation and the offline kit's empty-trip test passed (8/9), and the
-  PDFs they issued landed under `documents/`. The offline kit's saved-trip test failed because
-  seeded DEMO0001's PDFs were only in the folder (download error, "The kit could not be saved").
-  After `dist/cli/documents-to-object-storage.js` copied the folder (15 files) into a
-  throwaway bucket, the spec passed on that bucket (2/2). The throwaway bucket was dropped and
-  the six objects the run wrote into `ota-documents` were deleted (prefix empty, as before).
+- `pnpm audit --prod` (2026-12-02, before): 11 advisories; after the patch: the 4 deferred
+  (`uuid`, `deepmerge-ts`, `glob`, `minimatch` ×2). Session start: the owner's dev stack was
+  `pnpm dev` under turbo (no Playwright process); stopped by signalling turbo, ports free.
+- After the deps patch: `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm
+  typecheck` 34/34, `… test` 31/31, `… build` 19/19.
+- Unit: `apps/api/test/rate-limit.test.ts` (every limiter rule on both stores) and
+  `rate-limit-store.test.ts` (setting, shared count across two stores, PEXPIRE NX, fallback and
+  its throttled log, Better Auth's rule, the Redis adapter's arguments and replies, shutdown):
+  34/34. `packages/auth/test/rate-limit.test.ts` (a real Better Auth on the memory adapter: the
+  store gets every request keyed on `X-OTA-Client-IP`, the sign-in rule 3/10 s, 429 with its
+  `X-Retry-After`): 4/4.
+- Live: `REDIS_URL=redis://localhost:6379 pnpm exec vitest run
+  test/rate-limit.integration.test.ts` (from apps/api): two connections share one count, keys
+  expire with the window, the Lua rule matches Better Auth's (refusal not counted, restart after
+  a quiet window), a closed connection falls back in < 500 ms: 3/3; no `ota:rl:*` key left.
+- Two real APIs (`node -r @swc-node/register src/main.ts`, ports 3001 and 3011,
+  `RATE_LIMIT_STORE=redis`, `RATE_LIMIT_AUTH_MAX=4`): alternating `POST /contact` gave
+  400, 400, 400, 400, 429, 429 (remaining 3, 2, 1, 0). Again with `NODE_ENV=production` and
+  `RATE_LIMIT_AUTH_MAX=1000`: alternating `POST /api/auth/sign-in/email` gave 401 ×3 then 429
+  with `x-retry-after: 10` (Better Auth's rule across both). With the dev Redis paused
+  (`docker pause`), `/contact` answered in 0.50–0.52 s each and the API logged "Redis did not
+  answer (Command timed out)" once. Keys deleted after; Redis unpaused and healthy.
+- `docker compose … -f deploy/compose.prod.yml config` from a scratch project directory (dummy
+  required values, the owner's `deploy/*.env` unread): the API gets `RATE_LIMIT_STORE=redis`
+  beside `REDIS_URL`.
+- `pnpm lint`, `pnpm format:check` exit 0 on the rate-limit commits.
+- On the rate-limit commits: `TURBO_FORCE=true pnpm typecheck` 34/34, `… test` 31/31 (api 637
+  + 78 live skipped, auth 40, domain 724, storage 4 + 1 skipped), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 20 files, 75/75.
+  test/*.integration.test.ts` from apps/api: 21 files, 78/78.
+- `pnpm e2e` (seven projects, 2.3 h, no suspend during the run): 213 passed, 3 skipped, 13
+  failed, all late-run stalls (desk dev server at 10 GB): `disruptions.spec.ts:84`,
+  `storefront-builder.spec.ts:65`, `storefront-content.spec.ts:13` (URL waits) and ten
+  `responsive.spec.ts` cases at 375–1440 (`goto`/`evaluate` timeouts, one body size read at
+  16px mid-stall). On a fresh stack (`.next` deleted), alone: the three default specs 6/6;
+  `responsive.spec.ts` on ds07-375/414/768/1024/1440 33 passed, 2 skipped.
 
 ## Assumptions & unknowns
 
+- **`/health/ready` hangs on a stalled Redis** (found 2026-12-02, not changed): with the dev
+  Redis paused it did not answer for over a minute, then 200 once unpaused, because
+  `IoredisHealth` (`apps/api/src/health/redis-health.ts`) has no command timeout. A refused
+  connection still gives 503. The plan's R2a relied on readiness showing a Redis failure; the
+  rate limits fall back regardless. A `commandTimeout` there is a small fix for the owner to
+  pick.
+- Better Auth groups IPv6 addresses by /64 in its keys (the live run showed `::1` as
+  `0000:…:0000`); its own behaviour, unchanged by the store.
+- The Socket.IO path's new engine.io/ws versions are proven by the e2e socket specs (escalation,
+  messaging, desk alerts) in the full run below, not by a separate check.
 - B12: regenerating a booking's documents writes the same key (`<code>/<type>-<n>.pdf`) and
   adds new rows, so older rows read the newest file (as on disk before; unchanged). With
   provider versioning on, the old bytes stay as object versions.
@@ -97,9 +112,13 @@ dependency, route or DTO change.
 - **A `node` probe in the API container resolves from its own folder**: copy it to `/tmp` and
   load modules with `require('module').createRequire('/app/apps/api/package.json')` and
   absolute `dist` paths (`/app` is not writable by `node`).
-- **The live tests are 20 files now** (`test/document-storage.integration.test.ts`): it defaults
-  to the dev MinIO (`docker-compose.yml` credentials) unless `S3_*` name another, and needs
+- **The live tests are 21 files now** (`test/rate-limit.integration.test.ts`, 2026-12-02, needs
+  `REDIS_URL`; `test/document-storage.integration.test.ts` defaults to the dev MinIO
+  (`docker-compose.yml` credentials) unless `S3_*` name another); both need
   `docker compose up -d`.
+- **`docker pause` on the dev Redis hangs `/health/ready`, and any command waiting on it**
+  (2026-12-02): a probe that pauses Redis must unpause it in a separate call, not after a
+  `curl` to readiness in the same command (that `curl` waited over a minute).
 
 - **`storefront-shared-layout.spec.ts:57` fails on a cold dev server** (2026-11-29): the first
   request to a page `next dev` has not compiled streams its metadata (`<!--$?--><template
@@ -239,15 +258,23 @@ dependency, route or DTO change.
 ## Next
 
 1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates: whether Cookie settings should also list the compare selection, the
-   shell cache and the offline kit (State); a shared rate-limit store for more than one API
-   instance (with B12 done, the remaining per-process piece); MINTUR's own definitions
-   (infants, arrivals, nationality per seat) once counsel or the agency answers; a warm-up GET
-   per path in `storefront-shared-layout.spec.ts`:57 (Traps).
+   server). Candidates: a command timeout on the readiness Redis ping (Assumptions); the
+   Socket.IO Redis adapter (a new dependency, the next piece for a second API instance); whether
+   Cookie settings should also list the compare selection, the shell cache and the offline kit
+   (State); MINTUR's own definitions once counsel or the agency answers; a warm-up GET per path
+   in `storefront-shared-layout.spec.ts`:57 (Traps).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-02: rate limits are counted where RATE_LIMIT_STORE says
+     (docs/rate-limit-store-plan.md): memory (default, dev and e2e) or redis (compose.prod.yml),
+     which refuses to start without REDIS_URL and shares the API limiter's counts
+     (ota:rl:<address>:<bucket>) and Better Auth's (ota:rl:ba:*, through createAuth's
+     rateLimitStorage) across every API process. A Redis failure counts the request in its own
+     process and logs once a minute; it never blocks or unlimits.>` (and the 2026-09-25 line's
+     "Fixed-window, in-memory, PER PROCESS — a multi-instance deploy needs a shared store"
+     becomes "Fixed-window; per process unless RATE_LIMIT_STORE=redis").
    - `<2026-11-27: the storefront's 18 public pages are cached 60 s (docs/cacheable-pages-plan.md
      P8a): each calls pageLocale(params), exports revalidate = 60 and a generateStaticParams
      returning []; a cached page reads the API only through sharedRead (no visitor headers,
@@ -414,3 +441,13 @@ dependency, route or DTO change.
   `DOCUMENTS_REMOTE` (a failure must be loud, D17). The API image keeps its `DOCUMENTS_DIR`
   default for `local` and the copy command. Proven on a throwaway rig and the built image rather
   than the full production stack: Caddy and the web apps are untouched by B12.
+- 2026-12-02 — the owner chose to patch the six new advisories inside their ranges plus an
+  `engine.io-client>ws` override, ahead of the next item.
+- 2026-12-02 — the owner's pick: the shared rate-limit store, planned first
+  (`docs/rate-limit-store-plan.md`), R1a–R3a approved as recommended. The store sits behind
+  one atomic `hit`/`consume` per request; Better Auth's rule is reproduced in Lua on Redis's
+  clock rather than switched to the fixed window, so moving it to Redis changes no limit. Its
+  Redis client is created in `main.ts` (Better Auth comes before Nest) and closed by a provider
+  that `main.ts` hands it to, as Prisma is. `PEXPIRE … NX` was added beyond the plan so a key
+  can never outlive its window. No e2e: there is no screen; the proof is the live test and two
+  real API processes.
