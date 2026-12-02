@@ -11,6 +11,7 @@ import { magicLink } from 'better-auth/plugins';
 import type { IncomingHttpHeaders } from 'node:http';
 
 import { CLIENT_IP_ADDRESS_OPTIONS } from './client-ip.js';
+import { authRateLimitOptions, type AuthRateLimitStorage } from './rate-limit.js';
 import { recoveryCodePlugin, type RecoveryCodeCheck } from './recovery-code.js';
 import { signInDevicePlugin, type SignInDeviceCheck } from './sign-in-device.js';
 import { siteBaseURL } from './site-base-url.js';
@@ -33,6 +34,7 @@ export {
   type RecoveryCodeCheck,
 } from './recovery-code.js';
 export { DEVICE_COOKIE, type SignInDeviceCheck } from './sign-in-device.js';
+export { authRateLimitOptions, type AuthRateLimitStorage } from './rate-limit.js';
 export { siteBaseURL, type SiteBaseURL, type SiteBaseURLInput } from './site-base-url.js';
 export {
   passkeyChangeForPath,
@@ -89,6 +91,11 @@ export interface CreateAuthOptions {
    * W1, W3); neither route nor bearer token works without it.
    */
   workerCode?: WorkerCodeCheck;
+  /**
+   * Where Better Auth counts its own rate limits (`docs/rate-limit-store-plan.md`
+   * R3a); this process's memory without it.
+   */
+  rateLimitStorage?: AuthRateLimitStorage;
 }
 
 /**
@@ -198,7 +205,8 @@ export type NodeAuthHandler = (
  * header the API writes (`CLIENT_IP_HEADER`). With `allowedHosts`, each site
  * signs in on its own host (`siteBaseURL`). With a `workerCode` check, a
  * worker signs in on the app with a phone number and a code, and the app's
- * bearer token reads that session (and only such a session).
+ * bearer token reads that session (and only such a session). With a
+ * `rateLimitStorage`, Better Auth's own rate limits are counted there.
  */
 export function createAuth(options: CreateAuthOptions): AuthInstance {
   const passkeySettings = options.passkey ?? {};
@@ -375,6 +383,7 @@ export function createAuth(options: CreateAuthOptions): AuthInstance {
         ? [workerCodePlugin(options.workerCode), workerBearerPlugin()]
         : []),
     ],
+    rateLimit: authRateLimitOptions(options.rateLimitStorage),
     advanced: {
       database: {
         generateId: () => globalThis.crypto.randomUUID(),
