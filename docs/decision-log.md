@@ -954,3 +954,17 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   the failure logged once a minute (fallback, not fail-closed or fail-open). Better Auth's own
   limiter counts in the same Redis through `rateLimit.customStorage`, its rule kept exactly by
   one Lua script on Redis's clock. No migration, no dependency (`ioredis` was already direct).
+- 2026-12-06 — a new `pnpm audit --prod` advisory, GHSA-c6wh-w8c3-cv3g (`glob` ≤ 14.0.5,
+  moderate): the owner deferred it like the four before. It reaches glob 13 under Expo's
+  build-time CLI (the 2026-11-09 deferral) and glob 7.2.3 under exceljs (archiver-utils, and
+  rimraf through unzipper's fstream); exceljs calls only `unzipper.Parse` and archiver's
+  `file`/append, never `Extract` or `glob`, so no request reaches it. The fix is glob 14, a
+  new major under old callers.
+- 2026-12-06 — the owner's pick: the readiness Redis ping gets a command timeout (1 s, with
+  the 1.5 s connect timeout inside the production healthcheck's 5 s), so a stalled Redis
+  answers 503 instead of holding `/health/ready`. Its `close()` falls back to `disconnect()`
+  when `QUIT` times out, because a rejecting destroy hook makes Nest exit 1 and skip the HTTP
+  drain and the later closes. Proven with a fake Redis on a local socket in the unit suite
+  (it holds commands while stalled and answers them in order, as a paused Redis does) and on
+  a real API with the dev Redis paused. The forced exit on a stalled Redis (BullMQ's closes
+  wait on it) is left as designed.

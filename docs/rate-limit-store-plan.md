@@ -7,7 +7,9 @@
   left without an expiry. One finding against R2a: a *stalled* Redis (paused, not refusing
   connections) makes `/health/ready` hang rather than answer 503, because its Redis ping has no
   command timeout (`apps/api/src/health/redis-health.ts`, unchanged); a refused connection
-  does answer 503. The rate limits themselves fall back within 0.5 s either way.
+  does answer 503. The rate limits themselves fall back within 0.5 s either way. *Fixed
+  2026-12-06 (the owner's pick): the readiness ping has a 1 s command timeout, so a stalled
+  Redis answers 503 in about 1 s.*
 - **Reader:** the owner. This plan changes how the API's rate limits are counted in production,
   which is a security control, so it is planned first.
 - **Migration:** none. **New dependency:** none (`ioredis` is already a direct dependency of

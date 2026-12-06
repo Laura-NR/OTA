@@ -25,7 +25,10 @@ Local start: `docker compose up -d && pnpm dev`. API dev must stay
 - **`GET /health/ready`** — readiness. Checks Postgres (`SELECT 1`) and, when
   `REDIS_URL` is configured, Redis (`PING`). Returns `200` when ready, `503`
   when a dependency is down. The body carries no error details (public probe);
-  failures are logged by `ReadinessService`.
+  failures are logged by `ReadinessService`. The Redis check waits at most 1 s
+  for an answer (1.5 s more to connect), so a stalled Redis (paused, or a
+  connection nothing answers on) reports `redis: down` instead of holding the
+  probe.
 
 Wire the orchestrator/LB health check to `/health` (liveness) and route traffic
 only when `/health/ready` is `200`. Example:

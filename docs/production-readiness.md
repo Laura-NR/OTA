@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-11-30
+- **Updated:** 2026-12-06
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -23,7 +23,9 @@
   party size), not one per booking. Since 2026-11-29 (your choices S1a–S4a,
   `docs/regulatory-scope-plan.md`) it counts only confirmed trips, by the period they arrive
   in and the nights spent in it, with travelers and nationalities per person. Since
-  2026-12-02 production counts the rate limits in Redis, shared by every API copy.
+  2026-12-02 production counts the rate limits in Redis, shared by every API copy. Since
+  2026-12-06 the API's readiness check answers "not ready" within about a second when Redis
+  stops answering, instead of hanging.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -34,9 +36,9 @@
   and memory-tested locally (§4, "Measured"), with two fixes you approved.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
-  new commits since. Those up to business terms (2026-11-21) are pushed; the later ones (the
-  memory check onward) are committed but not pushed, because the agent's shell has no GitHub
-  credentials. None are merged into `main`.
+  new commits since, pushed up to the rate-limit store's docs (2026-12-02); the later ones are
+  committed but not pushed, because the agent's shell has no GitHub credentials. None are
+  merged into `main`.
 
 ## 2. What the owner decided on 2026-11-08
 
@@ -77,7 +79,10 @@
         other four and re-check when a patch ships. *2026-11-30: `pnpm audit --prod` no longer
         lists it; the other four remain.* *2026-12-02: six new ones (two on the API's Socket.IO
         path, engine.io and ws; four in build tooling) were patched inside their ranges, your
-        choice; the four deferred remain.*
+        choice; the four deferred remain.* *2026-12-06: a new moderate `glob` advisory
+        (GHSA-c6wh-w8c3-cv3g), fixed only in glob 14, reaches Expo's build tooling and the
+        spreadsheet library's zip helpers, which never call the affected code. You chose to
+        leave it like the others.*
 - [ ] **A2. Deployment build B1–B13** (`docs/deployment-plan.md` §6), all approved, rehearsed
       as a production-like stack on the dev machine before any server exists. *2026-11-08:
       B1–B11 and B13 are built and rehearsed on `*.localhost` (B3's workflow first runs on
