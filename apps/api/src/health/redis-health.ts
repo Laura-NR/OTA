@@ -5,6 +5,15 @@ import { parseRedisUrl } from '../common/redis';
 export const REDIS_HEALTH = 'ota:redis-health';
 
 /**
+ * How long one readiness command may wait for Redis. A stalled Redis (paused, or
+ * a connection nothing answers on) accepts commands and never replies, and
+ * `connectTimeout` bounds only the TCP connect, so without this the probe would
+ * wait until Redis answers. With the 1.5 s connect timeout it stays inside the
+ * production healthcheck's 5 s.
+ */
+export const REDIS_HEALTH_COMMAND_TIMEOUT_MS = 1_000;
+
+/**
  * A quick liveness check against Redis. `enabled` is false when no queue backend
  * is configured (tests, local runs without Redis), so readiness reports the
  * check as skipped rather than failed.
@@ -36,6 +45,7 @@ export class IoredisHealth implements RedisHealth {
       ...parseRedisUrl(redisUrl),
       lazyConnect: true,
       connectTimeout: 1500,
+      commandTimeout: REDIS_HEALTH_COMMAND_TIMEOUT_MS,
       maxRetriesPerRequest: 1,
       enableOfflineQueue: false,
     });
@@ -51,7 +61,13 @@ export class IoredisHealth implements RedisHealth {
   }
 
   async close(): Promise<void> {
-    await this.client.quit();
+    try {
+      await this.client.quit();
+    } catch {
+      // QUIT times out on a stalled Redis like any command; a rejection here
+      // would end the shutdown sequence early, so drop the socket instead.
+      this.client.disconnect();
+    }
   }
 }
 
