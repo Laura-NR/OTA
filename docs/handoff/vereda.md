@@ -1,17 +1,23 @@
-# Handoff — vereda — updated 2026-12-02
+# Handoff — vereda — updated 2026-12-06
 
 ## Goal
 
-The owner's picks of 2026-12-02: patch the six new `pnpm audit --prod` advisories (done), then
-a shared rate-limit store (F7), planned in `docs/rate-limit-store-plan.md`, R1a–R3a approved as
-recommended. Built; no migration, dependency, route or DTO change.
+The owner's picks of 2026-12-06: defer the new `glob` advisory (GHSA-c6wh-w8c3-cv3g), and give
+the readiness Redis ping a command timeout so a stalled Redis answers 503 instead of hanging
+`/health/ready`. Built (`dd58ddb`); no migration, dependency, route or DTO change.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the B12 commits of
-  2026-11-30 and this session's (deps patch, plan, auth, api, deploy, docs). `origin/vereda`
-  is `c0715c6`.
-- **Rate-limit store as built:** `RATE_LIMIT_STORE` (`memory` default, `redis`) decided in
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): `dcf8f37` (last
+  session's prompt date) and this session's fix and docs. `origin/vereda` is `f0f794e`.
+- **Readiness timeout as built:** `IoredisHealth` (`apps/api/src/health/redis-health.ts`)
+  sets `commandTimeout: REDIS_HEALTH_COMMAND_TIMEOUT_MS` (1000 ms) beside the 1500 ms connect
+  timeout, inside the production healthcheck's 5 s. `close()` falls back to `disconnect()`
+  when `QUIT` times out (a rejecting destroy hook makes Nest exit 1 and skip the drain).
+  Test: `apps/api/test/redis-health.test.ts`, a fake Redis on a local socket.
+- **Advisories:** `pnpm audit --prod` shows 6: the 5 deferred entries plus the new `glob` one,
+  deferred by the owner (decision log 2026-12-06).
+- **Rate-limit store as built (2026-12-02):** `RATE_LIMIT_STORE` (`memory` default, `redis`) decided in
   `apps/api/src/common/rate-limit-store.ts` (`rateLimitStoreSettingFromEnv`; `redis` throws
   without `REDIS_URL`). `RedisRateLimitStore` runs one MULTI (SET NX PX, INCR, PEXPIRE NX,
   PTTL) on keys `ota:rl:<address>:<bucket>`; `apps/api/src/common/auth-rate-limit.ts` keeps
@@ -29,51 +35,41 @@ recommended. Built; no migration, dependency, route or DTO change.
 
 ## Verified
 
-- `pnpm audit --prod` (2026-12-02, before): 11 advisories; after the patch: the 4 deferred
-  (`uuid`, `deepmerge-ts`, `glob`, `minimatch` ×2). Session start: the owner's dev stack was
-  `pnpm dev` under turbo (no Playwright process); stopped by signalling turbo, ports free.
-- After the deps patch: `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm
-  typecheck` 34/34, `… test` 31/31, `… build` 19/19.
-- Unit: `apps/api/test/rate-limit.test.ts` (every limiter rule on both stores) and
-  `rate-limit-store.test.ts` (setting, shared count across two stores, PEXPIRE NX, fallback and
-  its throttled log, Better Auth's rule, the Redis adapter's arguments and replies, shutdown):
-  34/34. `packages/auth/test/rate-limit.test.ts` (a real Better Auth on the memory adapter: the
-  store gets every request keyed on `X-OTA-Client-IP`, the sign-in rule 3/10 s, 429 with its
-  `X-Retry-After`): 4/4.
-- Live: `REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/rate-limit.integration.test.ts` (from apps/api): two connections share one count, keys
-  expire with the window, the Lua rule matches Better Auth's (refusal not counted, restart after
-  a quiet window), a closed connection falls back in < 500 ms: 3/3; no `ota:rl:*` key left.
-- Two real APIs (`node -r @swc-node/register src/main.ts`, ports 3001 and 3011,
-  `RATE_LIMIT_STORE=redis`, `RATE_LIMIT_AUTH_MAX=4`): alternating `POST /contact` gave
-  400, 400, 400, 400, 429, 429 (remaining 3, 2, 1, 0). Again with `NODE_ENV=production` and
-  `RATE_LIMIT_AUTH_MAX=1000`: alternating `POST /api/auth/sign-in/email` gave 401 ×3 then 429
-  with `x-retry-after: 10` (Better Auth's rule across both). With the dev Redis paused
-  (`docker pause`), `/contact` answered in 0.50–0.52 s each and the API logged "Redis did not
-  answer (Command timed out)" once. Keys deleted after; Redis unpaused and healthy.
-- `docker compose … -f deploy/compose.prod.yml config` from a scratch project directory (dummy
-  required values, the owner's `deploy/*.env` unread): the API gets `RATE_LIMIT_STORE=redis`
-  beside `REDIS_URL`.
-- `pnpm lint`, `pnpm format:check` exit 0 on the rate-limit commits.
-- On the rate-limit commits: `TURBO_FORCE=true pnpm typecheck` 34/34, `… test` 31/31 (api 637
-  + 78 live skipped, auth 40, domain 724, storage 4 + 1 skipped), `… build` 19/19.
+All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) are in
+`docs/rate-limit-store-plan.md` and the decision log.
+
+- Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
+  stopped with `kill -INT` on turbo, ports 3000–3003 free.
+- `pnpm audit --prod`: 6 entries (deepmerge-ts, uuid, minimatch ×2, glob ×2); new is
+  GHSA-c6wh-w8c3-cv3g. `pnpm why -r glob@7.2.3` → archiver-utils (exceljs) and rimraf via
+  fstream/unzipper; `grep` of exceljs 4.4.0 `lib/`: only `unzip.Parse` and archiver `.file()`.
+- Gate 1, live: a real API (`PORT=3011 REDIS_URL=redis://localhost:6379 node -r
+  @swc-node/register src/main.ts`) on the old `redis-health.ts`, with `docker pause
+  ota-redis`: `curl --max-time 10 /health/ready` gave nothing (exit 28); 200 before the pause.
+- Gate 3: `apps/api/test/redis-health.test.ts` against the old file: 5 of 6 failed (ping and
+  close still pending past the bound); with the fix 6/6, and `health.test.ts` 8/8.
+- Gate 4, live: the fixed API with Redis paused answered 503 `redis: down` in 1.00 s three
+  times; 200 at once after `docker unpause`. SIGTERM with Redis paused: exit 1 at 10.1 s (the
+  forced exit; BullMQ's closes wait). Redis unpaused and healthy after.
+- `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
+  31/31 (api 643 + 78 live skipped, auth 40, domain 724), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
   test/*.integration.test.ts` from apps/api: 21 files, 78/78.
-- `pnpm e2e` (seven projects, 2.3 h, no suspend during the run): 213 passed, 3 skipped, 13
-  failed, all late-run stalls (desk dev server at 10 GB): `disruptions.spec.ts:84`,
-  `storefront-builder.spec.ts:65`, `storefront-content.spec.ts:13` (URL waits) and ten
-  `responsive.spec.ts` cases at 375–1440 (`goto`/`evaluate` timeouts, one body size read at
-  16px mid-stall). On a fresh stack (`.next` deleted), alone: the three default specs 6/6;
-  `responsive.spec.ts` on ds07-375/414/768/1024/1440 33 passed, 2 skipped.
+- `pnpm e2e` (seven projects, 2.1 h): 222 passed, 3 skipped, 4 failed, all `responsive.spec.ts`
+  customer pages at ds07-1024/1440 (`goto`/`evaluate` timeouts, one `ERR_ABORTED`; desk dev
+  server at 9.8 GB). On a fresh stack (`.next` deleted), `responsive.spec.ts` on ds07-1024 and
+  ds07-1440 alone: 14/14.
+- No screen changed, so no 390/1024/1280 check; no design resolution for ADR 0006 or the
+  design-v1.1 Progress table.
 
 ## Assumptions & unknowns
 
-- **`/health/ready` hangs on a stalled Redis** (found 2026-12-02, not changed): with the dev
-  Redis paused it did not answer for over a minute, then 200 once unpaused, because
-  `IoredisHealth` (`apps/api/src/health/redis-health.ts`) has no command timeout. A refused
-  connection still gives 503. The plan's R2a relied on readiness showing a Redis failure; the
-  rate limits fall back regardless. A `commandTimeout` there is a small fix for the owner to
-  pick.
+- **A half-open Redis connection** (the peer gone without a reset) is not tested: readiness
+  answers 503 within ~1 s, but whether it reports `up` again before the OS gives up on the dead
+  socket depends on ioredis's keep-alive. A paused Redis (tested) recovers at once.
+- **Shutdown on a stalled Redis still takes the 10 s forced exit** (seen 2026-12-06 with the
+  dev Redis paused: exit 1 after 10.1 s): the BullMQ closes wait on Redis. The health client's
+  own close is bounded now; the rest is the designed safety net, not changed.
 - Better Auth groups IPv6 addresses by /64 in its keys (the live run showed `::1` as
   `0000:…:0000`); its own behaviour, unchanged by the store.
 - The Socket.IO path's new engine.io/ws versions are proven by the e2e socket specs (escalation,
@@ -98,6 +94,18 @@ recommended. Built; no migration, dependency, route or DTO change.
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **A fake Redis must answer the whole ioredis 6 handshake** (2026-12-06): before the `INFO`
+  ready check it sends `HELLO` and two `CLIENT SETINFO`; leave any unanswered and the client
+  never becomes ready. Parse RESP (`*n`, then the name two lines on) and answer `+OK` by
+  default.
+- **A fake that drops stalled commands desyncs ioredis for good**: replies are matched in
+  order, so after a dropped `PING` every later `PONG` goes to an older, timed-out command and
+  the client looks down forever. Model `docker pause` by holding the bytes and answering them
+  in order on resume (`FakeRedis` in `apps/api/test/redis-health.test.ts`).
+- **`node --watch` restarts the dev API on a source edit** (2026-12-06): editing
+  `apps/api/src` while the owner's stack ran gave port 3001 a new PID mid-shutdown; check
+  `ps` for the turbo parent, not only `ss`, before calling the stack stopped.
 
 - **Dev on `DOCUMENT_STORAGE=s3` cannot serve PDFs rendered to the folder** (2026-11-30): the
   seeded DEMO0001's documents live in `apps/api/.documents`, so its downloads fail and
@@ -258,8 +266,7 @@ recommended. Built; no migration, dependency, route or DTO change.
 ## Next
 
 1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates: a command timeout on the readiness Redis ping (Assumptions); the
-   Socket.IO Redis adapter (a new dependency, the next piece for a second API instance); whether
+   server). Candidates: the Socket.IO Redis adapter (a new dependency, the next piece for a second API instance); whether
    Cookie settings should also list the compare selection, the shell cache and the offline kit
    (State); MINTUR's own definitions once counsel or the agency answers; a warm-up GET per path
    in `storefront-shared-layout.spec.ts`:57 (Traps).
@@ -267,6 +274,9 @@ recommended. Built; no migration, dependency, route or DTO change.
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - In the 2026-09-24 health line, after "plus Redis PING only when REDIS_URL is set — else
+     the check is skipped)", add "; the PING waits at most 1 s (REDIS_HEALTH_COMMAND_TIMEOUT_MS,
+     after a 1.5 s connect timeout), so a stalled Redis is 503, never a hung probe".
    - `<2026-12-02: rate limits are counted where RATE_LIMIT_STORE says
      (docs/rate-limit-store-plan.md): memory (default, dev and e2e) or redis (compose.prod.yml),
      which refuses to start without REDIS_URL and shares the API limiter's counts
@@ -451,3 +461,10 @@ recommended. Built; no migration, dependency, route or DTO change.
   that `main.ts` hands it to, as Prisma is. `PEXPIRE … NX` was added beyond the plan so a key
   can never outlive its window. No e2e: there is no screen; the proof is the live test and two
   real API processes.
+- 2026-12-06 — the owner deferred the new `glob` advisory after the trace showed exceljs never
+  calls the affected code; the owner's pick was the readiness timeout alone.
+- 2026-12-06 — 1 s command timeout (the rate limiter's is 0.5 s, but a probe can wait longer
+  and still fit the 5 s healthcheck). `close()` catches `QUIT`'s timeout and disconnects, found
+  while proving the fix: without it the timeout would turn a 10 s forced exit into an early
+  exit 1 that skips the HTTP drain. The unit test uses a socket fake rather than the dev Redis,
+  so it runs in the default suite; the dev Redis pause is the live proof.
