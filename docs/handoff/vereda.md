@@ -2,67 +2,85 @@
 
 ## Goal
 
-The owner's picks of 2026-12-06: defer the new `glob` advisory (GHSA-c6wh-w8c3-cv3g), and give
-the readiness Redis ping a command timeout so a stalled Redis answers 503 instead of hanging
-`/health/ready`. Built (`dd58ddb`); no migration, dependency, route or DTO change.
+The owner's pick: live desk updates across API copies (deployment plan §12.3). Planned in
+`docs/socket-fanout-plan.md`, approved 2026-12-09 as recommended (S1c–S4a) and built with no
+new dependency. No migration, route, DTO or screen change.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): `dcf8f37` (last
-  session's prompt date) and this session's fix and docs. `origin/vereda` is `f0f794e`.
-- **Readiness timeout as built:** `IoredisHealth` (`apps/api/src/health/redis-health.ts`)
-  sets `commandTimeout: REDIS_HEALTH_COMMAND_TIMEOUT_MS` (1000 ms) beside the 1500 ms connect
-  timeout, inside the production healthcheck's 5 s. `close()` falls back to `disconnect()`
-  when `QUIT` times out (a rejecting destroy hook makes Nest exit 1 and skip the drain).
-  Test: `apps/api/test/redis-health.test.ts`, a fake Redis on a local socket.
-- **Advisories:** `pnpm audit --prod` shows 6: the 5 deferred entries plus the new `glob` one,
-  deferred by the owner (decision log 2026-12-06).
-- **Rate-limit store as built (2026-12-02):** `RATE_LIMIT_STORE` (`memory` default, `redis`) decided in
-  `apps/api/src/common/rate-limit-store.ts` (`rateLimitStoreSettingFromEnv`; `redis` throws
-  without `REDIS_URL`). `RedisRateLimitStore` runs one MULTI (SET NX PX, INCR, PEXPIRE NX,
-  PTTL) on keys `ota:rl:<address>:<bucket>`; `apps/api/src/common/auth-rate-limit.ts` keeps
-  Better Auth's rule in one Lua script (`ota:rl:ba:<key>`, Redis's clock). Both fall back to an
-  in-process twin and log once a minute when Redis fails (500 ms command timeout, no offline
-  queue). `main.ts` builds them before `createAuth` (`createRateLimitStores`,
-  `rate-limit.module.ts`), passes `rateLimitStorage` to `@ota/auth`, and `RateLimitShutdown`
-  disconnects after the HTTP drain. `compose.prod.yml` sets `redis`; dev and e2e stay `memory`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the 2026-12-06/09
+  commits plus this session's plan, fan-out, deploy and docs. `origin/vereda` is `f0f794e`.
+- **Socket fan-out as built:** `SOCKET_FANOUT` (`local` default, `redis`) decided in
+  `apps/api/src/realtime/socket-fanout.ts` (`socketFanoutSettingFromEnv`; `redis` throws
+  without `REDIS_URL`, any other value throws). `RedisSocketFanout` publishes
+  `{origin, room, event, data}` on `ota:socket:ops` / `ota:socket:conversations` (publisher:
+  500 ms command timeout, no offline queue; subscriber on its own connection, resubscribed by
+  ioredis) and drops its own origin and malformed messages; failures log once a minute and
+  never throw. The global `RealtimeModule` provides `SOCKET_FANOUT` (`realtime.tokens.ts`)
+  and closes it in `onApplicationShutdown`. Both gateways emit locally, then `send`; their
+  `afterInit` registers `onRemote`, accepting only their own room/event kinds. The adapter
+  stays in memory, so `dropRefusedSockets` is still per process. `compose.prod.yml` sets
+  `redis`; `turbo.json` passes it through; dev and e2e stay `local`.
+- **Not built (S4a):** a second copy also needs the desk's polling routed to one copy (sticky
+  routing or WebSocket-only), recorded in deployment plan §12.3; plus the BullMQ check.
+- **Advisories:** `pnpm audit --prod` shows 7: the 6 deferred plus `unzipper`
+  GHSA-2756-j7rr-9464, deferred by the owner 2026-12-09 (decision log).
+- **Rate-limit store (2026-12-02)** and **readiness timeout (2026-12-06)** as built: see
+  `docs/rate-limit-store-plan.md`, `apps/api/src/health/redis-health.ts` and the decision log.
 - **Deps:** engine.io 6.6.13, socket.io-adapter 2.5.9, ws 8.23.1 / 7.5.14, cross-spawn 7.1.2,
-  terser 5.51.4, node-forge 1.4.4 (lockfile via `pnpm update`), plus the
-  `engine.io-client>ws: ^8.23.0` override in `pnpm-workspace.yaml`.
+  terser 5.51.4, node-forge 1.4.4, plus the `engine.io-client>ws: ^8.23.0` override.
 - Still flagged from 2026-11-29 (owner's call, not added): Cookie settings does not list the
   compare selection (`ota.compare`, sessionStorage), the service worker's shell cache and the
   opt-in offline kit (`ota-kit-v1`).
 
 ## Verified
 
-All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) are in
-`docs/rate-limit-store-plan.md` and the decision log.
+All on 2026-12-09 unless dated.
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
   stopped with `kill -INT` on turbo, ports 3000–3003 free.
-- `pnpm audit --prod`: 6 entries (deepmerge-ts, uuid, minimatch ×2, glob ×2); new is
-  GHSA-c6wh-w8c3-cv3g. `pnpm why -r glob@7.2.3` → archiver-utils (exceljs) and rimraf via
-  fstream/unzipper; `grep` of exceljs 4.4.0 `lib/`: only `unzip.Parse` and archiver `.file()`.
-- Gate 1, live: a real API (`PORT=3011 REDIS_URL=redis://localhost:6379 node -r
-  @swc-node/register src/main.ts`) on the old `redis-health.ts`, with `docker pause
-  ota-redis`: `curl --max-time 10 /health/ready` gave nothing (exit 28); 200 before the pause.
-- Gate 3: `apps/api/test/redis-health.test.ts` against the old file: 5 of 6 failed (ping and
-  close still pending past the bound); with the fix 6/6, and `health.test.ts` 8/8.
-- Gate 4, live: the fixed API with Redis paused answered 503 `redis: down` in 1.00 s three
-  times; 200 at once after `docker unpause`. SIGTERM with Redis paused: exit 1 at 10.1 s (the
-  forced exit; BullMQ's closes wait). Redis unpaused and healthy after.
+- `pnpm audit --prod`: 7 entries; new is unzipper GHSA-2756-j7rr-9464 (`pnpm why -r
+  unzipper` → exceljs 4.4.0 only; exceljs `lib/` calls only `unzip.Parse`; the flaw is
+  `lib/extract.js`'s prefix check).
+- Unit: `apps/api/test/socket-fanout.test.ts` (10) and the gateway tests (+3); api suite 656
+  passed, 80 live skipped.
+- Live: `socket-fanout.integration.test.ts` (2) passed 3 runs in a row: three fanouts deliver
+  once to each other and never back; delivery resumes after `CLIENT KILL` of the subscriber.
+- Two real APIs (`PORT=3011`/`3021 SOCKET_FANOUT=redis REDIS_URL=… node -r
+  @swc-node/register src/main.ts`), a `socket.io-client` desk signed in by magic link
+  (scratchpad script, not kept): mute/unmute through 3011 reached `/ops` on 3021, and a
+  message posted through 3011 reached `/conversations` on 3021. With `local`, 3021 got
+  nothing (the reason). With `docker pause ota-redis`, the writes still answered 200, 3011's
+  own socket got both events, 3021 none, and one warning was logged; after the unpause, 3021
+  got everything again. SIGTERM: both exited in under 4 s. `SOCKET_FANOUT=Redis` and
+  `SOCKET_FANOUT=redis REDIS_URL=` each exit 1 with their message.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (api 643 + 78 live skipped, auth 40, domain 724), `… build` 19/19.
+  31/31 (api 656 + 80 live skipped, auth 40, domain 724), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 21 files, 78/78.
-- `pnpm e2e` (seven projects, 2.1 h): 222 passed, 3 skipped, 4 failed, all `responsive.spec.ts`
-  customer pages at ds07-1024/1440 (`goto`/`evaluate` timeouts, one `ERR_ABORTED`; desk dev
-  server at 9.8 GB). On a fresh stack (`.next` deleted), `responsive.spec.ts` on ds07-1024 and
-  ds07-1440 alone: 14/14.
+  test/*.integration.test.ts` from apps/api: 22 files, 80/80.
+- `pnpm e2e` (seven projects, 1.7 h): 224 passed, 3 skipped, 2 failed. (1) axe on DEMO0001's
+  trip page: `scrollable-region-focusable` on the message thread's `.max-h-80`. Cause: the
+  proof's four "fan-out proof" messages overflowed the box; deleted from the dev DB (`DELETE
+  4`). (2) `responsive.spec.ts` customer pages at ds07-1440, a `page.goto` timeout (the known
+  late-run flake). Both alone afterwards: 3 passed.
 - No screen changed, so no 390/1024/1280 check; no design resolution for ADR 0006 or the
   design-v1.1 Progress table.
 
 ## Assumptions & unknowns
+
+- **The fan-out with two copies behind Caddy is untested**: the proof connected the socket
+  straight to one API. Polling across copies (S4) is undecided, so no two-copy deploy yet.
+- Events published while a copy's subscriber is reconnecting are lost to that copy (S3a, by
+  design); the desk does not re-read its board on its own socket's reconnect (unchanged).
+- Anything that can publish on the production Redis can push an event of a gateway's own
+  kinds to desks (the same trust as BullMQ job data); the gateways refuse other rooms/events.
+- The proof left mute/unmute audit rows (ending unmuted) in the dev database; its four
+  messages on DEMO0001 were deleted after they broke the axe spec (Verified).
+- **Open accessibility gap (not fixed, flagged):** the storefront trip page's message thread
+  (`apps/storefront/src/components/message-thread.tsx:116`, `max-h-80 overflow-y-auto`) has
+  nothing focusable, so once a trip has more than about four messages it scrolls without
+  keyboard access (axe `scrollable-region-focusable`, WCAG 2.1.1). A real trip with a long
+  thread fails it.
 
 - **A half-open Redis connection** (the peer gone without a reset) is not tested: readiness
   answers 503 within ~1 s, but whether it reports `up` again before the OS gives up on the dead
@@ -94,6 +112,17 @@ All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) a
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **`pkill -f <pattern>` kills the agent's own shell** when the pattern also appears in that
+  command line (2026-12-09: `pkill -f "PORT=30"` in a line that started `PORT=30…` APIs
+  ended the call with exit 144). Kill by the PID from `ss -ltnp`.
+- **Proof data on DEMO0001 breaks the axe spec** (2026-12-09): `accessibility.spec.ts` audits
+  DEMO0001's trip page, whose message thread scrolls (and fails axe) past about four
+  messages. Put a live proof's messages on a throwaway reservation, or delete them after.
+- **A desk socket from Node needs `Origin` and the cookie** (2026-12-09): the gateways refuse
+  an `Origin` outside `TRUSTED_ORIGINS`; `socket.io-client` sends both through
+  `extraHeaders` (polling and WebSocket). The magic link's verify answers `Set-Cookie` with
+  `redirect: 'manual'`; a staff session from it passes while the passkey rule is off.
 
 - **A fake Redis must answer the whole ioredis 6 handshake** (2026-12-06): before the `INFO`
   ready check it sends `HELLO` and two `CLIENT SETINFO`; leave any unanswered and the client
@@ -270,45 +299,27 @@ All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) a
 
 ## Next
 
-0. **In progress (2026-12-09): the owner picked the Socket.IO Redis adapter.** It names a new
-   dependency, so write `docs/socket-fanout-plan.md` (the shape of
-   `docs/rate-limit-store-plan.md`: Today, decisions with options and a recommendation, build,
-   proof) and get it approved before any build. Nothing is written yet. Findings so far:
-   - All server emits go through two methods: `EscalationGateway.publish` (`/ops`, room `ops`,
-     events `escalation`/`worker-message`) and `MessagingGateway.publish` (`/conversations`,
-     room `reservation:<id>`, event `message`), behind `ESCALATION_PUBLISHER`/`MESSAGE_PUBLISHER`.
-     Only the desk connects (`apps/backoffice/src/lib/socket.ts`, default transports: polling
-     then WebSocket); the storefront and worker app open no socket.
-   - `dropRefusedSockets` (`apps/api/src/auth/socket-recheck.ts`) calls `server.fetchSockets()`;
-     under a Redis adapter that lists every copy's sockets, so it must become
-     `server.local.fetchSockets()` (or each copy re-checks the whole cluster every minute).
-   - The messages email fallback always sends (`MessagesService`), so it does not depend on
-     who is connected.
-   - Options for the decision: (a) `@socket.io/redis-adapter` 8.3.0 (last published
-     2024-03-13, pins `debug ~4.3.1`, peer `socket.io-adapter ^2.5.4`; ioredis 6 support not
-     checked); (b) `@socket.io/redis-streams-adapter` 0.3.1 (2026-03, pre-1.0); (c) no
-     dependency: a relay in the two `publish()` methods over `ioredis` pub/sub (emit locally
-     at once, publish with the copy's id, each copy emits what others published; Redis down
-     loses only cross-copy delivery, like the rate-limit fallback). The agent leaned to (c):
-     no supply-chain risk, a two-method surface, `ioredis` already direct. Setting in the
-     F7 style (`local` default, `redis` in `compose.prod.yml`, refuse to start without
-     `REDIS_URL`).
-   - A separate decision for the plan: with two copies behind Caddy's `reverse_proxy
-     /socket.io/* api:3001` (`deploy/caddy/Caddyfile`), polling requests can reach different
-     copies ("Session ID unknown") whatever the adapter: sticky routing or a WebSocket-only
-     desk client. Likely recorded as a prerequisite in `docs/deployment-plan.md` §12.3 and
-     decided with the second copy's deploy.
-   - Proof to plan: unit tests with fakes, a live test with two relays on the dev Redis, and
-     two real APIs (3001 and 3011) with a desk socket on one and the event raised on the other.
-1. Otherwise the owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates: the Socket.IO Redis adapter (a new dependency, the next piece for a second API instance); whether
-   Cookie settings should also list the compare selection, the shell cache and the offline kit
-   (State); MINTUR's own definitions once counsel or the agency answers; a warm-up GET per path
-   in `storefront-shared-layout.spec.ts`:57 (Traps).
+0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
+   server). Candidates: the message thread's keyboard scrolling (Assumptions; small, likely a
+   focusable labelled region); the rest of "more than one API instance" (the desk's polling routing,
+   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy; the BullMQ
+   schedulers with several workers); whether Cookie settings should also list the compare
+   selection, the shell cache and the offline kit (State); MINTUR's own definitions once
+   counsel or the agency answers; a warm-up GET per path in
+   `storefront-shared-layout.spec.ts`:57 (Traps).
+1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-09: live desk updates reach every API copy where SOCKET_FANOUT says
+     (docs/socket-fanout-plan.md): local (default, dev and e2e) or redis (compose.prod.yml),
+     which refuses to start without REDIS_URL. Each gateway's publish() emits to its own
+     sockets, then relays through SocketFanout (ioredis pub/sub, ota:socket:<namespace>);
+     other copies emit it to their own sockets and accept only that gateway's rooms and
+     events. The Socket.IO adapter stays in memory, so fetchSockets() and the socket re-check
+     are per process. A new server emit goes through a gateway's publish(), never
+     server.emit elsewhere.>`
    - In the 2026-09-24 health line, after "plus Redis PING only when REDIS_URL is set — else
      the check is skipped)", add "; the PING waits at most 1 s (REDIS_HEALTH_COMMAND_TIMEOUT_MS,
      after a 1.5 s connect timeout), so a stalled Redis is 503, never a hung probe".
@@ -503,3 +514,9 @@ All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) a
   while proving the fix: without it the timeout would turn a 10 s forced exit into an early
   exit 1 that skips the HTTP drain. The unit test uses a socket fake rather than the dev Redis,
   so it runs in the default suite; the dev Redis pause is the live proof.
+- 2026-12-09 — the owner approved `docs/socket-fanout-plan.md` S1c–S4a as recommended and
+  deferred the `unzipper` advisory. The gateways accept only their own rooms/events from
+  other copies (not in the plan; cheap defence against a stray publish). The subscriber
+  uses ioredis's default reconnect and resubscribe, not the publisher's fail-fast options,
+  so it comes back on its own. No e2e: there is no screen, and e2e runs `local`; the proof is
+  the live test and two real APIs.
