@@ -1,7 +1,12 @@
 # Live updates across API copies (the Socket.IO Redis adapter): plan for review
 
 - **Date:** 2026-12-09
-- **Status:** For the owner's review. Nothing is built.
+- **Status:** Approved 2026-12-09 by the owner, S1c–S4a as recommended. Built 2026-12-09 as
+  §3 lists. The gateways also accept from other processes only their own rooms and events
+  (`/ops`: room `ops`, `escalation`/`worker-message`; `/conversations`: `reservation:*`,
+  `message`), and a remote event is never sent on again. Proven as §4 lists, plus Redis paused
+  on the two real APIs (the writes still answered and their own desk got every event; one
+  warning; delivery resumed after the unpause) and both bad settings refusing to start.
 - **Reader:** the owner. The owner picked "the Socket.IO Redis adapter" (deployment plan §12.3)
   as the next item. The usual way to do it is a new dependency, so the plan comes first.
 - **Migration:** none. **New route, DTO or screen:** none. **Data change:** none (Redis

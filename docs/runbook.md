@@ -11,7 +11,7 @@ the code wins and this file should be corrected (AGENTS Article 6).
 | Back-office (Next.js) | 3002 | operator ERP |
 | Storefront (Next.js) | 3000 | public site, localized es/en/fr |
 | Postgres 16 | 5432 | primary datastore |
-| Redis 7 | 6379 | BullMQ queues |
+| Redis 7 | 6379 | BullMQ queues; rate limits and live updates across API copies in production |
 | Mailpit (dev) | 8025 (SMTP 1025) | catch-all inbox |
 | MinIO (dev) | 9001 (S3 9000) | object storage for credentials/media |
 
@@ -226,6 +226,25 @@ the same keys and deletes nothing, so it can be run again; then set
   Currencies.
 - A booking's rate locks once (`reservation.display_rate_locked` in the audit log)
   and is never changed; a booking paid before display currencies shows EUR only.
+
+## Live updates across API copies
+
+The desk's live updates (`/ops`: dispatch alerts, acknowledgements, mutes, emergencies,
+worker messages; `/conversations`: traveler messages) are emitted by the API process that
+raised them. `SOCKET_FANOUT` (`docs/socket-fanout-plan.md`) decides whether other copies'
+desks get them too:
+
+- `local` (the default; dev and e2e): only this process's sockets. Right for one API copy.
+- `redis` (production, set by `compose.prod.yml`): each event also goes out on Redis pub/sub
+  (channels `ota:socket:ops`, `ota:socket:conversations`; nothing is stored) and every other
+  copy emits it to its own sockets. The API refuses to start without `REDIS_URL`; any other
+  value also refuses to start.
+- **Redis down or stalled:** each copy's own desks still get every event at once; other copies'
+  desks miss them, and the API logs "Live updates between API processes failed … this
+  process's own sockets still get them" at most once a minute. Events sent while Redis was
+  away are not replayed: a desk catches up on the next event or a reload.
+- A second API copy also needs the desk's socket polling routed to one copy (deployment plan
+  §12.3).
 
 ## Rate limiting
 

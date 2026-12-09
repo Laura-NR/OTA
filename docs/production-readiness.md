@@ -82,7 +82,11 @@
         choice; the four deferred remain.* *2026-12-06: a new moderate `glob` advisory
         (GHSA-c6wh-w8c3-cv3g), fixed only in glob 14, reaches Expo's build tooling and the
         spreadsheet library's zip helpers, which never call the affected code. You chose to
-        leave it like the others.*
+        leave it like the others.* *2026-12-09: a new high `unzipper` advisory
+        (GHSA-2756-j7rr-9464, Zip Slip in its `Extract`), fixed only in 0.12.4, outside the
+        spreadsheet library's range. The library calls only unzipper's `Parse`, and our code
+        calls neither (imports read with JSZip, reports only write). You chose to leave it
+        like the others.*
 - [ ] **A2. Deployment build B1–B13** (`docs/deployment-plan.md` §6), all approved, rehearsed
       as a production-like stack on the dev machine before any server exists. *2026-11-08:
       B1–B11 and B13 are built and rehearsed on `*.localhost` (B3's workflow first runs on
@@ -191,8 +195,10 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - PII purge Tier 2 (generated PDFs; Tier 3 was built 2026-11-20);
 - the load test (plan D24);
 - more than one API instance (the shared rate-limit store is built, 2026-12-02,
-  `docs/rate-limit-store-plan.md`; still needed: the Socket.IO Redis adapter, a new
-  dependency, and a check of the BullMQ schedulers with several workers).
+  `docs/rate-limit-store-plan.md`; live desk updates reach every copy since 2026-12-09,
+  `docs/socket-fanout-plan.md`, with no new dependency; still needed: routing the desk's
+  socket polling to one copy (sticky routing or WebSocket only, decided with the second
+  copy's deploy) and a check of the BullMQ schedulers with several workers).
 
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
 grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront

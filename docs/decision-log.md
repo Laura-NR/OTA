@@ -968,3 +968,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   (it holds commands while stalled and answers them in order, as a paused Redis does) and on
   a real API with the dev Redis paused. The forced exit on a stalled Redis (BullMQ's closes
   wait on it) is left as designed.
+- 2026-12-09 — the owner approved the Socket.IO fan-out plan (`docs/socket-fanout-plan.md`)
+  as recommended: S1c a relay in the two gateways' `publish()` over `ioredis` pub/sub, no new
+  dependency (over `@socket.io/redis-adapter` 8.3.0, last released 2024-03 and unchecked on
+  ioredis 6, and the pre-1.0 streams adapter); S2a `SOCKET_FANOUT=local|redis`, production
+  `redis`, refusing to start without `REDIS_URL`; S3a the local emit first, the cross-copy send
+  dropped and logged at most once a minute when Redis fails; S4a the polling routing recorded
+  in deployment plan §12.3 and decided with the second copy's deploy. The adapter stays in
+  memory, so the per-minute socket re-check stays per process. Built and proven the same day.
+- 2026-12-09 — the owner deferred the new `unzipper` advisory (GHSA-2756-j7rr-9464, high, Zip
+  Slip in `Extract`; fixed in 0.12.4, outside exceljs 4.4.0's `^0.10.11`): exceljs calls only
+  `unzip.Parse` (its streaming reader), and our code calls neither (`xlsx.load` uses JSZip;
+  reports only write).

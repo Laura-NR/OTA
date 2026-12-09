@@ -840,7 +840,13 @@ In order of likely need:
    a dump.
 3. **More than one API instance** needs, first:
    - a shared rate-limit store (F7; built 2026-12-02, `docs/rate-limit-store-plan.md`);
-   - the Socket.IO Redis adapter (a new dependency);
+   - live desk updates across copies (built 2026-12-09 without a new dependency,
+     `docs/socket-fanout-plan.md`; `SOCKET_FANOUT=redis`);
+   - the desk's socket polling routed to one copy (S4 of that plan): Caddy's
+     `reverse_proxy /socket.io/* api:3001` can send one connection's polling requests to
+     different copies, which Socket.IO refuses ("Session ID unknown"). Sticky routing
+     (`lb_policy cookie`) keeps the polling fallback; a WebSocket-only desk client drops it.
+     Decided with the second copy's deploy;
    - PDFs on S3 (B12; built 2026-11-30);
    - a check that every BullMQ scheduler is safe with several workers (`upsertJobScheduler` is
      idempotent; the workers share the queue).
