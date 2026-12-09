@@ -3,7 +3,11 @@ import { describe, expect, it, vi } from 'vitest';
 import type { AuthService } from '../src/auth/auth.service';
 import { EscalationGateway } from '../src/escalation/escalation.gateway';
 import type { EscalationEvent } from '../src/escalation/escalation.publisher';
+import { LocalSocketFanout } from '../src/realtime/socket-fanout';
 import { fakeSessionPolicy } from './fixtures/session-policy';
+import { RecordingSocketFanout, recordingServer } from './fixtures/socket-fanout';
+
+const local = new LocalSocketFanout();
 
 function makeSocket() {
   return {
@@ -41,7 +45,7 @@ describe('EscalationGateway', () => {
     } as unknown as AuthService;
     const socket = makeSocket();
 
-    await new EscalationGateway(auth, fakeSessionPolicy()).handleConnection(
+    await new EscalationGateway(auth, fakeSessionPolicy(), local).handleConnection(
       socket as never,
     );
 
@@ -53,7 +57,7 @@ describe('EscalationGateway', () => {
     const auth = { getSession: vi.fn(async () => null) } as unknown as AuthService;
     const socket = makeSocket();
 
-    await new EscalationGateway(auth, fakeSessionPolicy()).handleConnection(
+    await new EscalationGateway(auth, fakeSessionPolicy(), local).handleConnection(
       socket as never,
     );
 
@@ -67,7 +71,7 @@ describe('EscalationGateway', () => {
     } as unknown as AuthService;
     const socket = makeSocket();
 
-    await new EscalationGateway(auth, fakeSessionPolicy()).handleConnection(
+    await new EscalationGateway(auth, fakeSessionPolicy(), local).handleConnection(
       socket as never,
     );
 
@@ -88,7 +92,7 @@ describe('EscalationGateway', () => {
     ]) {
       const auth = { getSession: vi.fn(async () => session) } as unknown as AuthService;
       const socket = makeSocket();
-      await new EscalationGateway(auth, fakeSessionPolicy()).handleConnection(
+      await new EscalationGateway(auth, fakeSessionPolicy(), local).handleConnection(
         socket as never,
       );
       expect(socket.disconnect).toHaveBeenCalledWith(true);
@@ -102,6 +106,7 @@ describe('EscalationGateway', () => {
     await new EscalationGateway(
       { getSession: vi.fn(async () => sessionWithRole('OPERATIONS_ADMIN')) } as never,
       policy,
+      local,
     ).handleConnection(fromLink as never);
     expect(fromLink.disconnect).toHaveBeenCalledWith(true);
 
@@ -113,6 +118,7 @@ describe('EscalationGateway', () => {
         ),
       } as never,
       policy,
+      local,
     ).handleConnection(fromPasskey as never);
     expect(fromPasskey.join).toHaveBeenCalledWith('ops');
   });
@@ -120,7 +126,7 @@ describe('EscalationGateway', () => {
   it('broadcasts events to the ops room', () => {
     const emit = vi.fn();
     const to = vi.fn(() => ({ emit }));
-    const gateway = new EscalationGateway({} as AuthService, fakeSessionPolicy());
+    const gateway = new EscalationGateway({} as AuthService, fakeSessionPolicy(), local);
     gateway.server = { to } as never;
 
     const event: EscalationEvent = {
@@ -137,5 +143,50 @@ describe('EscalationGateway', () => {
 
     expect(to).toHaveBeenCalledWith('ops');
     expect(emit).toHaveBeenCalledWith('escalation', event);
+  });
+
+  it('hands every event it emits to the other API processes (socket fan-out S1c)', () => {
+    const fanout = new RecordingSocketFanout();
+    const gateway = new EscalationGateway({} as AuthService, fakeSessionPolicy(), fanout);
+    const { server, emits } = recordingServer();
+    gateway.server = server as never;
+
+    const message = {
+      type: 'worker.message' as const,
+      supplierId: 'sup-1',
+      messageId: 'm-1',
+      sender: 'WORKER' as const,
+      serviceItemId: null,
+      occurredAt: new Date().toISOString(),
+    };
+    gateway.publish(message);
+
+    expect(emits).toEqual([{ room: 'ops', event: 'worker-message', data: message }]);
+    expect(fanout.sent).toEqual([
+      { namespace: 'ops', emit: { room: 'ops', event: 'worker-message', data: message } },
+    ]);
+  });
+
+  it("emits another process's ops events to its own desks, and nothing else", () => {
+    const fanout = new RecordingSocketFanout();
+    const gateway = new EscalationGateway({} as AuthService, fakeSessionPolicy(), fanout);
+    const { server, emits } = recordingServer();
+    gateway.server = server as never;
+    gateway.afterInit();
+    try {
+      fanout.arrive('ops', { room: 'ops', event: 'escalation', data: { type: 'x' } });
+      fanout.arrive('ops', { room: 'ops', event: 'worker-message', data: { type: 'y' } });
+      fanout.arrive('ops', { room: 'ops', event: 'disconnect', data: null });
+      fanout.arrive('ops', { room: 'reservation:r-1', event: 'escalation', data: null });
+
+      expect(emits).toEqual([
+        { room: 'ops', event: 'escalation', data: { type: 'x' } },
+        { room: 'ops', event: 'worker-message', data: { type: 'y' } },
+      ]);
+      // A remote event is never sent on again: only the process that raised it sends.
+      expect(fanout.sent).toEqual([]);
+    } finally {
+      gateway.onModuleDestroy();
+    }
   });
 });

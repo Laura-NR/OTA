@@ -1,4 +1,4 @@
-import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
 import {
   OnGatewayConnection,
   WebSocketGateway,
@@ -13,6 +13,8 @@ import { AuthService } from '../auth/auth.service';
 import { SessionPolicy, sessionMayConnect } from '../auth/session-policy';
 import { startSocketRecheck } from '../auth/socket-recheck';
 import { SOCKET_ORIGIN_OPTIONS } from '../common/trusted-origins';
+import { SOCKET_FANOUT } from '../realtime/realtime.tokens';
+import type { SocketEmit, SocketFanout } from '../realtime/socket-fanout';
 import type {
   DeskAlertEvent,
   EmergencyEvent,
@@ -22,6 +24,7 @@ import type {
 } from './escalation.publisher';
 
 const OPS_ROOM = 'ops';
+const OPS_EVENTS: readonly string[] = ['escalation', 'worker-message'];
 const OPS_ROLES: readonly string[] = [
   UserRole.OperationsAdmin,
   UserRole.AdministrativeSupport,
@@ -37,6 +40,8 @@ const OPS_ROLES: readonly string[] = [
  * minute. Events mirror dispatch activity so
  * the dashboard can raise amber/red cues and offer click-to-call, and the desk's
  * acknowledgements and mutes so every open desk stops or resumes its cue.
+ * Each event also goes to the other API processes' desks through the
+ * `SocketFanout` (`docs/socket-fanout-plan.md`).
  */
 @WebSocketGateway({ namespace: 'ops', ...SOCKET_ORIGIN_OPTIONS })
 export class EscalationGateway
@@ -51,9 +56,11 @@ export class EscalationGateway
   constructor(
     private readonly auth: AuthService,
     private readonly policy: SessionPolicy,
+    @Inject(SOCKET_FANOUT) private readonly fanout: SocketFanout,
   ) {}
 
   afterInit(): void {
+    this.fanout.onRemote('ops', (emit) => this.emitRemote(emit));
     this.stopRecheck = startSocketRecheck(
       this.server,
       this.auth,
@@ -91,8 +98,16 @@ export class EscalationGateway
   ): void {
     // A worker's message is not an alert: the alert strip re-reads on every
     // `escalation` event, so messages go out under their own name.
-    this.server
-      ?.to(OPS_ROOM)
-      .emit(event.type === 'worker.message' ? 'worker-message' : 'escalation', event);
+    const name = event.type === 'worker.message' ? 'worker-message' : 'escalation';
+    this.server?.to(OPS_ROOM).emit(name, event);
+    this.fanout.send('ops', { room: OPS_ROOM, event: name, data: event });
+  }
+
+  /** Another process's event, for this process's desks; only this gateway's own kinds. */
+  private emitRemote({ room, event, data }: SocketEmit): void {
+    if (room !== OPS_ROOM || !OPS_EVENTS.includes(event)) {
+      return;
+    }
+    this.server?.to(room).emit(event, data);
   }
 }

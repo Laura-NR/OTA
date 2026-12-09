@@ -10,7 +10,9 @@ export const SOCKET_RECHECK_MS = 60 * 1000;
 
 /**
  * Drop every socket whose session the guard would now refuse: idle-locked,
- * deactivated or past the staff limit since it connected.
+ * deactivated or past the staff limit since it connected. The adapter stays in
+ * memory (`docs/socket-fanout-plan.md` S1c), so each API process re-checks only
+ * its own sockets.
  */
 export async function dropRefusedSockets(
   server: Pick<Server, 'fetchSockets'>,

@@ -28,6 +28,7 @@
         "S3_ACCESS_KEY_ID",
         "S3_SECRET_ACCESS_KEY",
         "SITE_NOINDEX",
+        "SOCKET_FANOUT",
         "STAFF_PASSKEYS_OVERRIDE",
         "TELEMETRY_SINK",
         "TELEMETRY_SINK_FILE",

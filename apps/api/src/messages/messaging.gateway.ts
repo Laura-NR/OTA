@@ -1,4 +1,4 @@
-import { Logger, type OnModuleDestroy } from '@nestjs/common';
+import { Inject, Logger, type OnModuleDestroy } from '@nestjs/common';
 import {
   OnGatewayConnection,
   WebSocketGateway,
@@ -14,6 +14,8 @@ import { SessionPolicy, sessionMayConnect } from '../auth/session-policy';
 import { startSocketRecheck } from '../auth/socket-recheck';
 import { SOCKET_ORIGIN_OPTIONS } from '../common/trusted-origins';
 import { PrismaService } from '../prisma/prisma.service';
+import { SOCKET_FANOUT } from '../realtime/realtime.tokens';
+import type { SocketEmit, SocketFanout } from '../realtime/socket-fanout';
 import type { MessageEvent, MessagePublisher } from './message.publisher';
 
 const OPS_ROLES: readonly string[] = [
@@ -22,8 +24,11 @@ const OPS_ROLES: readonly string[] = [
   UserRole.SuperAdmin,
 ];
 
+const ROOM_PREFIX = 'reservation:';
+const MESSAGE_EVENT = 'message';
+
 function reservationRoom(reservationId: string): string {
-  return `reservation:${reservationId}`;
+  return `${ROOM_PREFIX}${reservationId}`;
 }
 
 /**
@@ -32,7 +37,9 @@ function reservationRoom(reservationId: string): string {
  * only the reservation's owner or an operations role may join, with a session
  * the guard would accept (`SessionPolicy`, passkey rule included); a socket whose session is
  * refused later (idle lock, deactivation) is dropped within a minute. If nobody is connected, the message is
- * still delivered by email (see MessagesService).
+ * still delivered by email (see MessagesService). Each message also goes to the
+ * other API processes' sockets through the `SocketFanout`
+ * (`docs/socket-fanout-plan.md`).
  */
 @WebSocketGateway({
   namespace: 'conversations',
@@ -51,9 +58,11 @@ export class MessagingGateway
     private readonly auth: AuthService,
     private readonly prisma: PrismaService,
     private readonly policy: SessionPolicy,
+    @Inject(SOCKET_FANOUT) private readonly fanout: SocketFanout,
   ) {}
 
   afterInit(): void {
+    this.fanout.onRemote('conversations', (emit) => this.emitRemote(emit));
     this.stopRecheck = startSocketRecheck(
       this.server,
       this.auth,
@@ -97,6 +106,16 @@ export class MessagingGateway
   }
 
   publish(event: MessageEvent): void {
-    this.server?.to(reservationRoom(event.reservationId)).emit('message', event);
+    const room = reservationRoom(event.reservationId);
+    this.server?.to(room).emit(MESSAGE_EVENT, event);
+    this.fanout.send('conversations', { room, event: MESSAGE_EVENT, data: event });
+  }
+
+  /** Another process's message, for this process's sockets; only this gateway's own kind. */
+  private emitRemote({ room, event, data }: SocketEmit): void {
+    if (!room.startsWith(ROOM_PREFIX) || event !== MESSAGE_EVENT) {
+      return;
+    }
+    this.server?.to(room).emit(event, data);
   }
 }
