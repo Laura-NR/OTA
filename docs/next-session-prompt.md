@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-06, after the readiness Redis timeout was built on `vereda`. Paste the
+Prepared 2026-12-09, with the Socket.IO adapter plan to write on `vereda`. Paste the
 block below to start the next session. It holds only what starts a session; the state of the
 work is in `docs/production-readiness.md` and the branch's handoff, so do not copy their content
 here.
@@ -21,9 +21,10 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-06) deferred a new glob advisory and built the owner's pick, a 1 s
-command timeout on the readiness Redis ping (no migration). Nothing is in progress: ask the owner to pick the next item (docs/production-readiness.md §4, §5; the
-handoff's Next lists candidates).
+Last sessions (2026-12-06/09) built a 1 s command timeout on the readiness Redis ping. In
+progress: the owner picked the Socket.IO Redis adapter (a new dependency). Write its plan doc
+from the findings in the handoff's Next, item 0, and ask the owner to approve it; build nothing
+before approval.
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

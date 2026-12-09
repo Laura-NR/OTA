@@ -270,7 +270,37 @@ All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) a
 
 ## Next
 
-1. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
+0. **In progress (2026-12-09): the owner picked the Socket.IO Redis adapter.** It names a new
+   dependency, so write `docs/socket-fanout-plan.md` (the shape of
+   `docs/rate-limit-store-plan.md`: Today, decisions with options and a recommendation, build,
+   proof) and get it approved before any build. Nothing is written yet. Findings so far:
+   - All server emits go through two methods: `EscalationGateway.publish` (`/ops`, room `ops`,
+     events `escalation`/`worker-message`) and `MessagingGateway.publish` (`/conversations`,
+     room `reservation:<id>`, event `message`), behind `ESCALATION_PUBLISHER`/`MESSAGE_PUBLISHER`.
+     Only the desk connects (`apps/backoffice/src/lib/socket.ts`, default transports: polling
+     then WebSocket); the storefront and worker app open no socket.
+   - `dropRefusedSockets` (`apps/api/src/auth/socket-recheck.ts`) calls `server.fetchSockets()`;
+     under a Redis adapter that lists every copy's sockets, so it must become
+     `server.local.fetchSockets()` (or each copy re-checks the whole cluster every minute).
+   - The messages email fallback always sends (`MessagesService`), so it does not depend on
+     who is connected.
+   - Options for the decision: (a) `@socket.io/redis-adapter` 8.3.0 (last published
+     2024-03-13, pins `debug ~4.3.1`, peer `socket.io-adapter ^2.5.4`; ioredis 6 support not
+     checked); (b) `@socket.io/redis-streams-adapter` 0.3.1 (2026-03, pre-1.0); (c) no
+     dependency: a relay in the two `publish()` methods over `ioredis` pub/sub (emit locally
+     at once, publish with the copy's id, each copy emits what others published; Redis down
+     loses only cross-copy delivery, like the rate-limit fallback). The agent leaned to (c):
+     no supply-chain risk, a two-method surface, `ioredis` already direct. Setting in the
+     F7 style (`local` default, `redis` in `compose.prod.yml`, refuse to start without
+     `REDIS_URL`).
+   - A separate decision for the plan: with two copies behind Caddy's `reverse_proxy
+     /socket.io/* api:3001` (`deploy/caddy/Caddyfile`), polling requests can reach different
+     copies ("Session ID unknown") whatever the adapter: sticky routing or a WebSocket-only
+     desk client. Likely recorded as a prerequisite in `docs/deployment-plan.md` §12.3 and
+     decided with the second copy's deploy.
+   - Proof to plan: unit tests with fakes, a live test with two relays on the dev Redis, and
+     two real APIs (3001 and 3011) with a desk socket on one and the event raised on the other.
+1. Otherwise the owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: the Socket.IO Redis adapter (a new dependency, the next piece for a second API instance); whether
    Cookie settings should also list the compare selection, the shell cache and the offline kit
    (State); MINTUR's own definitions once counsel or the agency answers; a warm-up GET per path
