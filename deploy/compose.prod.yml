@@ -132,6 +132,8 @@ services:
       DOCUMENT_STORAGE: s3
       # Rate limits counted in Redis, shared by every API copy (docs/rate-limit-store-plan.md).
       RATE_LIMIT_STORE: redis
+      # Live desk updates reach every API copy's sockets (docs/socket-fanout-plan.md).
+      SOCKET_FANOUT: redis
       # The worker app's releases, copied from the APK machine (runbook "Releasing the worker app").
       WORKER_APP_DIR: /srv/worker-app
       # Scheduled jobs run on Cuban time (D19); timestamps stay UTC in the database.
