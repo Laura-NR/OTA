@@ -1,4 +1,4 @@
-# Handoff — vereda — updated 2026-12-06
+# Handoff — vereda — updated 2026-12-09
 
 ## Goal
 
@@ -103,6 +103,11 @@ All on 2026-12-06 unless dated. The rate-limit store's own proofs (2026-12-02) a
   order, so after a dropped `PING` every later `PONG` goes to an older, timed-out command and
   the client looks down forever. Model `docker pause` by holding the bytes and answering them
   in order on resume (`FakeRedis` in `apps/api/test/redis-health.test.ts`).
+- **The restarted dev stack dies with the agent's session** (2026-12-09): a `nohup pnpm dev &`
+  from the agent's shell was gone by the next session. Start it with `setsid nohup pnpm dev
+  … < /dev/null &`. After a reboot the dev containers stay stopped (2026-12-07): the API then
+  exits on `ECONNREFUSED 6379` while the web apps answer, so run `docker compose up -d` first
+  and check `/health/ready`, not only the ports.
 - **`node --watch` restarts the dev API on a source edit** (2026-12-06): editing
   `apps/api/src` while the owner's stack ran gave port 3001 a new PID mid-shutdown; check
   `ps` for the turbo parent, not only `ss`, before calling the stack stopped.
