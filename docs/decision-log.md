@@ -985,3 +985,13 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   inbox) failed the same axe rule, so all four were fixed. Each thread is one named Tab stop
   (ADR 0006 amendment 2026-12-11); attributes on the existing elements over a new shared
   component, since only four boxes need them.
+- 2026-12-11 — the owner's pick: check the scheduled jobs and the dispatch timeouts with two
+  API copies. Four faults were reproduced and fixed, two of which also hit a single copy:
+  a worker ran before its handler was registered and dropped due jobs (an offer timeout due
+  during a restart was lost); a slow scan could overlap the next one on the other copy; two
+  offers of one booking timing out together flagged it twice; a timeout and a supplier's answer
+  could overwrite each other, and cancelling a timer already running failed the request after
+  the answer was saved. Workers now start when the handler is registered; scans use BullMQ's
+  global concurrency of 1 rather than a database lock; each offer has its own timer, keyed by
+  its deadline; the writes claim the row they read, as `JobsService` does. No migration,
+  dependency or route change.

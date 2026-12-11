@@ -848,8 +848,9 @@ In order of likely need:
      (`lb_policy cookie`) keeps the polling fallback; a WebSocket-only desk client drops it.
      Decided with the second copy's deploy;
    - PDFs on S3 (B12; built 2026-11-30);
-   - a check that every BullMQ scheduler is safe with several workers (`upsertJobScheduler` is
-     idempotent; the workers share the queue).
+   - a check that every BullMQ scheduler is safe with several workers (done 2026-12-11: one
+     scan at a time across copies, and an offer's timeout handled once; proven with two real
+     API processes).
 
    The operating-settings cache already converges within 60 s.
 4. **A CDN** for images (D21b).

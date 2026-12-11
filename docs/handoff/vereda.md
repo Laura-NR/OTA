@@ -2,13 +2,21 @@
 
 ## Goal
 
-The owner's pick: long message threads scroll by keyboard (WCAG 2.1.1), the gap flagged on
-2026-12-09. No migration, dependency, route or DTO change.
+The owner's pick: check that the scheduled jobs and the dispatch timeouts run once, not twice,
+with two API copies, and fix what does not. No migration, dependency, route or DTO change.
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the 2026-12-06/09
-  commits plus this session's `32cb1c9` (fix and e2e) and docs. `origin/vereda` is `f0f794e`.
+  and 2026-12-11 commits, this session's included. `origin/vereda` is `f0f794e`.
+- **Scheduled jobs as built:** every BullMQ worker is created with `autorun: false` and started
+  by `startWorker` (`apps/api/src/common/redis.ts`) once its handler is registered. The five
+  scan schedulers (`bullmq-*.scheduler.ts`) set their queue's global concurrency to 1. A
+  dispatch timer is one job per offer, `<serviceItemId>-<deadline ms>`, carrying the deadline;
+  `cancelTimeout` uses `queue.remove`, which does not throw on a running job. In
+  `dispatch.service.ts`, `handleTimeout`, `claimOffer` (accept, decline) and `flagReservation`
+  write with a guarded `updateMany` and stop when the row has moved on. Two copies now lack
+  only the desk's polling routing (S4).
 - **Message threads as built:** all four scrolling threads are one named Tab stop before the
   reply field. `apps/storefront/src/components/message-thread.tsx` and the desk's
   `message-thread.tsx`: `role="region"`, named by the new `conversation` key
@@ -27,7 +35,7 @@ The owner's pick: long message threads scroll by keyboard (WCAG 2.1.1), the gap 
   stays in memory, so `dropRefusedSockets` is still per process. `compose.prod.yml` sets
   `redis`; `turbo.json` passes it through; dev and e2e stay `local`.
 - **Not built (S4a):** a second copy also needs the desk's polling routed to one copy (sticky
-  routing or WebSocket-only), recorded in deployment plan §12.3; plus the BullMQ check.
+  routing or WebSocket-only), recorded in deployment plan §12.3.
 - **Advisories:** `pnpm audit --prod` shows the same 7 as 2026-12-09, all deferred (decision log).
 - **Rate-limit store (2026-12-02)** and **readiness timeout (2026-12-06)** as built: see
   `docs/rate-limit-store-plan.md`, `apps/api/src/health/redis-health.ts` and the decision log.
@@ -44,23 +52,30 @@ All on 2026-12-11.
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
   stopped with `kill -INT` on turbo, ports 3000–3003 free.
 - `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7 as 2026-12-09.
-- `e2e/message-threads.spec.ts` (4 tests) failed 4/4 before the fix (two on the missing named
-  region, two on axe's `scrollable-region-focusable`) and passes 4/4 after it, also in the full
-  run below.
-- Browser at 390, 1024 and 1280, all four threads: 2 px ring with a 2 px offset, not clipped, no
-  sideways page overflow (throwaway probe spec, deleted).
+- Before the fix, two real API processes lost the offer timeouts that came due during a restart:
+  timers gone, offers still OFFERED, booking not flagged. After it, 3 of 3 runs: 2 timeout audit
+  rows, 1 flag and 1 window-reminder email per run (throwaway rig, its rows deleted).
+- `test/scheduler-copies.integration.test.ts` (14) and `test/dispatch-copies.integration.test.ts`
+  (4): 18/18, three runs in a row.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (api 656 + 80 live skipped, auth 40, domain 724), `… build` 19/19.
+  31/31 (api 658 + 98 live skipped), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 22 files, 80/80.
-- `pnpm e2e` (seven projects, 1.7 h): 228 passed, 3 skipped, 2 failed. Both are
-  `responsive.spec.ts` customer pages hitting the 240 s test timeout late in the run (ds07-1024
-  with larger text, in `page.evaluate`; ds07-1440, in a `page.goto`), not a layout assertion.
-  The known late-run flake (swap in use, the storefront dev server had restarted). Both tests at
-  both widths on a fresh stack afterwards: 4 passed.
+  test/*.integration.test.ts` from apps/api: 24 files, 98/98.
+- `pnpm e2e` (seven projects, 1.8 h): 227 passed, 3 skipped, 3 failed:
+  `storefront-keep-building.spec.ts:75`, `storefront.spec.ts:6` and `responsive.spec.ts:142` at
+  ds07-1440. All three waited on a storefront navigation (the traces show the click's request
+  sent, answered after 14.3 s in one and not within 15 s in the other); 7.8 GB of swap in use.
+  The known late-run flake. The three spec files on a fresh stack afterwards (default and
+  ds07-1440): 12 passed.
 
 ## Assumptions & unknowns
 
+- **Not guarded, recorded in known limitations:** a forced scan (`POST`) beside a scheduled one,
+  and a copy cut off from Redis for over 30 s in the middle of a scan, can send an email twice;
+  a daily scan due while every copy is down is skipped (runbook "Scheduled jobs").
+- `advanceIfFullyAccepted` still writes without a guard: two suppliers accepting a booking's
+  last two items at the same instant can record the move to ASSEMBLY_AND_ESCALATION twice
+  (read, not reproduced; a request race, not a scheduled job, so left alone).
 - **The fan-out with two copies behind Caddy is untested**: the proof connected the socket
   straight to one API. Polling across copies (S4) is undecided, so no two-copy deploy yet.
 - Events published while a copy's subscriber is reconnecting are lost to that copy (S3a, by
@@ -103,6 +118,13 @@ All on 2026-12-11.
 
 ## Traps
 
+- **A BullMQ worker that starts in its constructor eats jobs** (2026-12-11): Nest registers the
+  handler later, in `onModuleInit`, and the old `if (this.handler)` guard completed the job
+  without running it, so nothing was logged. Keep `autorun: false` plus `startWorker`.
+- **`job.remove()` throws when a worker holds the job; `queue.remove(id)` returns 0** instead
+  (2026-12-11). A re-used job id is also ignored while the old job is still running.
+- **A one-slot queue waits out a dead copy**: BullMQ needs two 30 s passes to free an abandoned
+  job, so the crash test takes 30–60 s; a shorter wait looks like a stuck queue.
 - **`pkill -f <pattern>` kills the agent's own shell** when the pattern also appears in that
   command line (2026-12-09: `pkill -f "PORT=30"` in a line that started `PORT=30…` APIs
   ended the call with exit 144). Kill by the PID from `ss -ltnp`.
@@ -149,7 +171,7 @@ All on 2026-12-11.
 - **A `node` probe in the API container resolves from its own folder**: copy it to `/tmp` and
   load modules with `require('module').createRequire('/app/apps/api/package.json')` and
   absolute `dist` paths (`/app` is not writable by `node`).
-- **The live tests are 21 files now** (`test/rate-limit.integration.test.ts`, 2026-12-02, needs
+- **The live tests are 24 files now** (`test/rate-limit.integration.test.ts`, 2026-12-02, needs
   `REDIS_URL`; `test/document-storage.integration.test.ts` defaults to the dev MinIO
   (`docker-compose.yml` credentials) unless `S3_*` name another); both need
   `docker compose up -d`.
@@ -296,8 +318,7 @@ All on 2026-12-11.
 
 0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
-   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy; the BullMQ
-   schedulers with several workers); whether Cookie settings should also list the compare
+   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); whether Cookie settings should also list the compare
    selection, the shell cache and the offline kit (State); MINTUR's own definitions once
    counsel or the agency answers; a warm-up GET per path in
    `storefront-shared-layout.spec.ts`:57 (Traps).
@@ -306,6 +327,13 @@ All on 2026-12-11.
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-11: BullMQ workers are built with autorun: false and started by startWorker
+     (apps/api/src/common/redis.ts) once their handler is registered; one that runs earlier
+     takes due jobs and drops them. Scan queues have a global concurrency of 1 across API
+     copies. A dispatch timer is one job per offer, keyed by its deadline, and cancelling is
+     best effort: handleTimeout, accept and decline claim the offer with a guarded updateMany,
+     so a new write to an offered service item must do the same. Live proofs:
+     scheduler-copies and dispatch-copies .integration.test.ts.>`
    - `<2026-12-11: a scrolling box with no controls inside is a named Tab stop: Table takes
      scrollRegionLabel, any other box takes tabIndex={0}, aria-label and a role (region, or
      role="list" on a list). Chromium focuses one by itself, so only axe's
@@ -521,3 +549,8 @@ All on 2026-12-11.
 - 2026-12-11 — the owner chose the keyboard scrolling. The same box failed the same rule on the
   desk, so all four threads were fixed (said in the question the owner answered). Attributes in
   place rather than a shared component; `role="region"` only where the box was not already a list.
+- 2026-12-11 — the job schedulers' check: every fault reproduced on the old code first (live
+  tests, then two real API processes from the previous build). Fixed in place in the five scan
+  schedulers rather than merging them into one class. The accept/decline guard was added
+  because the timeout's guard alone still let an answer overwrite it. Global concurrency over
+  a Postgres lock: the overlap comes only from the queue, and BullMQ frees a dead copy's slot.

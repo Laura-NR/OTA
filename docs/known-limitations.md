@@ -407,6 +407,12 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   fork changes them in Settings. The storefront asks the API on every request; if the API is
   down it shows the manifest's flags, while the API (the only enforcement) is down anyway.
   Destinations' lede is tenant content and still says "The map shows…" with the map off.
+- **Scheduled jobs (2026-12-11):** a daily scan whose hour passes while every API copy is down
+  is skipped until its next time (BullMQ's scheduler replaces an overdue cron run on startup;
+  runbook "Scheduled jobs"). A scan forced with its `POST` route does not wait for a scheduled
+  one, so both at the same moment could send an email twice; so could a copy cut off from Redis
+  for over 30 seconds in the middle of a scan, whose job another copy then takes over. The
+  weekly digest keeps no sent record, so a copy that dies right after sending it sends it again.
 - **For the owner:** the items under Next; the storefront's sample "Cuba right now" banner says
   every stay has backup power; `staff.allowedEmailDomains` should become the agency's domain.
 

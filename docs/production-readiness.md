@@ -27,7 +27,10 @@
   2026-12-06 the API's readiness check answers "not ready" within about a second when Redis
   stops answering, instead of hanging. Since 2026-12-11 long message threads (the traveler's
   trip page, the desk's booking and supplier messages, the Ops Lite inbox) scroll by keyboard;
-  not yet tried in Safari or with a screen reader.
+  not yet tried in Safari or with a screen reader. The same day, an offer's timeout that falls
+  due while the API restarts is no longer lost (before, the booking was never flagged), and a
+  supplier's answer sent at the moment the timer fires is either recorded or refused, never
+  half of each.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -200,7 +203,8 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
   `docs/rate-limit-store-plan.md`; live desk updates reach every copy since 2026-12-09,
   `docs/socket-fanout-plan.md`, with no new dependency; still needed: routing the desk's
   socket polling to one copy (sticky routing or WebSocket only, decided with the second
-  copy's deploy) and a check of the BullMQ schedulers with several workers).
+  copy's deploy). The scheduled jobs and the dispatch timeouts are safe with several copies
+  since 2026-12-11.
 
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
 grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront

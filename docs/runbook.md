@@ -58,6 +58,19 @@ these stop; synchronous API traffic continues but readiness fails.
 | `fx-rates` | daily 16:30 Europe/Madrid | store the day's display-currency reference rates from `FX_RATE_PROVIDER` (see Display currencies) |
 | `dispatch` | on dispatch | delayed job that fires the offer timeout (2h standard / 30min under 48h) |
 
+With several API copies each job still runs once: the copies share the queues, and a scan
+never starts while another copy is on the last one. If the API dies in the middle of a scan,
+another copy (or the restarted one) takes it over within about a minute and skips the emails
+already sent.
+
+After downtime:
+
+- An offer timeout that fell due while the API was down fires as soon as it is back.
+- A daily or weekly job whose hour passed while **every** copy was down is skipped until its
+  next time. Avoid deploys from 05:00 to 08:15 on the server's clock. If a daily scan was
+  missed, run it the same day with its `POST` route above (retention: `POST /retention/scan`);
+  the balance reminders and the 7-day reconfirmation only look at that day.
+
 Inspect/drain from the Redis CLI:
 
 ```sh
