@@ -1,15 +1,20 @@
-# Handoff — vereda — updated 2026-12-09
+# Handoff — vereda — updated 2026-12-11
 
 ## Goal
 
-The owner's pick: live desk updates across API copies (deployment plan §12.3). Planned in
-`docs/socket-fanout-plan.md`, approved 2026-12-09 as recommended (S1c–S4a) and built with no
-new dependency. No migration, route, DTO or screen change.
+The owner's pick: long message threads scroll by keyboard (WCAG 2.1.1), the gap flagged on
+2026-12-09. No migration, dependency, route or DTO change.
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the 2026-12-06/09
-  commits plus this session's plan, fan-out, deploy and docs. `origin/vereda` is `f0f794e`.
+  commits plus this session's `32cb1c9` (fix and e2e) and docs. `origin/vereda` is `f0f794e`.
+- **Message threads as built:** all four scrolling threads are one named Tab stop before the
+  reply field. `apps/storefront/src/components/message-thread.tsx` and the desk's
+  `message-thread.tsx`: `role="region"`, named by the new `conversation` key
+  (`account.messages`, `backoffice.messageThread`, en/es/fr). `worker-thread.tsx` and
+  `ops-lite/lite-inbox.tsx`: the `<ol>` itself, still a list named "Messages", with an explicit
+  `role="list"` and `rounded-md` for the ring. Words in the ADR 0006 amendment 2026-12-11.
 - **Socket fan-out as built:** `SOCKET_FANOUT` (`local` default, `redis`) decided in
   `apps/api/src/realtime/socket-fanout.ts` (`socketFanoutSettingFromEnv`; `redis` throws
   without `REDIS_URL`, any other value throws). `RedisSocketFanout` publishes
@@ -23,8 +28,7 @@ new dependency. No migration, route, DTO or screen change.
   `redis`; `turbo.json` passes it through; dev and e2e stay `local`.
 - **Not built (S4a):** a second copy also needs the desk's polling routed to one copy (sticky
   routing or WebSocket-only), recorded in deployment plan §12.3; plus the BullMQ check.
-- **Advisories:** `pnpm audit --prod` shows 7: the 6 deferred plus `unzipper`
-  GHSA-2756-j7rr-9464, deferred by the owner 2026-12-09 (decision log).
+- **Advisories:** `pnpm audit --prod` shows the same 7 as 2026-12-09, all deferred (decision log).
 - **Rate-limit store (2026-12-02)** and **readiness timeout (2026-12-06)** as built: see
   `docs/rate-limit-store-plan.md`, `apps/api/src/health/redis-health.ts` and the decision log.
 - **Deps:** engine.io 6.6.13, socket.io-adapter 2.5.9, ws 8.23.1 / 7.5.14, cross-spawn 7.1.2,
@@ -35,36 +39,25 @@ new dependency. No migration, route, DTO or screen change.
 
 ## Verified
 
-All on 2026-12-09 unless dated.
+All on 2026-12-11.
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
   stopped with `kill -INT` on turbo, ports 3000–3003 free.
-- `pnpm audit --prod`: 7 entries; new is unzipper GHSA-2756-j7rr-9464 (`pnpm why -r
-  unzipper` → exceljs 4.4.0 only; exceljs `lib/` calls only `unzip.Parse`; the flaw is
-  `lib/extract.js`'s prefix check).
-- Unit: `apps/api/test/socket-fanout.test.ts` (10) and the gateway tests (+3); api suite 656
-  passed, 80 live skipped.
-- Live: `socket-fanout.integration.test.ts` (2) passed 3 runs in a row: three fanouts deliver
-  once to each other and never back; delivery resumes after `CLIENT KILL` of the subscriber.
-- Two real APIs (`PORT=3011`/`3021 SOCKET_FANOUT=redis REDIS_URL=… node -r
-  @swc-node/register src/main.ts`), a `socket.io-client` desk signed in by magic link
-  (scratchpad script, not kept): mute/unmute through 3011 reached `/ops` on 3021, and a
-  message posted through 3011 reached `/conversations` on 3021. With `local`, 3021 got
-  nothing (the reason). With `docker pause ota-redis`, the writes still answered 200, 3011's
-  own socket got both events, 3021 none, and one warning was logged; after the unpause, 3021
-  got everything again. SIGTERM: both exited in under 4 s. `SOCKET_FANOUT=Redis` and
-  `SOCKET_FANOUT=redis REDIS_URL=` each exit 1 with their message.
+- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7 as 2026-12-09.
+- `e2e/message-threads.spec.ts` (4 tests) failed 4/4 before the fix (two on the missing named
+  region, two on axe's `scrollable-region-focusable`) and passes 4/4 after it, also in the full
+  run below.
+- Browser at 390, 1024 and 1280, all four threads: 2 px ring with a 2 px offset, not clipped, no
+  sideways page overflow (throwaway probe spec, deleted).
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
   31/31 (api 656 + 80 live skipped, auth 40, domain 724), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
   test/*.integration.test.ts` from apps/api: 22 files, 80/80.
-- `pnpm e2e` (seven projects, 1.7 h): 224 passed, 3 skipped, 2 failed. (1) axe on DEMO0001's
-  trip page: `scrollable-region-focusable` on the message thread's `.max-h-80`. Cause: the
-  proof's four "fan-out proof" messages overflowed the box; deleted from the dev DB (`DELETE
-  4`). (2) `responsive.spec.ts` customer pages at ds07-1440, a `page.goto` timeout (the known
-  late-run flake). Both alone afterwards: 3 passed.
-- No screen changed, so no 390/1024/1280 check; no design resolution for ADR 0006 or the
-  design-v1.1 Progress table.
+- `pnpm e2e` (seven projects, 1.7 h): 228 passed, 3 skipped, 2 failed. Both are
+  `responsive.spec.ts` customer pages hitting the 240 s test timeout late in the run (ds07-1024
+  with larger text, in `page.evaluate`; ds07-1440, in a `page.goto`), not a layout assertion.
+  The known late-run flake (swap in use, the storefront dev server had restarted). Both tests at
+  both widths on a fresh stack afterwards: 4 passed.
 
 ## Assumptions & unknowns
 
@@ -76,12 +69,9 @@ All on 2026-12-09 unless dated.
   kinds to desks (the same trust as BullMQ job data); the gateways refuse other rooms/events.
 - The proof left mute/unmute audit rows (ending unmuted) in the dev database; its four
   messages on DEMO0001 were deleted after they broke the axe spec (Verified).
-- **Open accessibility gap (not fixed, flagged):** the storefront trip page's message thread
-  (`apps/storefront/src/components/message-thread.tsx:116`, `max-h-80 overflow-y-auto`) has
-  nothing focusable, so once a trip has more than about four messages it scrolls without
-  keyboard access (axe `scrollable-region-focusable`, WCAG 2.1.1). A real trip with a long
-  thread fails it.
-
+- **The threads were not tried in Safari or with a screen reader** (neither is here): Chromium
+  focuses any scroller by itself, so the proof that the fix matters elsewhere is the axe rule.
+  The explicit `role="list"` is for Safari's dropped list semantics, also untested here.
 - **A half-open Redis connection** (the peer gone without a reset) is not tested: readiness
   answers 503 within ~1 s, but whether it reports `up` again before the OS gives up on the dead
   socket depends on ioredis's keep-alive. A paused Redis (tested) recovers at once.
@@ -91,7 +81,7 @@ All on 2026-12-09 unless dated.
 - Better Auth groups IPv6 addresses by /64 in its keys (the live run showed `::1` as
   `0000:…:0000`); its own behaviour, unchanged by the store.
 - The Socket.IO path's new engine.io/ws versions are proven by the e2e socket specs (escalation,
-  messaging, desk alerts) in the full run below, not by a separate check.
+  messaging, desk alerts) in the full e2e run, not by a separate check.
 - B12: regenerating a booking's documents writes the same key (`<code>/<type>-<n>.pdf`) and
   adds new rows, so older rows read the newest file (as on disk before; unchanged). With
   provider versioning on, the old bytes stay as object versions.
@@ -116,9 +106,14 @@ All on 2026-12-09 unless dated.
 - **`pkill -f <pattern>` kills the agent's own shell** when the pattern also appears in that
   command line (2026-12-09: `pkill -f "PORT=30"` in a line that started `PORT=30…` APIs
   ended the call with exit 144). Kill by the PID from `ss -ltnp`.
-- **Proof data on DEMO0001 breaks the axe spec** (2026-12-09): `accessibility.spec.ts` audits
-  DEMO0001's trip page, whose message thread scrolls (and fails axe) past about four
-  messages. Put a live proof's messages on a throwaway reservation, or delete them after.
+- **Chromium hides a missing Tab stop** (2026-12-11): it makes a scrolling box with nothing
+  focusable inside a Tab stop by itself, so a keyboard e2e alone passes without the fix. Assert
+  axe's `scrollable-region-focusable` too, with enough content to overflow the box.
+- **A key press cuts a smooth scroll short** (2026-12-11): the trip page's and the booking
+  messages' threads open with a smooth scroll to the newest message; a probe that pressed
+  Shift+Tab during it saw the oldest ones. Wait for the thread to reach its end first.
+- **A new accessible name can break `getByLabel`** (2026-12-11): it matches substrings, so a region
+  named "Messages" would collide with the reply fields "Message(s)" in two specs.
 - **A desk socket from Node needs `Origin` and the cookie** (2026-12-09): the gateways refuse
   an `Origin` outside `TRUSTED_ORIGINS`; `socket.io-client` sends both through
   `extraHeaders` (polling and WebSocket). The magic link's verify answers `Set-Cookie` with
@@ -300,8 +295,7 @@ All on 2026-12-09 unless dated.
 ## Next
 
 0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
-   server). Candidates: the message thread's keyboard scrolling (Assumptions; small, likely a
-   focusable labelled region); the rest of "more than one API instance" (the desk's polling routing,
+   server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
    S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy; the BullMQ
    schedulers with several workers); whether Cookie settings should also list the compare
    selection, the shell cache and the offline kit (State); MINTUR's own definitions once
@@ -312,6 +306,10 @@ All on 2026-12-09 unless dated.
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-11: a scrolling box with no controls inside is a named Tab stop: Table takes
+     scrollRegionLabel, any other box takes tabIndex={0}, aria-label and a role (region, or
+     role="list" on a list). Chromium focuses one by itself, so only axe's
+     scrollable-region-focusable on overflowing content catches a missing one.>`
    - `<2026-12-09: live desk updates reach every API copy where SOCKET_FANOUT says
      (docs/socket-fanout-plan.md): local (default, dev and e2e) or redis (compose.prod.yml),
      which refuses to start without REDIS_URL. Each gateway's publish() emits to its own
@@ -520,3 +518,6 @@ All on 2026-12-09 unless dated.
   uses ioredis's default reconnect and resubscribe, not the publisher's fail-fast options,
   so it comes back on its own. No e2e: there is no screen, and e2e runs `local`; the proof is
   the live test and two real APIs.
+- 2026-12-11 — the owner chose the keyboard scrolling. The same box failed the same rule on the
+  desk, so all four threads were fixed (said in the question the owner answered). Attributes in
+  place rather than a shared component; `role="region"` only where the box was not already a list.

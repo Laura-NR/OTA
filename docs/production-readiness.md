@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-06
+- **Updated:** 2026-12-11
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -25,7 +25,9 @@
   in and the nights spent in it, with travelers and nationalities per person. Since
   2026-12-02 production counts the rate limits in Redis, shared by every API copy. Since
   2026-12-06 the API's readiness check answers "not ready" within about a second when Redis
-  stops answering, instead of hanging.
+  stops answering, instead of hanging. Since 2026-12-11 long message threads (the traveler's
+  trip page, the desk's booking and supplier messages, the Ops Lite inbox) scroll by keyboard;
+  not yet tried in Safari or with a screen reader.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
