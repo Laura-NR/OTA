@@ -995,3 +995,11 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   global concurrency of 1 rather than a database lock; each offer has its own timer, keyed by
   its deadline; the writes claim the row they read, as `JobsService` does. No migration,
   dependency or route change.
+- 2026-12-11 — the owner's pick: Cookie settings lists the storage flagged on 2026-11-29. Three
+  essential rows: the Compare selection (`ota.compare`, tab session storage, until the tab
+  closes), the service worker's offline page cache (`ota-shell-v1`, until a newer version
+  replaces it) and the opt-in offline kit (`ota-kit-v1`, until the traveler removes it or signs
+  out). Placeholder words in es/en/fr, like the rest of the page, until counsel reviews it. The
+  page and the writers share one constant per name; `public/sw.js` cannot import, so the e2e
+  checks the browser holds a cache by the listed shell name. The tenant's privacy paragraph
+  on cookies (agency copy) was left as it is. No migration, dependency or route change.

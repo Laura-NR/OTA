@@ -21,8 +21,8 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-11) made scheduled jobs and offer timeouts run once with several API
-copies (099f874). Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
+Last session (2026-12-11) made Cookie settings list the Compare selection and the offline
+caches (ccf18b5). Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

@@ -1,14 +1,26 @@
-# Handoff — vereda — updated 2026-12-11
+# Handoff — vereda — updated 2026-12-11 (second session)
 
 ## Goal
 
-The owner's pick: check that the scheduled jobs and the dispatch timeouts run once, not twice,
-with two API copies, and fix what does not. No migration, dependency, route or DTO change.
+The owner's pick (2026-12-11, second session): Cookie settings lists the storage flagged on
+2026-11-29 (the Compare selection, the shell cache, the offline kit). No migration,
+dependency, route or DTO change. The session before made the scheduled jobs and dispatch
+timeouts run once with two API copies.
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the 2026-12-06/09
   and 2026-12-11 commits, this session's included. `origin/vereda` is `f0f794e`.
+- **Cookie settings as built (`ccf18b5`):** `STORED` in
+  `apps/storefront/src/app/[locale]/legal/cookies/page.tsx` gains `compare`
+  (`COMPARE_SELECTION_KEY`, now in `lib/compare-limits.ts`, the server-safe module, and read by
+  `compare-selection.ts`), `offlinePage` (`OFFLINE_SHELL_CACHE`, new in `lib/offline-kit.ts`;
+  `public/sw.js` keeps its own `SHELL_CACHE`) and `offlineKit` (`OFFLINE_KIT_CACHE`), all
+  essential; words in `cookies.items.*` (en/es/fr). `e2e/storefront-telemetry.spec.ts` checks
+  the three cells and that the browser holds `ota-shell-v1`. Flagged, not changed: the tenant's
+  privacy paragraph on cookies (`tenant/messages/en.json`, agency copy for counsel) does not
+  mention the currency cookie, the Compare selection or the offline caches; an empty `ota-kit-v1` can come back after sign-out (known limitations), which the
+  row's "until you remove the kit or sign out" does not mention, since it holds no trip.
 - **Scheduled jobs as built:** every BullMQ worker is created with `autorun: false` and started
   by `startWorker` (`apps/api/src/common/redis.ts`) once its handler is registered. The five
   scan schedulers (`bullmq-*.scheduler.ts`) set their queue's global concurrency to 1. A
@@ -41,32 +53,30 @@ with two API copies, and fix what does not. No migration, dependency, route or D
   `docs/rate-limit-store-plan.md`, `apps/api/src/health/redis-health.ts` and the decision log.
 - **Deps:** engine.io 6.6.13, socket.io-adapter 2.5.9, ws 8.23.1 / 7.5.14, cross-spawn 7.1.2,
   terser 5.51.4, node-forge 1.4.4, plus the `engine.io-client>ws: ^8.23.0` override.
-- Still flagged from 2026-11-29 (owner's call, not added): Cookie settings does not list the
-  compare selection (`ota.compare`, sessionStorage), the service worker's shell cache and the
-  opt-in offline kit (`ota-kit-v1`).
 
 ## Verified
 
-All on 2026-12-11.
+All on 2026-12-11, second session (Cookie settings, `ccf18b5`).
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
   stopped with `kill -INT` on turbo, ports 3000–3003 free.
-- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7 as 2026-12-09.
-- Before the fix, two real API processes lost the offer timeouts that came due during a restart:
-  timers gone, offers still OFFERED, booking not flagged. After it, 3 of 3 runs: 2 timeout audit
-  rows, 1 flag and 1 window-reminder email per run (throwaway rig, its rows deleted).
-- `test/scheduler-copies.integration.test.ts` (14) and `test/dispatch-copies.integration.test.ts`
-  (4): 18/18, three runs in a row.
+- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7 as before, all deferred.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (api 658 + 98 live skipped), `… build` 19/19.
+  31/31 (1771 passed, 98 live skipped, 1 skipped), `… build` 19/19, and the storefront's cached
+  pages check still lists 18 routes × 3 locales (Cookie settings stays cached).
+- `pnpm e2e --project=default e2e/storefront-telemetry.spec.ts` alone: 6/6 (the new rows and
+  the `ota-shell-v1` cache check).
+- `pnpm e2e` (seven projects, 1.6 h): 226 passed, 3 skipped, 1 did not run, 3 failed, all
+  late-run: `display-currencies.spec.ts:163` (the race in Traps; its serial follower did not
+  run), `responsive.spec.ts:134` at ds07-768 and `:142` at ds07-1440 (240 s timeouts, storefront
+  `next-server` at 9.0 GB RSS). On fresh stacks afterwards: `display-currencies.spec.ts` 3/3;
+  `responsive.spec.ts` at ds07-768 and ds07-1440 14/14.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
   test/*.integration.test.ts` from apps/api: 24 files, 98/98.
-- `pnpm e2e` (seven projects, 1.8 h): 227 passed, 3 skipped, 3 failed:
-  `storefront-keep-building.spec.ts:75`, `storefront.spec.ts:6` and `responsive.spec.ts:142` at
-  ds07-1440. All three waited on a storefront navigation (the traces show the click's request
-  sent, answered after 14.3 s in one and not within 15 s in the other); 7.8 GB of swap in use.
-  The known late-run flake. The three spec files on a fresh stack afterwards (default and
-  ds07-1440): 12 passed.
+- Browser, on the restarted dev stack, Cookie settings in es/en/fr at 390, 1024 and 1280: no
+  sideways scroll (`scrollWidth − clientWidth` 0); the three names in IBM Plex Mono, 16 px on
+  the 390 cards and 14 px in the table from 1024, like the other rows; screenshots read.
+- The owner's dev stack was restarted with the Task 0 settings and left running.
 
 ## Assumptions & unknowns
 
@@ -118,6 +128,16 @@ All on 2026-12-11.
 
 ## Traps
 
+- **`display-currencies.spec.ts:163` is a test race, mechanism found** (2026-12-11, second
+  session; it failed late in the full run again, as on 11-11, 11-14 and 11-21): from
+  PENDING_PAYMENT the desk's `ReservationActions` shows a transition button labelled exactly
+  "CONFIRMED" (`apps/backoffice/src/components/reservation-actions.tsx`, `to.replaceAll`), so
+  the spec's `getByText('CONFIRMED', { exact: true })` after Mark paid passes at once and the
+  Prisma read can run before the confirm commits. The trace: text visible 108 ms after the
+  confirm POST started, which never answered within the test. The lock itself is in the
+  confirm transaction (`payments.service.ts`, `lockRate`), so the dev-traps "visibility"
+  guess is ruled out, and the POST body carried `displayCurrency: "GBP"`. Fix (not done, not
+  in the pick): wait on the status badge or `expect.poll` the row's `displayCurrency`.
 - **A BullMQ worker that starts in its constructor eats jobs** (2026-12-11): Nest registers the
   handler later, in `onModuleInit`, and the old `if (this.handler)` guard completed the job
   without running it, so nothing was logged. Keep `autorun: false` plus `startWorker`.
@@ -318,10 +338,10 @@ All on 2026-12-11.
 
 0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
-   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); whether Cookie settings should also list the compare
-   selection, the shell cache and the offline kit (State); MINTUR's own definitions once
+   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
    counsel or the agency answers; a warm-up GET per path in
-   `storefront-shared-layout.spec.ts`:57 (Traps).
+   `storefront-shared-layout.spec.ts`:57 (Traps); the `display-currencies.spec.ts:163` race
+   fix (Traps).
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -554,3 +574,8 @@ All on 2026-12-11.
   schedulers rather than merging them into one class. The accept/decline guard was added
   because the timeout's guard alone still let an answer overwrite it. Global concurrency over
   a Postgres lock: the overlap comes only from the queue, and BullMQ frees a dead copy's slot.
+- 2026-12-11 — Cookie settings: the three new rows are essential (each is a function the
+  visitor uses or asks for, and the shell copy is fetched signed out); one shared constant per
+  name over hardcoded strings on the page; for the one name `sw.js` duplicates, an e2e check of
+  the browser's real caches over a unit test (the storefront has no unit tests). The privacy
+  paragraph was not touched (agency copy for counsel).
