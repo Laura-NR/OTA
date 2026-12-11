@@ -5111,6 +5111,18 @@
         "purpose": "Los avisos de viaje que cerraste.",
         "lifetime": "6 meses"
       },
+      "compare": {
+        "purpose": "Los viajes que elegiste para comparar, guardados mientras navegas. Almacenamiento del navegador, no una cookie.",
+        "lifetime": "Hasta que cierres la pestaña"
+      },
+      "offlinePage": {
+        "purpose": "La página sin conexión en tu idioma y los archivos que necesita, que se muestra si se corta la conexión. No guarda nada sobre ti. Caché del navegador, no una cookie.",
+        "lifetime": "Hasta que una nueva versión del sitio la sustituya"
+      },
+      "offlineKit": {
+        "purpose": "Solo si guardas el kit sin conexión de un viaje: la página del viaje y sus documentos. Caché del navegador, no una cookie.",
+        "lifetime": "Hasta que quites el kit o cierres la sesión"
+      },
       "telemetry": {
         "purpose": "Un identificador aleatorio de la pestaña abierta, para contar visitas. Almacenamiento del navegador, no una cookie.",
         "lifetime": "Hasta que cierres la pestaña"

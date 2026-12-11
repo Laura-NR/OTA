@@ -5111,6 +5111,18 @@
         "purpose": "Les alertes voyage que vous avez fermées.",
         "lifetime": "6 mois"
       },
+      "compare": {
+        "purpose": "Les voyages choisis pour la comparaison, conservés pendant votre navigation. Stockage du navigateur, pas un cookie.",
+        "lifetime": "Jusqu’à la fermeture de l’onglet"
+      },
+      "offlinePage": {
+        "purpose": "La page hors ligne dans votre langue et les fichiers dont elle a besoin, affichée si la connexion est coupée. Ne contient rien sur vous. Cache du navigateur, pas un cookie.",
+        "lifetime": "Jusqu’à ce qu’une nouvelle version du site la remplace"
+      },
+      "offlineKit": {
+        "purpose": "Uniquement si vous enregistrez le kit hors ligne d’un voyage : la page du voyage et ses documents. Cache du navigateur, pas un cookie.",
+        "lifetime": "Jusqu’à ce que vous supprimiez le kit ou vous déconnectiez"
+      },
       "telemetry": {
         "purpose": "Un identifiant aléatoire de l’onglet ouvert, pour compter les visites. Stockage du navigateur, pas un cookie.",
         "lifetime": "Jusqu’à la fermeture de l’onglet"

@@ -16,6 +16,7 @@
  * one page, not one per language; switching language registers it again.
  */
 
+/** Listed in Cookie settings as `OFFLINE_SHELL_CACHE` (`src/lib/offline-kit.ts`); keep the two alike. */
 const SHELL_CACHE = 'ota-shell-v1';
 /** The offline kit's cache; `src/lib/offline-kit.ts` writes it under the same name. */
 const KIT_CACHE = 'ota-kit-v1';

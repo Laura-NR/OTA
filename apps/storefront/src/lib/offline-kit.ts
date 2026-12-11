@@ -14,6 +14,13 @@ import {
  */
 export const OFFLINE_KIT_CACHE = 'ota-kit-v1';
 
+/**
+ * The cache `public/sw.js` keeps the offline page and its build assets in
+ * (`SHELL_CACHE` there, which cannot import this). Cookie settings lists it,
+ * and its e2e checks the browser holds a cache by this name.
+ */
+export const OFFLINE_SHELL_CACHE = 'ota-shell-v1';
+
 const entryKey = (reservationId: string) => `${OFFLINE_KIT_ENTRY_PREFIX}${reservationId}`;
 
 /** Whether this browser can keep and serve a kit. */

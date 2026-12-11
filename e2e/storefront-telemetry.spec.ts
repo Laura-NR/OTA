@@ -172,6 +172,14 @@ test.describe('cookie choice and T-Events', () => {
     await expect(
       stored.getByRole('cell', { name: 'ota_telemetry_session' }),
     ).toBeVisible();
+    for (const name of ['ota.compare', 'ota-shell-v1', 'ota-kit-v1']) {
+      await expect(stored.getByRole('cell', { name, exact: true })).toBeVisible();
+    }
+    // public/sw.js names its cache on its own; the row must be the cache it keeps.
+    await page.evaluate(() => navigator.serviceWorker.ready.then(() => undefined));
+    await expect
+      .poll(() => page.evaluate(() => caches.keys()), { timeout: 5_000 })
+      .toContain('ota-shell-v1');
 
     const analytics = page.getByRole('switch', { name: 'Analytics' });
     await expect(async () => {

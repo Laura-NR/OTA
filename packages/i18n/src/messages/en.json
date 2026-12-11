@@ -5111,6 +5111,18 @@
         "purpose": "Travel advisories you closed.",
         "lifetime": "6 months"
       },
+      "compare": {
+        "purpose": "The trips you picked to compare, kept while you browse. Browser storage, not a cookie.",
+        "lifetime": "Until you close the tab"
+      },
+      "offlinePage": {
+        "purpose": "The offline page in your language and the files it needs, shown when the connection drops. Holds nothing about you. Browser cache, not a cookie.",
+        "lifetime": "Until a new version of the site replaces it"
+      },
+      "offlineKit": {
+        "purpose": "Only when you save a trip’s offline kit: the trip page and its documents. Browser cache, not a cookie.",
+        "lifetime": "Until you remove the kit or sign out"
+      },
       "telemetry": {
         "purpose": "A random id for the open tab, so visits can be counted. Browser storage, not a cookie.",
         "lifetime": "Until you close the tab"

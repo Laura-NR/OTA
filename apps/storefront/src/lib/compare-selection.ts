@@ -2,9 +2,7 @@
 
 import { useCallback, useEffect, useState } from 'react';
 
-import { MAX_COMPARE } from './compare-limits';
-
-const KEY = 'ota.compare';
+import { COMPARE_SELECTION_KEY as KEY, MAX_COMPARE } from './compare-limits';
 
 function read(): string[] {
   try {
