@@ -9,8 +9,8 @@ timeouts run once with two API copies.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): the 2026-12-06/09
-  and 2026-12-11 commits, this session's included. `origin/vereda` is `f0f794e`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): this session's
+  commits, from `ccf18b5` on. `origin/vereda` is `9f63cb1`.
 - **Cookie settings as built (`ccf18b5`):** `STORED` in
   `apps/storefront/src/app/[locale]/legal/cookies/page.tsx` gains `compare`
   (`COMPARE_SELECTION_KEY`, now in `lib/compare-limits.ts`, the server-safe module, and read by
