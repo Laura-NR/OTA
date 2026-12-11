@@ -764,6 +764,7 @@
     "messages": {
       "title": "Messages",
       "description": "Discutez avec notre équipe d'opérations à propos de cette réservation.",
+      "conversation": "Conversation",
       "empty": "Aucun message pour l'instant.",
       "placeholder": "Écrivez un message…",
       "send": "Envoyer",
@@ -2604,6 +2605,7 @@
     "messageThread": {
       "live": "en direct",
       "offline": "hors ligne — les messages sont enregistrés et envoyés par e-mail",
+      "conversation": "Conversation",
       "none": "Aucun message pour l'instant.",
       "placeholder": "Écrire une réponse…",
       "message": "Message",

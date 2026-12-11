@@ -379,10 +379,14 @@ function LiteThread({
         <Alert variant="destructive">{error ?? loadError}</Alert>
       ) : null}
 
+      {/* A named Tab stop, so a long thread scrolls by keyboard (WCAG 2.1.1);
+          the role is explicit because Safari drops it from an unstyled list. */}
       <ol
         ref={listRef}
+        role="list"
         aria-label={t('messages')}
-        className="flex max-h-[28rem] flex-col gap-2 overflow-y-auto"
+        tabIndex={0}
+        className="flex max-h-[28rem] flex-col gap-2 overflow-y-auto rounded-md"
       >
         {messages.map((message) => {
           const ours = message.sender === 'OPERATIONS';

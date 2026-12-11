@@ -764,6 +764,7 @@
     "messages": {
       "title": "Messages",
       "description": "Chat with our operations team about this booking.",
+      "conversation": "Conversation",
       "empty": "No messages yet.",
       "placeholder": "Write a message…",
       "send": "Send",
@@ -2604,6 +2605,7 @@
     "messageThread": {
       "live": "live",
       "offline": "offline — messages still save and email",
+      "conversation": "Conversation",
       "none": "No messages yet.",
       "placeholder": "Write a reply…",
       "message": "Message",

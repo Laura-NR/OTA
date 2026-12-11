@@ -105,7 +105,13 @@ export function MessageThread({
         <Alert variant="destructive">{error ?? loadError}</Alert>
       ) : null}
 
-      <div className="max-h-96 space-y-3 overflow-y-auto rounded-md border p-4">
+      {/* A named Tab stop, so a long thread scrolls by keyboard (WCAG 2.1.1). */}
+      <div
+        role="region"
+        aria-label={t('conversation')}
+        tabIndex={0}
+        className="max-h-96 space-y-3 overflow-y-auto rounded-md border p-4"
+      >
         {messages.length === 0 ? (
           <p className="text-body-sm text-muted">{t('none')}</p>
         ) : (
