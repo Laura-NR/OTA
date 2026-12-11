@@ -2373,3 +2373,22 @@ adresse de connexion" (302 px) did at 320 in French. There is no board for the d
 - **Checked**: `e2e/responsive.spec.ts` loads Settings › Thresholds and › Business terms in
   every language at every DS 07 width (320 to 1440); the rest of the desk stays checked from
   768.
+
+## Amendment, 2026-12-11: message threads scroll by keyboard
+
+The owner picked the gap flagged on 2026-12-09: a message thread longer than its box could not
+be scrolled by keyboard in a browser that does not make scrolling boxes Tab stops by itself
+(WCAG 2.1.1). It was on the trip page and, the same, on the desk's booking messages, a worker's
+thread (the supplier page, the booking, Ops Lite) and the Ops Lite inbox. No board covers it; no
+token, migration or dependency was added.
+
+- **One named Tab stop per thread**, before the reply field, as the scrolling tables have since
+  2026-10-25. The trip page's and the booking messages' boxes are regions named "Conversation"
+  (Conversación, Conversation), because their reply fields already use "Messages" and "Message".
+  The other two are lists and stay lists, named "Messages" as before.
+- **The focus ring** is the standard 2 px ring, 2 px outside the box. The two list threads take the
+  bubbles' 8 px radius so the ring has the same corners as the bordered boxes.
+- **A short thread stays a Tab stop** with nothing to scroll, the choice already made for the
+  stacked tables.
+- **Checked**: `e2e/message-threads.spec.ts` (Shift+Tab from the reply, Home, End, axe) on all
+  four; the ring measured at 390, 1024 and 1280.

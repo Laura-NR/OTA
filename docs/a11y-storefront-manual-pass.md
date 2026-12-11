@@ -30,6 +30,7 @@ reason).
 | One `<h1>`; images have alt text; no duplicate ids | pass | Every walked page |
 | Every page has its own title | **fixed** | A trip, a proposal, the custom builder, the mock checkout and the 404 showed the site's default title. They now say "Your trip", "Your custom proposal", "Build your itinerary", "Payment (mock)" and "Page not found" (en/es/fr). e2e |
 | No nameless keyboard stops | **fixed** | Chromium makes a scrolling box with nothing focusable inside it a Tab stop. A trip's itinerary table on a phone was one, with no name. The trip's, the proposal's and the destination's tables now scroll in a named region ("Itinerary · table") |
+| Long message threads scroll by keyboard (2.1.1) | **fixed** (2026-12-11) | A trip's thread past about four messages scrolled in a box with no Tab stop of its own. Now one named Tab stop before the reply field (`e2e/message-threads.spec.ts`) |
 
 ## DS 02 · Actions & form controls
 

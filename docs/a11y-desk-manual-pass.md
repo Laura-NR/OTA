@@ -57,6 +57,7 @@ reason).
 | Targets 44 px; icon-only buttons labelled | **fixed** | Sidebar Passkeys/Sign out were 16 px high; bare 13 px checkboxes now 20 px with their labels. Table text links (17 px) fall under 2.5.8's inline exception |
 | One `<h1>` per page; sidebar `<nav>` with `aria-current` | **fixed** | 22 shell pages pass; sign-in, invitation and passkeys had none (card `<h3>`) |
 | Skip past the sidebar (2.4.1, not on the board) | **fixed** | "Skip to content", the first stop on every shell page |
+| Long message threads scroll by keyboard (2.1.1) | **fixed** (2026-12-11) | Booking messages, a worker's thread and the Ops Lite inbox scrolled in boxes with no Tab stop of their own. Now one named Tab stop before the reply field (`e2e/message-threads.spec.ts`) |
 | Tabs: `role="tab"`, arrows | pass | `@ota/ui` Tabs |
 | `lang="es"` on Spanish quotes inside English screens | deferred | Messages carry no language, so the desk cannot tell |
 | Accessible authentication (3.3.8) | pass | Email link or passkey |

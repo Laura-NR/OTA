@@ -980,3 +980,8 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   Slip in `Extract`; fixed in 0.12.4, outside exceljs 4.4.0's `^0.10.11`): exceljs calls only
   `unzip.Parse` (its streaming reader), and our code calls neither (`xlsx.load` uses JSZip;
   reports only write).
+- 2026-12-11 — the owner's pick: message threads scroll by keyboard. The flagged gap was the
+  trip page's; the same box on the desk (booking messages, a worker's thread, the Ops Lite
+  inbox) failed the same axe rule, so all four were fixed. Each thread is one named Tab stop
+  (ADR 0006 amendment 2026-12-11); attributes on the existing elements over a new shared
+  component, since only four boxes need them.
