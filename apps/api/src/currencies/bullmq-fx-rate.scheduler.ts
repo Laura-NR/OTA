@@ -1,6 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 
-import { parseRedisUrl } from '../common/redis';
+import { parseRedisUrl, startWorker } from '../common/redis';
 import type { FxRateRefreshHandler, FxRateScheduler } from './fx-rate.scheduler';
 
 const QUEUE_NAME = 'fx-rates';
@@ -41,7 +41,7 @@ export class BullmqFxRateScheduler implements FxRateScheduler {
           await this.handler();
         }
       },
-      { connection },
+      { connection, autorun: false },
     );
   }
 
@@ -52,6 +52,9 @@ export class BullmqFxRateScheduler implements FxRateScheduler {
       data: {},
       opts: { removeOnComplete: true, removeOnFail: true },
     });
+    // One scan at a time across every API copy, not one per copy.
+    await this.queue.setGlobalConcurrency(1);
+    startWorker(this.worker);
   }
 
   async close(): Promise<void> {

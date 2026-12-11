@@ -1,3 +1,4 @@
+import { ConflictException } from '@nestjs/common';
 import type { DispatchOffer, Reservation, ServiceItem, SupplierProfile } from '@ota/db';
 import {
   InvalidReservationTransitionError,
@@ -94,19 +95,19 @@ function makeSupplier(
 
 class FakeScheduler implements DispatchScheduler {
   handler?: DispatchTimeoutHandler;
-  scheduled: { id: string; delayMs: number }[] = [];
-  cancelled: string[] = [];
+  scheduled: { id: string; deadline: Date }[] = [];
+  cancelled: { id: string; deadline: Date }[] = [];
 
   setTimeoutHandler(handler: DispatchTimeoutHandler): void {
     this.handler = handler;
   }
 
-  async scheduleTimeout(serviceItemId: string, delayMs: number): Promise<void> {
-    this.scheduled.push({ id: serviceItemId, delayMs });
+  async scheduleTimeout(serviceItemId: string, deadline: Date): Promise<void> {
+    this.scheduled.push({ id: serviceItemId, deadline });
   }
 
-  async cancelTimeout(serviceItemId: string): Promise<void> {
-    this.cancelled.push(serviceItemId);
+  async cancelTimeout(serviceItemId: string, deadline: Date): Promise<void> {
+    this.cancelled.push({ id: serviceItemId, deadline });
   }
 
   async close(): Promise<void> {
@@ -164,6 +165,16 @@ function createFakePrisma(store: Store) {
         if (!reservation) throw new Error('reservation not found');
         Object.assign(reservation, args.data);
         return reservation;
+      },
+      updateMany: async (args: {
+        where: { id: string; status: string };
+        data: Partial<Reservation>;
+      }) => {
+        const rows = store.reservations.filter(
+          (r) => r.id === args.where.id && r.status === args.where.status,
+        );
+        for (const row of rows) Object.assign(row, args.data);
+        return { count: rows.length };
       },
       // The dispatch board's include: the traveler, each item's worker name and
       // the item's first offer from the ledger.
@@ -228,6 +239,26 @@ function createFakePrisma(store: Store) {
         if (!item) throw new Error('service item not found');
         Object.assign(item, args.data);
         return item;
+      },
+      updateMany: async (args: {
+        where: {
+          id: string;
+          status: string;
+          dispatchDeadline: Date | null;
+          supplierId?: string | null;
+        };
+        data: Partial<ServiceItem>;
+      }) => {
+        const { where } = args;
+        const rows = store.serviceItems.filter(
+          (i) =>
+            i.id === where.id &&
+            i.status === where.status &&
+            i.dispatchDeadline?.getTime() === where.dispatchDeadline?.getTime() &&
+            (where.supplierId === undefined || i.supplierId === where.supplierId),
+        );
+        for (const row of rows) Object.assign(row, args.data);
+        return { count: rows.length };
       },
     },
     supplierProfile: {
@@ -369,7 +400,7 @@ describe('DispatchService', () => {
     expect(view.serviceItems[0]?.supplierId).toBe(GUIDE_ONE);
     expect(store.offers).toHaveLength(1);
     expect(scheduler.scheduled).toEqual([
-      { id: ITEM_ID, delayMs: expect.any(Number) as number },
+      { id: ITEM_ID, deadline: store.serviceItems[0]!.dispatchDeadline },
     ]);
   });
 
@@ -470,7 +501,7 @@ describe('DispatchService', () => {
 
     expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
     expect(store.reservations[0]?.status).toBe(ReservationStatus.AssemblyAndEscalation);
-    expect(scheduler.cancelled).toContain(ITEM_ID);
+    expect(scheduler.cancelled).toEqual(scheduler.scheduled);
   });
 
   it('scopes a worker response to the worker own item (no peer leakage)', async () => {
@@ -512,16 +543,52 @@ describe('DispatchService', () => {
 
     expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Declined);
     expect(store.reservations[0]?.status).toBe(ReservationStatus.ActionRequired);
-    expect(scheduler.cancelled).toContain(ITEM_ID);
+    expect(scheduler.cancelled).toEqual(scheduler.scheduled);
   });
 
   it('times out an unanswered offer and flags the reservation', async () => {
     await service.startDispatch(RESERVATION_ID, OPERATOR);
 
-    await service.handleTimeout(ITEM_ID);
+    await service.handleTimeout(ITEM_ID, scheduler.scheduled[0]!.deadline);
 
     expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
     expect(store.reservations[0]?.status).toBe(ReservationStatus.ActionRequired);
+  });
+
+  it('ignores the timer of an offer that was already replaced', async () => {
+    store.suppliers = [
+      makeSupplier({ id: GUIDE_ONE }),
+      makeSupplier({ id: GUIDE_TWO, userId: 'user-worker-2' }),
+    ];
+    await service.startDispatch(RESERVATION_ID, OPERATOR);
+    const replaced = new Date(scheduler.scheduled[0]!.deadline.getTime() - 60_000);
+    store.serviceItems[0]!.dispatchDeadline = replaced;
+    await service.reassign(ITEM_ID, {}, OPERATOR);
+
+    await service.handleTimeout(ITEM_ID, replaced);
+
+    expect(scheduler.cancelled).toEqual([{ id: ITEM_ID, deadline: replaced }]);
+    expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Offered);
+    expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.timeout');
+  });
+
+  it('refuses an answer when the offer timed out while it was being read', async () => {
+    await service.startDispatch(RESERVATION_ID, OPERATOR);
+    const worker: AuthUser = {
+      id: WORKER_USER_ID,
+      email: 'guide@example.test',
+      role: 'SERVICE_WORKER',
+    };
+
+    const answer = service.accept(ITEM_ID, worker);
+    store.serviceItems[0] = {
+      ...store.serviceItems[0]!,
+      status: ServiceItemStatus.Timeout,
+    };
+
+    await expect(answer).rejects.toBeInstanceOf(ConflictException);
+    expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
+    expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.accept');
   });
 
   it('reassigns to a different eligible supplier', async () => {
@@ -708,7 +775,8 @@ describe('DispatchService', () => {
     it('reports the move into dispatch and the offer with its timer', async () => {
       await service.startDispatch(RESERVATION_ID, OPERATOR);
 
-      const timerH = scheduler.scheduled[0]!.delayMs / 3_600_000;
+      const { offeredAt, dispatchDeadline } = store.serviceItems[0]!;
+      const timerH = (dispatchDeadline!.getTime() - offeredAt!.getTime()) / 3_600_000;
       expect(sent()).toEqual([
         {
           booking_state_changed: {
@@ -791,7 +859,7 @@ describe('DispatchService', () => {
       item.offeredAt = new Date('2026-10-25T10:00:00Z');
       item.dispatchDeadline = new Date('2026-10-25T12:30:00Z');
 
-      await service.handleTimeout(ITEM_ID);
+      await service.handleTimeout(ITEM_ID, item.dispatchDeadline);
 
       expect(sent().slice(2)).toEqual([
         {

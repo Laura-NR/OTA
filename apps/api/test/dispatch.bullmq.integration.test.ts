@@ -22,7 +22,7 @@ describe.skipIf(!redisUrl)('BullmqDispatchScheduler (live Redis)', () => {
       });
     });
 
-    await scheduler.scheduleTimeout('svc-timeout-1', 150);
+    await scheduler.scheduleTimeout('svc-timeout-1', new Date(Date.now() + 150));
 
     const result = await Promise.race([
       fired,

@@ -1,0 +1,216 @@
+import { PrismaClient } from '@ota/db';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+
+import type { AuthUser } from '../src/common/auth/auth-user';
+import { NoopDispatchScheduler } from '../src/dispatch/dispatch.scheduler';
+import { DispatchService } from '../src/dispatch/dispatch.service';
+import type { EscalationPublisher } from '../src/escalation/escalation.publisher';
+import type { PrismaService } from '../src/prisma/prisma.service';
+import { ServerTelemetry } from '../src/telemetry/server-telemetry';
+import { MockTelemetrySink } from '../src/telemetry/telemetry-sink';
+import { fakeOperatingSettings } from './fixtures/operating-settings';
+
+// Prisma Client auto-loads packages/db/.env, so DATABASE_URL is present; require
+// an explicit opt-in so the default unit suite stays database-free.
+const runIntegration = process.env.RUN_DB_INTEGRATION === '1';
+
+const ROUNDS = 10;
+
+/**
+ * Live proof of the dispatch timeout against Postgres when two API copies act
+ * at once: two services, each with its own connection pool, stand for the two
+ * copies. Each race runs several rounds, since one round can miss it. Run with
+ * `RUN_DB_INTEGRATION=1 pnpm --filter @ota/api exec vitest run
+ * test/dispatch-copies.integration.test.ts` against a migrated dev database.
+ */
+describe.skipIf(!runIntegration)(
+  'dispatch timeouts with two API copies (live Postgres)',
+  () => {
+    const suffix = String(Date.now()).slice(-6);
+    const deadline = new Date(Date.now() - 1_000);
+    const published: string[] = [];
+    let clients: [PrismaClient, PrismaClient];
+    let prisma: PrismaClient;
+    let one: DispatchService;
+    let two: DispatchService;
+    let worker: AuthUser;
+    let supplierId = '';
+    let travelerId = '';
+    let bookings = 0;
+
+    beforeAll(async () => {
+      clients = [new PrismaClient(), new PrismaClient()];
+      prisma = clients[0];
+      await Promise.all(clients.map((client) => client.$connect()));
+      const publisher: EscalationPublisher = {
+        publish: (event) => published.push(`${event.type}:${event.serviceItemId}`),
+      };
+      [one, two] = clients.map(
+        (client) =>
+          new DispatchService(
+            client as unknown as PrismaService,
+            new NoopDispatchScheduler(),
+            publisher,
+            fakeOperatingSettings(),
+            new ServerTelemetry(new MockTelemetrySink()),
+          ),
+      ) as [DispatchService, DispatchService];
+
+      const workerUser = await prisma.user.create({
+        data: { email: `copies-worker-${suffix}@example.test`, role: 'SERVICE_WORKER' },
+      });
+      worker = { id: workerUser.id, email: workerUser.email, role: 'SERVICE_WORKER' };
+      const traveler = await prisma.user.create({
+        data: { email: `copies-traveler-${suffix}@example.test`, role: 'TRAVELER' },
+      });
+      travelerId = traveler.id;
+      const supplier = await prisma.supplierProfile.create({
+        data: {
+          userId: workerUser.id,
+          category: 'TOUR_GUIDE',
+          primaryPhone: '+53 5 241 0078',
+          provincesActive: ['La Habana'],
+          rtnLicenseNumber: `RTN-COPIES-${suffix}`,
+          verificationStatus: 'VERIFIED',
+        },
+      });
+      supplierId = supplier.id;
+    });
+
+    afterEach(async () => {
+      const rows = await prisma.reservation.findMany({
+        where: { userId: travelerId },
+        include: { serviceItems: { select: { id: true } } },
+      });
+      const ids = rows.flatMap((row) => [
+        row.id,
+        ...row.serviceItems.map(({ id }) => id),
+      ]);
+      await prisma.auditLog.deleteMany({ where: { entityId: { in: ids } } });
+      await prisma.reservation.deleteMany({ where: { userId: travelerId } });
+      published.length = 0;
+    });
+
+    afterAll(async () => {
+      if (supplierId) await prisma.supplierProfile.delete({ where: { id: supplierId } });
+      await prisma.user.deleteMany({
+        where: { email: { startsWith: 'copies-', endsWith: `${suffix}@example.test` } },
+      });
+      await Promise.all(clients.map((client) => client.$disconnect()));
+    });
+
+    /** A booking in dispatch whose items are all offered, with the same deadline. */
+    async function offeredBooking(items: number) {
+      bookings += 1;
+      const reservation = await prisma.reservation.create({
+        data: {
+          userId: travelerId,
+          bookingCode: `C${String(bookings).padStart(2, '0')}${suffix.slice(-5)}`,
+          startDate: new Date(),
+          endDate: new Date(),
+          status: 'DISPATCH_IN_PROGRESS',
+          serviceItems: {
+            create: Array.from({ length: items }, () => ({
+              serviceType: 'GUIDE' as const,
+              province: 'La Habana',
+              serviceDateStart: new Date(),
+              serviceDateEnd: new Date(),
+              status: 'OFFERED' as const,
+              supplierId,
+              offeredAt: new Date(deadline.getTime() - 60_000),
+              dispatchDeadline: deadline,
+              dispatchOffers: {
+                create: { supplierId, status: 'OFFERED' as const, deadline },
+              },
+            })),
+          },
+        },
+        include: { serviceItems: true },
+      });
+      return {
+        id: reservation.id,
+        itemIds: reservation.serviceItems.map(({ id }) => id),
+      };
+    }
+
+    const audits = (action: string, entityId: string) =>
+      prisma.auditLog.count({ where: { action, entityId } });
+
+    it('flags a booking once when two of its offers time out together', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const booking = await offeredBooking(2);
+        await Promise.all([
+          one.handleTimeout(booking.itemIds[0]!, deadline),
+          two.handleTimeout(booking.itemIds[1]!, deadline),
+        ]);
+
+        expect(await audits('reservation.action_required', booking.id)).toBe(1);
+        for (const itemId of booking.itemIds) {
+          expect(await audits('dispatch.timeout', itemId)).toBe(1);
+        }
+      }
+    }, 60_000);
+
+    it('times an offer out once when both copies handle the same timer', async () => {
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const booking = await offeredBooking(1);
+        const itemId = booking.itemIds[0]!;
+        await Promise.all([
+          one.handleTimeout(itemId, deadline),
+          two.handleTimeout(itemId, deadline),
+        ]);
+
+        expect(await audits('dispatch.timeout', itemId)).toBe(1);
+        expect(
+          published.filter((event) => event === `dispatch.timeout:${itemId}`),
+        ).toEqual([`dispatch.timeout:${itemId}`]);
+      }
+    }, 60_000);
+
+    it('keeps one answer when the supplier replies as the timer fires', async () => {
+      for (let round = 0; round < ROUNDS * 2; round += 1) {
+        const booking = await offeredBooking(1);
+        const itemId = booking.itemIds[0]!;
+        const reply =
+          round % 2 === 0
+            ? one.accept(itemId, worker)
+            : one.decline(itemId, 'unavailable', worker);
+        const [answered] = await Promise.allSettled([
+          reply,
+          two.handleTimeout(itemId, deadline),
+        ]);
+
+        const item = await prisma.serviceItem.findUniqueOrThrow({
+          where: { id: itemId },
+          include: { dispatchOffers: true },
+        });
+        const expected =
+          answered.status === 'rejected'
+            ? 'TIMEOUT'
+            : round % 2 === 0
+              ? 'ACCEPTED'
+              : 'DECLINED';
+        expect([item.status, item.dispatchOffers[0]!.status]).toEqual([
+          expected,
+          expected,
+        ]);
+      }
+    }, 60_000);
+
+    it('leaves a newer offer alone when an old timer runs late', async () => {
+      const booking = await offeredBooking(1);
+      const itemId = booking.itemIds[0]!;
+      const newDeadline = new Date(Date.now() + 60 * 60_000);
+      await prisma.serviceItem.update({
+        where: { id: itemId },
+        data: { offeredAt: new Date(), dispatchDeadline: newDeadline },
+      });
+
+      await one.handleTimeout(itemId, deadline);
+
+      const item = await prisma.serviceItem.findUniqueOrThrow({ where: { id: itemId } });
+      expect(item.status).toBe('OFFERED');
+      expect(await audits('dispatch.timeout', itemId)).toBe(0);
+    });
+  },
+);

@@ -1,16 +1,22 @@
 export const DISPATCH_SCHEDULER = 'ota:dispatch-scheduler';
 
-export type DispatchTimeoutHandler = (serviceItemId: string) => Promise<void>;
+/** `deadline` is the deadline of the offer the timer was set for. */
+export type DispatchTimeoutHandler = (
+  serviceItemId: string,
+  deadline: Date,
+) => Promise<void>;
 
 /**
- * Schedules and cancels per-service-item dispatch timeout jobs. The dispatch
- * service depends only on this interface, so tests run without Redis and the
- * queue implementation can change independently.
+ * Schedules and cancels dispatch timeout jobs, one per offer: a service item and
+ * the deadline it was offered with. Cancelling a timer that is already being
+ * handled does nothing, so the handler decides whether the offer still stands.
+ * The dispatch service depends only on this interface, so tests run without
+ * Redis and the queue implementation can change independently.
  */
 export interface DispatchScheduler {
   setTimeoutHandler(handler: DispatchTimeoutHandler): void;
-  scheduleTimeout(serviceItemId: string, delayMs: number): Promise<void>;
-  cancelTimeout(serviceItemId: string): Promise<void>;
+  scheduleTimeout(serviceItemId: string, deadline: Date): Promise<void>;
+  cancelTimeout(serviceItemId: string, deadline: Date): Promise<void>;
   close(): Promise<void>;
 }
 

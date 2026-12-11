@@ -1,6 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 
-import { parseRedisUrl } from '../common/redis';
+import { parseRedisUrl, startWorker } from '../common/redis';
 import type { ComplianceScheduler, ExpiryScanHandler } from './expiry-alert.scheduler';
 
 const QUEUE_NAME = 'compliance-expiry';
@@ -39,7 +39,7 @@ export class BullmqExpiryAlertScheduler implements ComplianceScheduler {
           await this.handler();
         }
       },
-      { connection },
+      { connection, autorun: false },
     );
   }
 
@@ -50,6 +50,9 @@ export class BullmqExpiryAlertScheduler implements ComplianceScheduler {
       data: {},
       opts: { removeOnComplete: true, removeOnFail: true },
     });
+    // One scan at a time across every API copy, not one per copy.
+    await this.queue.setGlobalConcurrency(1);
+    startWorker(this.worker);
   }
 
   /** Removes the queue and its repeat schedule. Intended for tests. */

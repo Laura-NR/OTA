@@ -1,6 +1,6 @@
 import { Queue, Worker, type Job } from 'bullmq';
 
-import { parseRedisUrl } from '../common/redis';
+import { parseRedisUrl, startWorker } from '../common/redis';
 import type { DispatchScheduler, DispatchTimeoutHandler } from './dispatch.scheduler';
 
 const QUEUE_NAME = 'dispatch';
@@ -8,12 +8,20 @@ const TIMEOUT_JOB = 'dispatch-timeout';
 
 interface TimeoutJobData {
   serviceItemId: string;
+  /** ISO time of the offer's deadline. */
+  deadline: string;
+}
+
+/** One timer per offer, so a re-offer never shares its predecessor's job. */
+function timeoutJobId(serviceItemId: string, deadline: Date): string {
+  return `${serviceItemId}-${deadline.getTime()}`;
 }
 
 /**
- * BullMQ-backed scheduler. The worker runs in-process; a job fires the timeout
- * handler registered by the dispatch service. A job id of the service-item id
- * makes scheduling idempotent.
+ * BullMQ-backed scheduler. The worker runs in-process, from the moment the
+ * dispatch service registers its timeout handler: a timeout that fell due while
+ * no API was up waits in the queue until then. The job id makes scheduling the
+ * same offer twice idempotent.
  */
 export class BullmqDispatchScheduler implements DispatchScheduler {
   private readonly queue: Queue<TimeoutJobData>;
@@ -27,35 +35,34 @@ export class BullmqDispatchScheduler implements DispatchScheduler {
       queueName,
       async (job: Job<TimeoutJobData>) => {
         if (this.handler) {
-          await this.handler(job.data.serviceItemId);
+          await this.handler(job.data.serviceItemId, new Date(job.data.deadline));
         }
       },
-      { connection },
+      { connection, autorun: false },
     );
   }
 
   setTimeoutHandler(handler: DispatchTimeoutHandler): void {
     this.handler = handler;
+    startWorker(this.worker);
   }
 
-  async scheduleTimeout(serviceItemId: string, delayMs: number): Promise<void> {
+  async scheduleTimeout(serviceItemId: string, deadline: Date): Promise<void> {
     await this.queue.add(
       TIMEOUT_JOB,
-      { serviceItemId },
+      { serviceItemId, deadline: deadline.toISOString() },
       {
-        delay: delayMs,
-        jobId: serviceItemId,
+        delay: Math.max(0, deadline.getTime() - Date.now()),
+        jobId: timeoutJobId(serviceItemId, deadline),
         removeOnComplete: true,
         removeOnFail: true,
       },
     );
   }
 
-  async cancelTimeout(serviceItemId: string): Promise<void> {
-    const job = await this.queue.getJob(serviceItemId);
-    if (job) {
-      await job.remove();
-    }
+  async cancelTimeout(serviceItemId: string, deadline: Date): Promise<void> {
+    // Unlike `job.remove()`, this does not throw when a worker holds the job.
+    await this.queue.remove(timeoutJobId(serviceItemId, deadline));
   }
 
   async close(): Promise<void> {

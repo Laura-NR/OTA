@@ -76,8 +76,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   ) {}
 
   onModuleInit(): void {
-    this.scheduler.setTimeoutHandler((serviceItemId) =>
-      this.handleTimeout(serviceItemId),
+    this.scheduler.setTimeoutHandler((serviceItemId, deadline) =>
+      this.handleTimeout(serviceItemId, deadline),
     );
   }
 
@@ -233,9 +233,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.serviceItem.update({
-        where: { id: item.id },
-        data: { status: ServiceItemStatus.Accepted, respondedAt: now },
+      await this.claimOffer(tx, item, {
+        status: ServiceItemStatus.Accepted,
+        respondedAt: now,
       });
       await tx.dispatchOffer.updateMany({
         where: { serviceItemId: item.id, status: 'OFFERED' },
@@ -252,7 +252,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     });
     this.offerAnswered('offer_accepted', item, now);
 
-    await this.scheduler.cancelTimeout(item.id);
+    await this.cancelTimeout(item);
     await this.advanceIfFullyAccepted(item.reservationId, actor);
 
     this.escalation.publish({
@@ -279,13 +279,10 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await tx.serviceItem.update({
-        where: { id: item.id },
-        data: {
-          status: ServiceItemStatus.Declined,
-          respondedAt: now,
-          declineReason: reason,
-        },
+      await this.claimOffer(tx, item, {
+        status: ServiceItemStatus.Declined,
+        respondedAt: now,
+        declineReason: reason,
       });
       await tx.dispatchOffer.updateMany({
         where: { serviceItemId: item.id, status: 'OFFERED' },
@@ -303,7 +300,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     });
     this.offerAnswered('offer_declined', item, now);
 
-    await this.scheduler.cancelTimeout(item.id);
+    await this.cancelTimeout(item);
     await this.flagReservation(item.reservationId, actor, reason, 'offer_declined');
 
     this.escalation.publish({
@@ -322,21 +319,29 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
   /**
    * Invoked by the scheduler when a dispatch deadline elapses. No-ops if the
-   * worker already responded.
+   * worker already responded, another API copy already timed the offer out, or
+   * the item has been offered again since (its deadline is then another one).
    */
-  async handleTimeout(serviceItemId: string): Promise<void> {
+  async handleTimeout(serviceItemId: string, deadline: Date): Promise<void> {
     const item = await this.prisma.serviceItem.findUnique({
       where: { id: serviceItemId },
     });
-    if (!item || item.status !== ServiceItemStatus.Offered) {
+    if (!item) {
       return;
     }
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.serviceItem.update({
-        where: { id: item.id },
+    const timedOut = await this.prisma.$transaction(async (tx) => {
+      const claimed = await tx.serviceItem.updateMany({
+        where: {
+          id: item.id,
+          status: ServiceItemStatus.Offered,
+          dispatchDeadline: deadline,
+        },
         data: { status: ServiceItemStatus.Timeout },
       });
+      if (claimed.count === 0) {
+        return false;
+      }
       await tx.dispatchOffer.updateMany({
         where: { serviceItemId: item.id, status: 'OFFERED' },
         data: { status: 'TIMEOUT' },
@@ -348,7 +353,11 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           entityId: item.id,
         },
       });
+      return true;
     });
+    if (!timedOut) {
+      return;
+    }
     this.telemetry.emit('offer_timeout', {
       service_item_id: item.id,
       service_type: item.serviceType,
@@ -390,7 +399,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       throw new NotFoundException(`Service item ${serviceItemId} not found`);
     }
 
-    await this.scheduler.cancelTimeout(item.id);
+    await this.cancelTimeout(item);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.dispatchOffer.updateMany({
@@ -520,7 +529,7 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       timer_h: hoursBetween(now, deadline),
     });
 
-    await this.scheduler.scheduleTimeout(item.id, timeoutMs);
+    await this.scheduler.scheduleTimeout(item.id, deadline);
 
     this.escalation.publish({
       type: 'dispatch.offer',
@@ -746,10 +755,14 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       return;
     }
 
-    await this.prisma.reservation.update({
-      where: { id: reservationId },
+    // Two offers of one booking can fail together, in different API copies.
+    const flagged = await this.prisma.reservation.updateMany({
+      where: { id: reservationId, status: from },
       data: { status: ReservationStatus.ActionRequired },
     });
+    if (flagged.count === 0) {
+      return;
+    }
     await this.audit(actor, reservationId, 'reservation.action_required', {
       from,
       reason,
@@ -868,6 +881,36 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   private assertOpenForResponse(item: ServiceItem): void {
     if (item.status !== ServiceItemStatus.Offered) {
       throw new ConflictException('Service item is not open for a response');
+    }
+  }
+
+  /**
+   * Record a worker's answer only while the offer they read still stands: its
+   * timeout, or the desk's re-dispatch, may land between the read and here.
+   */
+  private async claimOffer(
+    tx: Prisma.TransactionClient,
+    item: ServiceItem,
+    data: Prisma.ServiceItemUpdateManyMutationInput,
+  ): Promise<void> {
+    const claimed = await tx.serviceItem.updateMany({
+      where: {
+        id: item.id,
+        status: ServiceItemStatus.Offered,
+        supplierId: item.supplierId,
+        dispatchDeadline: item.dispatchDeadline,
+      },
+      data,
+    });
+    if (claimed.count === 0) {
+      throw new ConflictException('Service item is not open for a response');
+    }
+  }
+
+  /** Drop the timer of the offer an item was read with, if it has one. */
+  private async cancelTimeout(item: ServiceItem): Promise<void> {
+    if (item.dispatchDeadline) {
+      await this.scheduler.cancelTimeout(item.id, item.dispatchDeadline);
     }
   }
 

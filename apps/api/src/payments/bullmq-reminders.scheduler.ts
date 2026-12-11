@@ -1,6 +1,6 @@
 import { Queue, Worker } from 'bullmq';
 
-import { parseRedisUrl } from '../common/redis';
+import { parseRedisUrl, startWorker } from '../common/redis';
 import type { ReminderScanHandler, ReminderScheduler } from './reminders.scheduler';
 
 const QUEUE_NAME = 'payment-reminders';
@@ -48,7 +48,7 @@ export class BullmqReminderScheduler implements ReminderScheduler {
           await this.handler();
         }
       },
-      { connection },
+      { connection, autorun: false },
     );
   }
 
@@ -59,6 +59,9 @@ export class BullmqReminderScheduler implements ReminderScheduler {
       data: {},
       opts: { removeOnComplete: true, removeOnFail: true },
     });
+    // One scan at a time across every API copy, not one per copy.
+    await this.queue.setGlobalConcurrency(1);
+    startWorker(this.worker);
   }
 
   async close(): Promise<void> {
