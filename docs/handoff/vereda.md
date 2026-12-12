@@ -1,16 +1,27 @@
-# Handoff — vereda — updated 2026-12-12
+# Handoff — vereda — updated 2026-12-12 (third session)
 
 ## Goal
 
-The owner's pick (2026-12-12, second session): guard the booking's advance to
-ASSEMBLY_AND_ESCALATION (`advanceIfFullyAccepted`). API-only; no migration, dependency, route
-or DTO change. The session before it, the same day, fixed the `display-currencies.spec.ts:163`
-e2e race.
+The owner's pick (2026-12-12, third session): the intermittent live test
+`scheduler-copies.integration.test.ts` "takes the scan over from a copy that died". Test and
+runbook only; no product code, migration, dependency, route or DTO change. Earlier the same day:
+the guard on the booking's advance to ASSEMBLY_AND_ESCALATION (`c8fc338`) and the
+`display-currencies.spec.ts:163` e2e race (`44d7134`).
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
   `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Crash take-over test fixed (`dad3d25`):** the poll waits 105 s (was 75 s),
+  the test 120 s, and the comment names the two BullMQ timings below; `docs/runbook.md`
+  "Scheduled jobs" now says a crashed scan is taken over "within 30 to 90 seconds" (was "about
+  a minute"). Cause, proven: BullMQ's stalled check sets `stalled-check` for `stalledInterval`
+  (30 s) and the same worker's next pass comes from a `setTimeout(30 s)` started after the
+  reply; both count whole milliseconds, so a pass can reach Redis while its own previous key is
+  still set and skip (4–12% of passes measured). In the test the dead copy's key always costs
+  the first pass, the 30.8 s pass marks the job and the 60.8 s pass frees it (third run at
+  61.1 s); when that pass skips, the job is freed at 90.8 s and `runs` is 0 at 75 s. At most one
+  pass in a row can skip (a skipped pass sets no key), so ~91.5 s is the bound.
 - **Booking advance guarded (`c8fc338`):** `advanceIfFullyAccepted`
   (`apps/api/src/dispatch/dispatch.service.ts`) writes ASSEMBLY_AND_ESCALATION with an
   `updateMany` guarded on the status it read and stops (no audit, no event) when no row moved.
@@ -69,27 +80,28 @@ e2e race.
 
 ## Verified
 
-All on 2026-12-12, second session (the booking advance guard, `c8fc338`).
+All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
 
-- Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
+- Session start: the owner's dev stack was `pnpm dev` under turbo (no Playwright process);
   stopped with `kill -INT` on turbo, ports 3000–3003 free. `pnpm audit --prod`: the same 7
   entries (uuid, deepmerge-ts, minimatch ×2, glob ×2, unzipper), all deferred.
-- Gate 1: the new live race test failed on the old code at once (2 `reservation.fully_accepted`
-  rows for one booking); the new unit test failed too (CANCELLED overwritten with
-  ASSEMBLY_AND_ESCALATION). With the fix: `dispatch.service.test.ts` 28/28,
-  `dispatch-copies.integration.test.ts` 5/5, and the race test alone 3 more runs × 20 rounds.
+- Gate 1: the crash test passed every unforced run (3 alone, the file twice, 8 parallel probe
+  scenarios, the full live suite once), third run at 61.1 s each time. The skip was measured
+  with a single worker at a short `stalledInterval`, counting passes against the distinct
+  `stalled-check` values a second connection saw: 100 ms 13/197, 250 ms 24/199, 500 ms
+  9/200 passes found the key still set. Forcing the key just before the freeing pass
+  reproduced the symptom 4 of 4 (stalled at 90.8 s, third run 91.1 s, `runs` 0 at 75 s).
+  With the fix the file is 14/14 (the crash test 61.2 s).
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
   31/31 (1772 passed, 100 skipped, 0 failed), `… build` 19/19.
-- `pnpm e2e` (seven projects, 1.8 h): 227 passed, 3 skipped, 3 failed, all `responsive.spec.ts`
-  `page.goto` stalls late in the run (`:134` and `:142` at ds07-1024, `:134` at ds07-1440;
-  the storefront's `next-server` had restarted 9 min before the end, the desk's at 10 GB). On a
-  fresh stack: `responsive.spec.ts` at ds07-1024 + ds07-1440, 14/14.
+- `pnpm e2e` (seven projects, 1.7 h): 227 passed, 3 skipped, 3 failed, all storefront
+  navigations late in the run (the desk's `next-server` at 9.8 GB, the storefront's restarted
+  6.5 min before the end): `storefront.spec.ts:6` (the click to `/en/destinations/trinidad`
+  never navigated), `responsive.spec.ts:154` at ds07-768 (`ERR_ABORTED`) and `:134` at
+  ds07-1440 (240 s goto). On fresh stacks: `storefront.spec.ts` 4/4, `responsive.spec.ts` at
+  ds07-768 + ds07-1440 14/14.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 98/99. The miss is
-  `scheduler-copies.integration.test.ts` "takes the scan over from a copy that died" (`runs`
-  stayed 0 within 75 s); alone it failed 2 of 3 runs. Redis/BullMQ only, unique queue names,
-  does not import `dispatch.service.ts`, so not this change; it passed last session. Not
-  diagnosed.
+  test/*.integration.test.ts` from apps/api: 24 files, 99/99 (before and after the fix).
 - No browser check: nothing user-facing changed.
 - The owner's dev stack was restarted with the Task 0 settings and left running (3001
   `/health`, 3000 `/en`, 3002 `/login` answer 200).
@@ -162,11 +174,18 @@ All on 2026-12-12, second session (the booking advance guard, `c8fc338`).
   without running it, so nothing was logged. Keep `autorun: false` plus `startWorker`.
 - **`job.remove()` throws when a worker holds the job; `queue.remove(id)` returns 0** instead
   (2026-12-11). A re-used job id is also ignored while the old job is still running.
-- **A one-slot queue waits out a dead copy**: BullMQ needs two 30 s passes to free an abandoned
-  job, so the crash test takes 30–60 s; a shorter wait looks like a stuck queue.
+- **A one-slot queue waits out a dead copy**: BullMQ needs two effective 30 s passes to free an
+  abandoned job, and a pass skips when it finds the previous pass's `stalled-check` key still
+  set: another copy's (the crash test's dead copy, always its first pass) or, by a millisecond,
+  its own (4–12% of passes, 2026-12-12). The crash test takes ~61 s, ~91 s when the freeing pass
+  skips; a shorter wait looks like a stuck queue. To prove such timing, force the key with a
+  `redis.set(... 'PX', ...)` just before the pass (probe kept out of the repo) rather than
+  waiting for the race; a probe that awaits a Redis call inside `moveStalledJobsToWait` delays
+  the next pass and hides the skip.
 - **`pkill -f <pattern>` kills the agent's own shell** when the pattern also appears in that
   command line (2026-12-09: `pkill -f "PORT=30"` in a line that started `PORT=30…` APIs
-  ended the call with exit 144). Kill by the PID from `ss -ltnp`.
+  ended the call with exit 144). So does `for p in $(pgrep -f <pattern>); do kill $p` (twice on
+  2026-12-12, `"next dev"` and `'next/dist/bin/next'`). Kill by the PID from `ss -ltnp`.
 - **Chromium hides a missing Tab stop** (2026-12-11): it makes a scrolling box with nothing
   focusable inside a Tab stop by itself, so a keyboard e2e alone passes without the fix. Assert
   axe's `scrollable-region-focusable` too, with enough content to overflow the box.
@@ -360,9 +379,9 @@ All on 2026-12-12, second session (the booking advance guard, `c8fc338`).
    S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
    counsel or the agency answers; a warm-up GET per path in
    `storefront-shared-layout.spec.ts`:57 (Traps); making `payments.spec.ts:55` prove the
-   confirm (Traps, "A desk page's text"); the intermittent `scheduler-copies` "takes the scan
-   over" live test (Verified: 2 of 3 runs failed on 2026-12-12; reproduce, then name why no run
-   happens within 75 s before touching the timeout).
+   confirm (Traps, "A desk page's text"); `dispatch.bullmq.integration.test.ts` leaves its
+   `dispatch-test-<ms>` queue in Redis each run (4 small keys; ~95 left in the dev Redis):
+   obliterate it after the test, as `scheduler-copies` does.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -611,3 +630,10 @@ All on 2026-12-12, second session (the booking advance guard, `c8fc338`).
   booking). Guarded on the status read, as `flagReservation` does, over a row lock: the write
   only needs to know it still found DISPATCH_IN_PROGRESS. The desk-move case is a unit test with
   the fake's read flipping the row, since a live one cannot place the desk's write in the gap.
+- 2026-12-12 — the owner picked the intermittent `scheduler-copies` crash test (over S4 and the
+  two e2e hardenings). It passed all 14 unforced runs this session, so the cause was named from
+  BullMQ 6.3.8's `stalledChecker` and `moveStalledJobsToWait-9.lua`, the skip measured with a
+  short-interval probe, and the failure reproduced by forcing the key before the freeing pass
+  (4 of 4 at 91.1 s, `runs` 0 at 75 s). Raised the test's wait to cover BullMQ's bound over
+  shortening `stalledInterval` through a new scheduler option: production keeps 30 s, and a
+  crashed daily scan taking 90 s instead of 60 s needs no product change.
