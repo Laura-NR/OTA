@@ -1,6 +1,6 @@
 import { PrismaClient } from '@ota/db';
 import { convertForDisplay } from '@ota/domain';
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test, type Page, type Request } from '@playwright/test';
 
 import { deleteReservationFixture } from './fixtures';
 import { signIn } from './helpers';
@@ -201,15 +201,22 @@ test.describe('display currencies (M9)', () => {
       callbackPath: `/bookings/${reservationId}`,
     });
     const section = page.getByRole('region', { name: /^Payments/ });
+    // Retried only until the click sends the confirm (a click before hydration
+    // sends nothing), then the answer is awaited: the page proves nothing about
+    // the commit, since from PENDING_PAYMENT the desk already shows a
+    // "CONFIRMED" transition button, and the API answers only after the
+    // booking's documents are rendered.
+    let confirm: Request | undefined;
     await expect(async () => {
-      await section.getByRole('button', { name: 'Mark paid' }).click();
-      await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible({
-        timeout: 3_000,
-      });
+      const sent = page.waitForRequest(/\/payments\/[^/]+\/confirm$/, { timeout: 3_000 });
+      await section.getByRole('button', { name: 'Mark paid' }).click({ timeout: 3_000 });
+      confirm = await sent;
     }).toPass();
+    expect((await confirm!.response())?.ok()).toBe(true);
     const locked = await prisma.reservation.findUniqueOrThrow({
       where: { id: reservationId },
     });
+    expect(locked.status).toBe('CONFIRMED');
     expect(locked.displayCurrency).toBe('GBP');
     expect(Number(locked.displayRate)).toBe(gbp);
     await expect(
