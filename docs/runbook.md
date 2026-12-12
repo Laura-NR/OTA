@@ -60,7 +60,7 @@ these stop; synchronous API traffic continues but readiness fails.
 
 With several API copies each job still runs once: the copies share the queues, and a scan
 never starts while another copy is on the last one. If the API dies in the middle of a scan,
-another copy (or the restarted one) takes it over within about a minute and skips the emails
+another copy (or the restarted one) takes it over within 30 to 90 seconds and skips the emails
 already sent.
 
 After downtime:

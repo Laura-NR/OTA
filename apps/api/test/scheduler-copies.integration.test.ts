@@ -122,9 +122,13 @@ describe.skipIf(!redisUrl)('scheduled jobs with two API copies (live Redis)', ()
       runs += 1;
     });
 
-    // BullMQ looks for abandoned jobs every 30 s and takes two passes.
-    await expect.poll(() => runs, { timeout: 75_000 }).toBeGreaterThanOrEqual(3);
-  }, 90_000);
+    // BullMQ looks for abandoned jobs every 30 s: the dead copy's pass holds off
+    // this copy's first, the next marks the job and the one after frees it, at
+    // about 61 s. A pass can also find the key its own copy set 30 s earlier
+    // still in Redis (both clocks count whole milliseconds) and skip, so the job
+    // may only be freed at about 91 s.
+    await expect.poll(() => runs, { timeout: 105_000 }).toBeGreaterThanOrEqual(3);
+  }, 120_000);
 
   describe('dispatch timeouts', () => {
     it('keeps a timeout that fell due while no copy was ready to handle it', async () => {
