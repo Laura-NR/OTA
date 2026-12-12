@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-11
+- **Updated:** 2026-12-12
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -30,7 +30,9 @@
   not yet tried in Safari or with a screen reader. The same day, an offer's timeout that falls
   due while the API restarts is no longer lost (before, the booking was never flagged), and a
   supplier's answer sent at the moment the timer fires is either recorded or refused, never
-  half of each.
+  half of each. Since 2026-12-12, when the last two services of a booking are accepted at
+  the same moment, the booking moves on to assembly once, and a change the desk makes to it at
+  that moment is no longer undone.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).

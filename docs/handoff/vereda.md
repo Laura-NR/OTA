@@ -2,15 +2,22 @@
 
 ## Goal
 
-The owner's pick (2026-12-12): fix the `display-currencies.spec.ts:163` race that failed
-late in four full e2e runs. Test-only; no app, migration, dependency, route or DTO change.
-The session before (2026-12-11) made Cookie settings list the Compare selection and the
-offline caches.
+The owner's pick (2026-12-12, second session): guard the booking's advance to
+ASSEMBLY_AND_ESCALATION (`advanceIfFullyAccepted`). API-only; no migration, dependency, route
+or DTO change. The session before it, the same day, fixed the `display-currencies.spec.ts:163`
+e2e race.
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
   `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Booking advance guarded (`c8fc338`):** `advanceIfFullyAccepted`
+  (`apps/api/src/dispatch/dispatch.service.ts`) writes ASSEMBLY_AND_ESCALATION with an
+  `updateMany` guarded on the status it read and stops (no audit, no event) when no row moved.
+  Before, an unconditional `update` let two accepts of a booking's last two items advance it
+  twice, and overwrote a desk move (CANCELLED, ACTION_REQUIRED) made between the read and the
+  write. Proofs: `dispatch.service.test.ts` "leaves a booking the desk moved…" and
+  `dispatch-copies.integration.test.ts` "advances a booking once…" (20 rounds).
 - **Currency race fixed (`44d7134`):** in `e2e/display-currencies.spec.ts` the GBP deposit
   test retries the Mark paid click only until it sends the confirm (`page.waitForRequest`,
   3 s per try), then awaits that request's response before the Prisma read, and asserts the
@@ -62,25 +69,27 @@ offline caches.
 
 ## Verified
 
-All on 2026-12-12 (the currency race, `44d7134`).
+All on 2026-12-12, second session (the booking advance guard, `c8fc338`).
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
-  stopped with `kill -INT` on turbo, ports 3000–3003 free.
-- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7, all deferred.
-- Gate 1: with a temporary `page.route` holding the confirm POST 4 s, the old spec failed at
-  once as in the full runs (`displayCurrency` `null`, the serial follower did not run). With
-  the fix: 3/3 at 4 s, 3/3 at 20 s, and 3/3 without the route (all on the owner's stack).
+  stopped with `kill -INT` on turbo, ports 3000–3003 free. `pnpm audit --prod`: the same 7
+  entries (uuid, deepmerge-ts, minimatch ×2, glob ×2, unzipper), all deferred.
+- Gate 1: the new live race test failed on the old code at once (2 `reservation.fully_accepted`
+  rows for one booking); the new unit test failed too (CANCELLED overwritten with
+  ASSEMBLY_AND_ESCALATION). With the fix: `dispatch.service.test.ts` 28/28,
+  `dispatch-copies.integration.test.ts` 5/5, and the race test alone 3 more runs × 20 rounds.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1771 passed, 99 skipped, 0 failed), `… build` 19/19 (cached pages check 18 routes × 3
-  locales).
-- `pnpm e2e` (seven projects, 1.7 h): 227 passed, 3 skipped, 3 failed, all late-run stalls:
-  `storefront.spec.ts:6` (test 164: the destination click did not navigate in 15 s) and
-  `responsive.spec.ts:134` / `:142` at ds07-1440 (240 s timeouts; desk `next-server` 9.1 GB,
-  the storefront's restarted). `display-currencies.spec.ts` passed 3/3, but early (tests
-  34–36), so the full run is not proof under late-run load; the delayed-request runs are.
-  On a fresh stack afterwards: `storefront.spec.ts` + `responsive.spec.ts` at ds07-1440, 11/11.
+  31/31 (1772 passed, 100 skipped, 0 failed), `… build` 19/19.
+- `pnpm e2e` (seven projects, 1.8 h): 227 passed, 3 skipped, 3 failed, all `responsive.spec.ts`
+  `page.goto` stalls late in the run (`:134` and `:142` at ds07-1024, `:134` at ds07-1440;
+  the storefront's `next-server` had restarted 9 min before the end, the desk's at 10 GB). On a
+  fresh stack: `responsive.spec.ts` at ds07-1024 + ds07-1440, 14/14.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 98/98.
+  test/*.integration.test.ts` from apps/api: 24 files, 98/99. The miss is
+  `scheduler-copies.integration.test.ts` "takes the scan over from a copy that died" (`runs`
+  stayed 0 within 75 s); alone it failed 2 of 3 runs. Redis/BullMQ only, unique queue names,
+  does not import `dispatch.service.ts`, so not this change; it passed last session. Not
+  diagnosed.
 - No browser check: nothing user-facing changed.
 - The owner's dev stack was restarted with the Task 0 settings and left running (3001
   `/health`, 3000 `/en`, 3002 `/login` answer 200).
@@ -90,9 +99,6 @@ All on 2026-12-12 (the currency race, `44d7134`).
 - **Not guarded, recorded in known limitations:** a forced scan (`POST`) beside a scheduled one,
   and a copy cut off from Redis for over 30 s in the middle of a scan, can send an email twice;
   a daily scan due while every copy is down is skipped (runbook "Scheduled jobs").
-- `advanceIfFullyAccepted` still writes without a guard: two suppliers accepting a booking's
-  last two items at the same instant can record the move to ASSEMBLY_AND_ESCALATION twice
-  (read, not reproduced; a request race, not a scheduled job, so left alone).
 - **The fan-out with two copies behind Caddy is untested**: the proof connected the socket
   straight to one API. Polling across copies (S4) is undecided, so no two-copy deploy yet.
 - Events published while a copy's subscriber is reconnecting are lost to that copy (S3a, by
@@ -135,6 +141,12 @@ All on 2026-12-12 (the currency race, `44d7134`).
 
 ## Traps
 
+- **A status write after a read must be guarded** (2026-12-12, `c8fc338`): every reservation
+  status write in `dispatch.service.ts` is now an `updateMany` on `{id, status: <read>}` that
+  stops when `count` is 0 (`flagReservation`, `advanceIfFullyAccepted`). A plain `update`
+  after a `findUnique` races both a second API copy and the desk. The live race needs both
+  accepts to commit before either reads, so one round can miss it; it failed on the first run
+  at 20 rounds.
 - **A desk page's text proves nothing about a commit** (`display-currencies.spec.ts:163`,
   fixed 2026-12-12, `44d7134`): from PENDING_PAYMENT `ReservationActions` shows a transition
   button labelled exactly "CONFIRMED" (`reservation-actions.tsx`, `to.replaceAll`), so a
@@ -348,7 +360,9 @@ All on 2026-12-12 (the currency race, `44d7134`).
    S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
    counsel or the agency answers; a warm-up GET per path in
    `storefront-shared-layout.spec.ts`:57 (Traps); making `payments.spec.ts:55` prove the
-   confirm (Traps, "A desk page's text"); a guard on `advanceIfFullyAccepted` (Assumptions).
+   confirm (Traps, "A desk page's text"); the intermittent `scheduler-copies` "takes the scan
+   over" live test (Verified: 2 of 3 runs failed on 2026-12-12; reproduce, then name why no run
+   happens within 75 s before touching the timeout).
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -359,7 +373,8 @@ All on 2026-12-12 (the currency race, `44d7134`).
      takes due jobs and drops them. Scan queues have a global concurrency of 1 across API
      copies. A dispatch timer is one job per offer, keyed by its deadline, and cancelling is
      best effort: handleTimeout, accept and decline claim the offer with a guarded updateMany,
-     so a new write to an offered service item must do the same. Live proofs:
+     so a new write to an offered service item must do the same; the booking's own status
+     writes (flagReservation, advanceIfFullyAccepted) are guarded on the status read. Live proofs:
      scheduler-copies and dispatch-copies .integration.test.ts.>`
    - `<2026-12-11: a scrolling box with no controls inside is a named Tab stop: Table takes
      scrollRegionLabel, any other box takes tabIndex={0}, aria-label and a role (region, or
@@ -591,3 +606,8 @@ All on 2026-12-12 (the currency race, `44d7134`).
   `afterAll` delete) run while documents are still being written. Reproduced with a
   temporary `page.route` delay rather than a committed one, to keep the spec plain.
   `payments.spec.ts:55` was flagged, not changed (outside the pick).
+- 2026-12-12 — the owner picked the guard on the booking's advance (over the two e2e
+  hardenings and S4). Reproduced live first (two `reservation.fully_accepted` rows for one
+  booking). Guarded on the status read, as `flagReservation` does, over a row lock: the write
+  only needs to know it still found DISPATCH_IN_PROGRESS. The desk-move case is a unit test with
+  the fake's read flipping the row, since a live one cannot place the desk's write in the gap.
