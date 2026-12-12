@@ -17,9 +17,10 @@ const runIntegration = process.env.RUN_DB_INTEGRATION === '1';
 const ROUNDS = 10;
 
 /**
- * Live proof of the dispatch timeout against Postgres when two API copies act
- * at once: two services, each with its own connection pool, stand for the two
- * copies. Each race runs several rounds, since one round can miss it. Run with
+ * Live proof of dispatch against Postgres when two API copies act at once
+ * (timeouts, answers, the booking's advance): two services, each with its own
+ * connection pool, stand for the two copies. Each race runs several rounds,
+ * since one round can miss it. Run with
  * `RUN_DB_INTEGRATION=1 pnpm --filter @ota/api exec vitest run
  * test/dispatch-copies.integration.test.ts` against a migrated dev database.
  */
@@ -194,6 +195,22 @@ describe.skipIf(!runIntegration)(
           expected,
           expected,
         ]);
+      }
+    }, 60_000);
+
+    it('advances a booking once when its last two items are accepted together', async () => {
+      for (let round = 0; round < ROUNDS * 2; round += 1) {
+        const booking = await offeredBooking(2);
+        await Promise.all([
+          one.accept(booking.itemIds[0]!, worker),
+          two.accept(booking.itemIds[1]!, worker),
+        ]);
+
+        const reservation = await prisma.reservation.findUniqueOrThrow({
+          where: { id: booking.id },
+        });
+        expect(reservation.status).toBe('ASSEMBLY_AND_ESCALATION');
+        expect(await audits('reservation.fully_accepted', booking.id)).toBe(1);
       }
     }, 60_000);
 

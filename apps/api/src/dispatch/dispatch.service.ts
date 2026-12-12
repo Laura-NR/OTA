@@ -702,10 +702,16 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
     const from = reservation.status as ReservationStatus;
     assertTransition(from, ReservationStatus.AssemblyAndEscalation);
-    await this.prisma.reservation.update({
-      where: { id: reservationId },
+    // The last two items can be accepted at once, in different API copies, and
+    // the desk can move the booking after the read above: only the write that
+    // still finds it in dispatch advances it.
+    const advanced = await this.prisma.reservation.updateMany({
+      where: { id: reservationId, status: from },
       data: { status: ReservationStatus.AssemblyAndEscalation },
     });
+    if (advanced.count === 0) {
+      return;
+    }
     await this.audit(actor, reservationId, 'reservation.fully_accepted');
     this.telemetry.stateChanged({
       bookingCode: reservation.bookingCode,

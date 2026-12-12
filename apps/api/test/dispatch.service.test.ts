@@ -504,6 +504,50 @@ describe('DispatchService', () => {
     expect(scheduler.cancelled).toEqual(scheduler.scheduled);
   });
 
+  it('leaves a booking the desk moved while the last acceptance was being read', async () => {
+    const prisma = createFakePrisma(store);
+    const reservations = (
+      prisma as unknown as {
+        reservation: {
+          findUnique: (args: {
+            where: { id: string };
+            include?: { serviceItems?: boolean };
+          }) => Promise<unknown>;
+        };
+      }
+    ).reservation;
+    const read = reservations.findUnique;
+    service = new DispatchService(
+      prisma,
+      scheduler,
+      publisher,
+      fakeOperatingSettings(),
+      new ServerTelemetry(sink),
+    );
+    await service.startDispatch(RESERVATION_ID, OPERATOR);
+    let deskMoved = false;
+    reservations.findUnique = async (args) => {
+      const row = await read(args);
+      if (!deskMoved && args.include?.serviceItems) {
+        deskMoved = true;
+        store.reservations[0]!.status = ReservationStatus.Cancelled;
+      }
+      return row;
+    };
+
+    await service.accept(ITEM_ID, {
+      id: WORKER_USER_ID,
+      email: 'guide@example.test',
+      role: 'SERVICE_WORKER',
+    });
+
+    expect(deskMoved).toBe(true);
+    expect(store.reservations[0]?.status).toBe(ReservationStatus.Cancelled);
+    expect(store.audits.map(({ action }) => action)).not.toContain(
+      'reservation.fully_accepted',
+    );
+  });
+
   it('scopes a worker response to the worker own item (no peer leakage)', async () => {
     store.suppliers = [
       makeSupplier({ id: GUIDE_ONE }),
