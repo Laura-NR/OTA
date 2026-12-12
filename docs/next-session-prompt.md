@@ -1,8 +1,9 @@
 # Next session prompt
 
 Prepared 2026-12-12, after the `display-currencies.spec.ts` e2e race was fixed on `vereda`.
-Paste the block below to start the next session. It holds only what starts a session; the state of the work is in `docs/production-readiness.md` and the
-branch's handoff, so do not copy their content here.
+Paste the block below to start the next session. It holds only what starts a session; the
+state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
+copy their content here.
 
 ```text
 Project: OTA — a Cuban inbound-tourism travel-agency platform for Vereda Expeditions. Repo
