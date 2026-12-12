@@ -1,16 +1,22 @@
-# Handoff — vereda — updated 2026-12-11 (second session)
+# Handoff — vereda — updated 2026-12-12
 
 ## Goal
 
-The owner's pick (2026-12-11, second session): Cookie settings lists the storage flagged on
-2026-11-29 (the Compare selection, the shell cache, the offline kit). No migration,
-dependency, route or DTO change. The session before made the scheduled jobs and dispatch
-timeouts run once with two API copies.
+The owner's pick (2026-12-12): fix the `display-currencies.spec.ts:163` race that failed
+late in four full e2e runs. Test-only; no app, migration, dependency, route or DTO change.
+The session before (2026-12-11) made Cookie settings list the Compare selection and the
+offline caches.
 
 ## State
 
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): this session's
-  commits, from `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
+  `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Currency race fixed (`44d7134`):** in `e2e/display-currencies.spec.ts` the GBP deposit
+  test retries the Mark paid click only until it sends the confirm (`page.waitForRequest`,
+  3 s per try), then awaits that request's response before the Prisma read, and asserts the
+  row is CONFIRMED. The confirm's answer comes after the rate lock (first transaction), the
+  transition and the PDFs (`ReservationsService.transition` awaits `documents.generate`), so
+  nothing is in flight when the test reads or ends.
 - **Cookie settings as built (`ccf18b5`):** `STORED` in
   `apps/storefront/src/app/[locale]/legal/cookies/page.tsx` gains `compare`
   (`COMPARE_SELECTION_KEY`, now in `lib/compare-limits.ts`, the server-safe module, and read by
@@ -56,27 +62,28 @@ timeouts run once with two API copies.
 
 ## Verified
 
-All on 2026-12-11, second session (Cookie settings, `ccf18b5`).
+All on 2026-12-12 (the currency race, `44d7134`).
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo, no Playwright process;
   stopped with `kill -INT` on turbo, ports 3000–3003 free.
-- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7 as before, all deferred.
+- `pnpm audit --prod`: 7 entries (5 moderate, 2 high), the same 7, all deferred.
+- Gate 1: with a temporary `page.route` holding the confirm POST 4 s, the old spec failed at
+  once as in the full runs (`displayCurrency` `null`, the serial follower did not run). With
+  the fix: 3/3 at 4 s, 3/3 at 20 s, and 3/3 without the route (all on the owner's stack).
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1771 passed, 98 live skipped, 1 skipped), `… build` 19/19, and the storefront's cached
-  pages check still lists 18 routes × 3 locales (Cookie settings stays cached).
-- `pnpm e2e --project=default e2e/storefront-telemetry.spec.ts` alone: 6/6 (the new rows and
-  the `ota-shell-v1` cache check).
-- `pnpm e2e` (seven projects, 1.6 h): 226 passed, 3 skipped, 1 did not run, 3 failed, all
-  late-run: `display-currencies.spec.ts:163` (the race in Traps; its serial follower did not
-  run), `responsive.spec.ts:134` at ds07-768 and `:142` at ds07-1440 (240 s timeouts, storefront
-  `next-server` at 9.0 GB RSS). On fresh stacks afterwards: `display-currencies.spec.ts` 3/3;
-  `responsive.spec.ts` at ds07-768 and ds07-1440 14/14.
+  31/31 (1771 passed, 99 skipped, 0 failed), `… build` 19/19 (cached pages check 18 routes × 3
+  locales).
+- `pnpm e2e` (seven projects, 1.7 h): 227 passed, 3 skipped, 3 failed, all late-run stalls:
+  `storefront.spec.ts:6` (test 164: the destination click did not navigate in 15 s) and
+  `responsive.spec.ts:134` / `:142` at ds07-1440 (240 s timeouts; desk `next-server` 9.1 GB,
+  the storefront's restarted). `display-currencies.spec.ts` passed 3/3, but early (tests
+  34–36), so the full run is not proof under late-run load; the delayed-request runs are.
+  On a fresh stack afterwards: `storefront.spec.ts` + `responsive.spec.ts` at ds07-1440, 11/11.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
   test/*.integration.test.ts` from apps/api: 24 files, 98/98.
-- Browser, on the restarted dev stack, Cookie settings in es/en/fr at 390, 1024 and 1280: no
-  sideways scroll (`scrollWidth − clientWidth` 0); the three names in IBM Plex Mono, 16 px on
-  the 390 cards and 14 px in the table from 1024, like the other rows; screenshots read.
-- The owner's dev stack was restarted with the Task 0 settings and left running.
+- No browser check: nothing user-facing changed.
+- The owner's dev stack was restarted with the Task 0 settings and left running (3001
+  `/health`, 3000 `/en`, 3002 `/login` answer 200).
 
 ## Assumptions & unknowns
 
@@ -128,16 +135,16 @@ All on 2026-12-11, second session (Cookie settings, `ccf18b5`).
 
 ## Traps
 
-- **`display-currencies.spec.ts:163` is a test race, mechanism found** (2026-12-11, second
-  session; it failed late in the full run again, as on 11-11, 11-14 and 11-21): from
-  PENDING_PAYMENT the desk's `ReservationActions` shows a transition button labelled exactly
-  "CONFIRMED" (`apps/backoffice/src/components/reservation-actions.tsx`, `to.replaceAll`), so
-  the spec's `getByText('CONFIRMED', { exact: true })` after Mark paid passes at once and the
-  Prisma read can run before the confirm commits. The trace: text visible 108 ms after the
-  confirm POST started, which never answered within the test. The lock itself is in the
-  confirm transaction (`payments.service.ts`, `lockRate`), so the dev-traps "visibility"
-  guess is ruled out, and the POST body carried `displayCurrency: "GBP"`. Fix (not done, not
-  in the pick): wait on the status badge or `expect.poll` the row's `displayCurrency`.
+- **A desk page's text proves nothing about a commit** (`display-currencies.spec.ts:163`,
+  fixed 2026-12-12, `44d7134`): from PENDING_PAYMENT `ReservationActions` shows a transition
+  button labelled exactly "CONFIRMED" (`reservation-actions.tsx`, `to.replaceAll`), so a
+  `getByText('CONFIRMED', { exact: true })` after Mark paid passes at once. Before a database
+  read, await the action's own response (`waitForRequest` in the retry, then
+  `request.response()`). Reproduce such a race with a `page.route` that holds the request
+  (4 s failed the old spec every time). Same false signal, no read after it:
+  `payments.spec.ts:55` (its "confirms the booking" passes whether or not the confirm lands)
+  and `payment-schedule.spec.ts:130` (followed by a post-commit wait, so safe). The
+  `docs/dev-traps.md` 2026-11-11 hint about this spec is answered by this line.
 - **A BullMQ worker that starts in its constructor eats jobs** (2026-12-11): Nest registers the
   handler later, in `onModuleInit`, and the old `if (this.handler)` guard completed the job
   without running it, so nothing was logged. Keep `autorun: false` plus `startWorker`.
@@ -340,8 +347,8 @@ All on 2026-12-11, second session (Cookie settings, `ccf18b5`).
    server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
    S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
    counsel or the agency answers; a warm-up GET per path in
-   `storefront-shared-layout.spec.ts`:57 (Traps); the `display-currencies.spec.ts:163` race
-   fix (Traps).
+   `storefront-shared-layout.spec.ts`:57 (Traps); making `payments.spec.ts:55` prove the
+   confirm (Traps, "A desk page's text"); a guard on `advanceIfFullyAccepted` (Assumptions).
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -579,3 +586,8 @@ All on 2026-12-11, second session (Cookie settings, `ccf18b5`).
   name over hardcoded strings on the page; for the one name `sw.js` duplicates, an e2e check of
   the browser's real caches over a unit test (the storefront has no unit tests). The privacy
   paragraph was not touched (agency copy for counsel).
+- 2026-12-12 — the currency race: await the confirm's own response over polling the row,
+  because the API answers only after the PDFs, so a poll would let the test (and its
+  `afterAll` delete) run while documents are still being written. Reproduced with a
+  temporary `page.route` delay rather than a committed one, to keep the spec plain.
+  `payments.spec.ts:55` was flagged, not changed (outside the pick).
