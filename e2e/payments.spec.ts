@@ -51,7 +51,17 @@ test.describe('payment pipeline', () => {
     await page.getByRole('button', { name: 'Create payment link' }).click();
     await expect(page.getByRole('button', { name: 'Mark paid' })).toBeVisible();
 
+    // The page proves nothing here: from PENDING_PAYMENT the desk already shows a
+    // "CONFIRMED" transition button. The confirm's answer comes after the commit
+    // and the booking's documents, so the rows are read once it is in.
+    const confirm = page.waitForRequest(/\/payments\/[^/]+\/confirm$/);
     await page.getByRole('button', { name: 'Mark paid' }).click();
-    await expect(page.getByText('CONFIRMED', { exact: true })).toBeVisible();
+    expect((await (await confirm).response())?.ok()).toBe(true);
+    const booking = await prisma.reservation.findUniqueOrThrow({
+      where: { bookingCode: 'E2E0001' },
+      select: { status: true, payments: { select: { status: true } } },
+    });
+    expect(booking.status).toBe('CONFIRMED');
+    expect(booking.payments).toEqual([{ status: 'PAID' }]);
   });
 });
