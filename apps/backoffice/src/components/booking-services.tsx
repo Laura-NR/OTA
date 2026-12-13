@@ -27,6 +27,11 @@ import { bookingDates, hoursMinutes, money, opsTime } from '@/lib/ops-format';
 
 import { useDeskAlerts } from './desk-alerts';
 import { StartDispatchButton } from './dispatch-controls';
+import {
+  PhoneAnswerButton,
+  PhoneAnswerDialog,
+  type PhoneAnswerTarget,
+} from './phone-answer';
 import { RedispatchPanel, type RedispatchTarget } from './redispatch-panel';
 import { BriefButton, RecordStepButton } from './service-job-actions';
 import {
@@ -71,7 +76,8 @@ export interface BookingServicesProps {
  * dashboard; `A` on a row acknowledges that service's red alert through the
  * shell's desk alerts, as on the matrix. W-Job: each service shows the
  * worker's latest step, and the desk writes the worker's brief and records a
- * step phoned in.
+ * step phoned in. An open offer's answer can be recorded from a call, and a
+ * service resting on one says so (docs/phone-answers-plan.md).
  */
 export function BookingServices({
   reservationId,
@@ -92,6 +98,7 @@ export function BookingServices({
   const router = useRouter();
   const [nowMs, setNowMs] = useState(serverNow);
   const [target, setTarget] = useState<RedispatchTarget | null>(null);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneAnswerTarget | null>(null);
   const alerts = useDeskAlerts();
   const boardRow = alerts?.rows.find((row) => row.reservationId === reservationId);
 
@@ -168,6 +175,17 @@ export function BookingServices({
               OPEN_ITEM_STATUSES.includes(item.status) &&
               (alert !== 'NONE' || item.status === 'UNASSIGNED');
             const taken = item.status === 'ACCEPTED' || item.status === 'FULFILLED';
+            const phoneAnswerable: PhoneAnswerTarget | null =
+              canManage && item.status === 'OFFERED' && item.supplierId && offer?.deadline
+                ? {
+                    serviceItemId: item.id,
+                    supplierId: item.supplierId,
+                    deadline: offer.deadline,
+                    workerName: item.supplierName,
+                    service,
+                    bookingCode,
+                  }
+                : null;
             const hasBrief = Boolean(
               item.brief.meetingPoint || item.brief.dropOff || item.brief.workerBrief,
             );
@@ -214,6 +232,19 @@ export function BookingServices({
                       now={now}
                       amberThreshold={clock.amberThreshold}
                     />
+                    {item.phoneAnswer ? (
+                      <span className="text-caption text-secondary">
+                        {t(
+                          item.phoneAnswer.answer === 'ACCEPTED'
+                            ? 'phoneAccepted'
+                            : 'phoneDeclined',
+                          {
+                            name: item.phoneAnswer.by ?? t('phoneSomeone'),
+                            time: opsTime(item.phoneAnswer.at, locale),
+                          },
+                        )}
+                      </span>
+                    ) : null}
                     {item.currentStep ? (
                       <span className="text-caption text-secondary">
                         {t('stepLine', {
@@ -237,6 +268,13 @@ export function BookingServices({
                         <Icon name="phone" />
                         {t('call')}
                       </a>
+                    ) : null}
+                    {phoneAnswerable ? (
+                      <PhoneAnswerButton
+                        service={service}
+                        bookingCode={bookingCode}
+                        onClick={() => setPhoneTarget(phoneAnswerable)}
+                      />
                     ) : null}
                     {acknowledgeable ? (
                       <Button
@@ -314,6 +352,12 @@ export function BookingServices({
         target={target}
         onClose={() => setTarget(null)}
         onOffered={() => router.refresh()}
+      />
+      <PhoneAnswerDialog
+        channel="desk"
+        target={phoneTarget}
+        onClose={() => setPhoneTarget(null)}
+        onRecorded={() => router.refresh()}
       />
     </div>
   );

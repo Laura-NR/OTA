@@ -38,6 +38,11 @@ import { bookingDates, countdown, hoursMinutes, opsTime } from '@/lib/ops-format
 import { AlertStrip } from './alert-strip';
 import { useDeskAlerts } from './desk-alerts';
 import { KpiCard } from './kpi-card';
+import {
+  PhoneAnswerButton,
+  PhoneAnswerDialog,
+  type PhoneAnswerTarget,
+} from './phone-answer';
 import { RedispatchPanel, type RedispatchTarget } from './redispatch-panel';
 import {
   itemAlert,
@@ -135,10 +140,14 @@ export function OpsDesk({
   const { rows, now, connected, red, amber, isAcknowledged } = alerts;
   const nowMs = now.getTime();
   const [target, setTarget] = useState<RedispatchTarget | null>(null);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneAnswerTarget | null>(null);
   const track = useDeskTelemetry();
   /** Whether this empty spell of the matrix was reported (T-Events). */
   const emptyReported = useRef(false);
-  /** The booking whose re-dispatch went out, to take focus back if its button goes. */
+  /**
+   * The booking whose re-dispatch went out, or whose phone answer was
+   * recorded, to take focus back if its button goes.
+   */
   const restoreFocusTo = useRef<string | null>(null);
 
   useEffect(() => alerts.seed(initialRows, initialMute), [initialRows, initialMute]);
@@ -222,6 +231,18 @@ export function OpsDesk({
       canManage &&
       OPEN_ITEM_STATUSES.includes(item.status) &&
       (alert !== 'NONE' || item.status === 'UNASSIGNED');
+    const phoneAnswerable: PhoneAnswerTarget | null =
+      canManage && item.status === 'OFFERED' && item.supplierId && item.deadline
+        ? {
+            serviceItemId: item.id,
+            reservationId: row.reservationId,
+            supplierId: item.supplierId,
+            deadline: item.deadline,
+            workerName: item.supplierName,
+            service,
+            bookingCode: row.bookingCode,
+          }
+        : null;
 
     return (
       <div key={item.id} className="flex min-w-32 flex-col gap-1.5">
@@ -254,6 +275,15 @@ export function OpsDesk({
             <Icon name="phone" className="h-3.5 w-3.5" />
             {item.workerPhone}
           </a>
+        ) : null}
+        {phoneAnswerable ? (
+          <span className="self-start">
+            <PhoneAnswerButton
+              service={service}
+              bookingCode={row.bookingCode}
+              onClick={() => setPhoneTarget(phoneAnswerable)}
+            />
+          </span>
         ) : null}
         {reroute ? (
           <Button
@@ -623,6 +653,15 @@ export function OpsDesk({
         onClose={() => setTarget(null)}
         onOffered={() => {
           restoreFocusTo.current = target?.reservationId ?? null;
+          void alerts!.refresh();
+        }}
+      />
+      <PhoneAnswerDialog
+        channel="desk"
+        target={phoneTarget}
+        onClose={() => setPhoneTarget(null)}
+        onRecorded={() => {
+          restoreFocusTo.current = phoneTarget?.reservationId ?? null;
           void alerts!.refresh();
         }}
       />

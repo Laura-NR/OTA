@@ -1972,7 +1972,10 @@
         "stepSave": "Registrar paso",
         "cancel": "Cancelar",
         "close": "Cerrar",
-        "failed": "No se pudo guardar: {message}"
+        "failed": "No se pudo guardar: {message}",
+        "phoneAccepted": "Aceptó por teléfono · registrado por {name} · {time}",
+        "phoneDeclined": "Rechazó por teléfono · registrado por {name} · {time}",
+        "phoneSomeone": "la central"
       },
       "payments": "Pagos",
       "paymentsDescription": "Los enlaces se crean cuando la reserva está SECURED_AND_INVOICED; el primer pago recibido (el depósito o el importe completo) la confirma, y el resto se paga después.",
@@ -2287,6 +2290,29 @@
       "dispatching": "Despachando…",
       "start": "Iniciar despacho",
       "failed": "Falló el despacho"
+    },
+    "phoneAnswer": {
+      "open": "Registrar respuesta…",
+      "openFor": "Registrar la respuesta por teléfono · {service} · {code}",
+      "title": "Respuesta por teléfono · {service} · {code}",
+      "description": "Lo que {worker} dijo por teléfono queda como su respuesta a esta oferta, con tu nombre, como si hubiera respondido en la app.",
+      "theWorker": "el colaborador",
+      "legend": "¿Qué respondió {worker}?",
+      "accepted": "Aceptó por teléfono",
+      "acceptedHint": "El servicio es suyo. La reserva avanza cuando todos los servicios están aceptados.",
+      "declined": "Rechazó por teléfono",
+      "declinedHint": "El servicio pasa a rojo y espera una reasignación.",
+      "reason": "Motivo que dio",
+      "reasonHint": "Como lo escribiría el colaborador en la app. Máximo 500 caracteres.",
+      "chooseFirst": "Primero elige su respuesta.",
+      "reasonNeeded": "Escribe el motivo que dio.",
+      "record": "Registrar respuesta",
+      "recording": "Registrando…",
+      "cancel": "Cancelar",
+      "close": "Cerrar",
+      "changed": "Esta oferta cambió con el diálogo abierto: caducó, ya tiene respuesta o se reasignó. No se registró nada.",
+      "closeToReread": "Cierra para ver cómo está la oferta ahora.",
+      "failed": "No se pudo registrar la respuesta."
     },
     "priceQuote": {
       "priceOn": "Precio en",

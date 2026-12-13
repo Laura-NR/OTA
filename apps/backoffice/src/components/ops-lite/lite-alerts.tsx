@@ -16,6 +16,11 @@ import { bookingDates, countdown, money, opsDate, opsTime } from '@/lib/ops-form
 import { RefundActions } from '../refund-actions';
 import { useDeskAlerts, type FlaggedItem } from '../desk-alerts';
 import { EmergencyAlerts } from '../emergency-alerts';
+import {
+  PhoneAnswerButton,
+  PhoneAnswerDialog,
+  type PhoneAnswerTarget,
+} from '../phone-answer';
 import { OPEN_ITEM_STATUSES } from '../service-item-status';
 import { LiteRedispatch } from './lite-redispatch';
 
@@ -149,6 +154,7 @@ export function LiteAlerts({
   /** The item whose re-dispatch list is showing. */
   const [redispatching, setRedispatching] = useState<string | null>(null);
   const [sent, setSent] = useState<SentOffer[]>([]);
+  const [phoneTarget, setPhoneTarget] = useState<PhoneAnswerTarget | null>(null);
   const [extending, setExtending] = useState<string | null>(null);
   const [extended, setExtended] = useState<Record<string, string>>({});
   const [paymentError, setPaymentError] = useState<string | null>(null);
@@ -269,6 +275,31 @@ export function LiteAlerts({
         <Icon name="phone" />
         {t('call', { name: name.split(' ')[0] ?? name })}
       </a>
+    );
+  }
+
+  /** "Record answer…" after a call, while the offer is still open. */
+  function phoneAnswerButton(entry: FlaggedItem) {
+    const { item, row } = entry;
+    if (!canManage || item.status !== 'OFFERED' || !item.supplierId || !item.deadline) {
+      return null;
+    }
+    const target: PhoneAnswerTarget = {
+      serviceItemId: item.id,
+      reservationId: row.reservationId,
+      supplierId: item.supplierId,
+      deadline: item.deadline,
+      workerName: item.supplierName,
+      service: service(item.serviceType),
+      bookingCode: row.bookingCode,
+    };
+    return (
+      <PhoneAnswerButton
+        size="md"
+        service={target.service}
+        bookingCode={target.bookingCode}
+        onClick={() => setPhoneTarget(target)}
+      />
     );
   }
 
@@ -525,6 +556,7 @@ export function LiteAlerts({
             />
             <div className="flex flex-wrap gap-2">
               {callButton(entry)}
+              {phoneAnswerButton(entry)}
               {openBooking(entry.row.reservationId)}
             </div>
             {redispatchControl(entry, t('amber.redispatch'), 'secondary')}
@@ -655,6 +687,12 @@ export function LiteAlerts({
       ) : null}
 
       <p className="text-caption text-muted">{t('note')}</p>
+      <PhoneAnswerDialog
+        channel="ops_lite"
+        target={phoneTarget}
+        onClose={() => setPhoneTarget(null)}
+        onRecorded={() => void alerts!.refresh()}
+      />
     </div>
   );
 }
