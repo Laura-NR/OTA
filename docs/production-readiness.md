@@ -32,7 +32,9 @@
   supplier's answer sent at the moment the timer fires is either recorded or refused, never
   half of each. Since 2026-12-12, when the last two services of a booking are accepted at
   the same moment, the booking moves on to assembly once, and a change the desk makes to it at
-  that moment is no longer undone.
+  that moment is no longer undone. Since 2026-12-13 the desk can record a worker's yes or no
+  taken on the phone ("Record answer…" beside each Call link; your choices P1a–P5a,
+  `docs/phone-answers-plan.md`), so a booking can reach assembly without the worker app.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -58,7 +60,7 @@
 - **Mailbox:** one mailbox, `info@veredaexpeditions.com`, bought with the domain. More
   addresses get added as needed.
 - **Supplier confirmations:** wait for the worker app (ADR 0007). The desk "confirmed by phone"
-  action is not built (§3, A3).
+  action is not built (§3, A3). *Built 2026-12-13, your pick: see §3, A3.*
 - **Counsel and the team:** the owner talks to them and says when the legal entity and its
   documents are ready. Until then, nothing is bought or deployed beyond the domain and mailbox.
 - **AI provider:** still open. The suggestions are in §6.
@@ -117,6 +119,10 @@
       page on `app.<domain>`, the in-app update prompt and signed JS updates. Before the first
       release, on the APK machine and the server: runbook "Releasing the worker app" (the
       update signing key and its two backups, the QR, the DNS record, `WORKER_APP_PUBLIC_URL`).
+      *2026-12-13:* the fallback is built, your pick (`docs/phone-answers-plan.md`): the desk
+      records the yes or no a worker gives on the phone to an open offer, from the booking, the
+      Dashboard or Ops Lite, with the operator's name. Services can now reach ACCEPTED without
+      the app; the APK and the field test are still to come.
 - [x] **A4. Mock AI.** *Done 2026-11-09:* the desk's AI ("Draft with AI" in Messages, the AI
       summary on Reports, translation) now has its own switch, "AI assistant" (Settings ›
       Thresholds › Features, two Super Admins like the other flags). Production also holds it off

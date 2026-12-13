@@ -346,6 +346,20 @@ straight to W-Home, so the step is never in the way of a job. It reads the same
 `GET /worker/credentials` summary as W-Credentials, so the two screens cannot disagree; if that
 read fails, the step says where to look and still lets the worker continue.
 
+## Amendment, 2026-12-13: the desk's "confirmed by phone"
+
+The owner picked the fallback of the 2026-11-08 amendment (readiness §3 A3) and approved
+`docs/phone-answers-plan.md` P1a–P5a. Until the field test, no worker runs the app, so the
+desk records what a worker says on the phone: "Record answer…" beside each Call link of an
+open offer (the booking's Services card, the Dashboard's board, Ops Lite's amber card), then
+Accepted or Declined with the reason (`POST /service-items/:id/phone-answer`, Operations and
+Super Admin). It is the worker's answer to the offer the desk read, written as the app's would
+be: the same guarded claim, so the timer, a re-dispatch or the worker's own answer can win and
+the desk is told the offer changed. The audit row names the operator and `via: 'phone'`; no
+migration, no dependency. A worker's own answer that repeats the one the service holds is
+answered as done, so the app's saved answer never reads "the offer expired". It stays the way
+in for suppliers without a smartphone or data once the app is in use.
+
 ## Sources (read 2026-10-14)
 
 - Twilio Cuba guidelines: https://www.twilio.com/en-us/guidelines/cu/sms

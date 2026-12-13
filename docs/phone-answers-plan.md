@@ -2,6 +2,12 @@
 
 - **Date:** 2026-12-13
 - **Status:** Approved 2026-12-13 by the owner, P1a, P2a, P3, P4a and P5a as recommended.
+  Built 2026-12-13 as §3 lists, with one correction: the booking's audit trail lists only the
+  booking's own rows, never its services', so a phone answer could not show there. The
+  booking's Services row says it instead ("Accepted by phone · recorded by <name> · <time>"),
+  from an additive, nullable `phoneAnswer` on the desk's service item, read from the latest
+  answer row (no migration). The surfaces render one dialog each, not one per row, so a live
+  update to the row leaves an open dialog in place.
 - **Reader:** the owner. On 2026-12-13 the owner picked readiness §3 A3's fallback, the desk's
   "confirmed by phone" action (ADR 0007, amendment of 2026-11-08), as the next item.
 - **Migration:** none with the recommended choices (P2b would need one). **New dependency:**
@@ -54,9 +60,10 @@
 **P2. Where "by phone" is kept.**
 - **(a) Recommended: in the audit row, no migration.** The same `dispatch.accept` /
   `dispatch.decline` actions, with the staff member as actor and metadata
-  `{ via: 'phone', supplierId, channel: 'desk' | 'ops_lite' }`. The booking's audit timeline
-  then reads "<staff name> · accepted by phone for <worker>". The offer row is written exactly
-  as the app's answer would be, so reliability counts it: the worker did answer. The PII Tier 3
+  `{ via: 'phone', supplierId, channel: 'desk' | 'ops_lite' }`. The booking's Services row
+  then reads "Accepted by phone · recorded by <name> · <time>" (see Status). The offer row is
+  written exactly as the app's answer would be, so reliability counts it: the worker did
+  answer. The PII Tier 3
   purge already covers both actions (a decline's `reason` is redacted).
 - (b) Two columns on `dispatch_offers` (`answered_via`, `recorded_by_user_id`). Only worth a
   migration if a report must split app answers from phone answers; none does today.
@@ -101,7 +108,7 @@ sees the board but may not act, as today). The route joins the authorization mat
   routes are added to `apps/api/test/authorization.e2e.test.ts`, with unit tests for the race
   (an offer re-dispatched or timed out between the dialog and the send: 409, nothing written).
 - **Desk** (`apps/backoffice`): one `PhoneAnswerDialog` used by `booking-services.tsx`,
-  `ops-desk.tsx` and `ops-lite/lite-alerts.tsx`; words in en/es/fr; the audit timeline's line
+  `ops-desk.tsx` and `ops-lite/lite-alerts.tsx`; words in en/es/fr; the Services row's line
   for a phone answer. Existing components and tokens only (Dialog, RadioGroup, Textarea,
   Button); the gap (no artboard designs it) goes in the ADR 0006 amendment.
 - **Docs:** this plan's status, ADR 0007 (the fallback is built), readiness §1 and §3 A3, the
@@ -116,6 +123,6 @@ sees the board but may not act, as today). The route joins the authorization mat
 - Live (`RUN_DB_INTEGRATION=1`): the phone accept racing the timer and the worker's own decline
   on a real database, one winner, the ledger consistent (beside `dispatch-copies`).
 - e2e: on the board, record a yes by phone for an offered service and see the booking move on;
-  on the booking page, record a no with a reason and see it go red with the reason in the
-  audit timeline; Ops Lite at 390 px.
+  on the booking page, record a no with a reason and see it go red, the Services row naming
+  who took it; an offer that times out with the dialog open is refused; Ops Lite at 390 px.
 - Browser check at 390, 1024 and 1280 (the dialog, both desk surfaces and Ops Lite).

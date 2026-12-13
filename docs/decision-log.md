@@ -1003,3 +1003,14 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   page and the writers share one constant per name; `public/sw.js` cannot import, so the e2e
   checks the browser holds a cache by the listed shell name. The tenant's privacy paragraph
   on cookies (agency copy) was left as it is. No migration, dependency or route change.
+- 2026-12-13 — the owner's pick: the desk's "confirmed by phone" (readiness §3 A3's
+  fallback), with `docs/phone-answers-plan.md` P1a–P5a as recommended: the desk answers only
+  the open offer it read (yes, or no with a reason), the "by phone" mark lives in the audit row
+  (no migration), Operations and Super Admin under the `dispatch` row, a button beside every
+  Call link, and a worker's repeated answer is taken as done. The build chose one
+  `recordAnswer` path for the app's and the desk's answers, so the race guards, timer cancel,
+  advance and flag cannot drift apart; one dialog per surface (as the re-dispatch drawer) so a
+  live update cannot close it mid-call; the Services row, not the booking's audit trail (which
+  lists only the booking's own rows), to say a service rests on a phone answer. The owner also
+  approved deleting the 97 `dispatch-test-*` queues and the `probe-skip-*` key from the dev
+  Redis (389 keys, done). No migration, dependency or new screen.

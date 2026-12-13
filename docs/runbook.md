@@ -105,6 +105,20 @@ docker exec -it ota-redis redis-cli zcard bull:dispatch:delayed
 If Redis was restarted and jobs were lost, the operations desk can re-dispatch
 from the reservation workbench (one-click re-dispatch on `/escalation`).
 
+### A worker answers by phone, not in the app
+
+While an offer is open, an Operations or Super Admin records what the worker said
+with "Record answer…" beside the Call link (the booking's Services card, the
+Dashboard's board, Ops Lite's amber card): Accepted, or Declined with the reason
+(`POST /service-items/:id/phone-answer`, `docs/phone-answers-plan.md`). It counts
+as the worker's answer: the timer stops, the booking moves on or turns red, and
+reliability counts it. The audit row (`dispatch.accept` / `dispatch.decline` on the
+`ServiceItem`) carries `via: 'phone'`, the supplier and `channel`, with the operator
+as actor; the booking's Services row shows "… by phone · recorded by <name>".
+If the dialog says the offer changed, the timer, a re-dispatch or the worker's own
+answer got there first and nothing was written: close it and act on what the page
+shows. A timed-out offer cannot take a late yes: re-dispatch instead.
+
 ### Email not arriving
 
 - Dev: open Mailpit at http://localhost:8025. Magic links and the retention /

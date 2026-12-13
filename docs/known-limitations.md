@@ -9,6 +9,12 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **Answers taken by phone (2026-12-13, `docs/phone-answers-plan.md`):** only an open offer
+  takes one. A worker who says yes after the timer ran out cannot be recorded, and, since a
+  supplier is offered a service once, cannot be offered it again: the desk re-dispatches to
+  someone else (P1c, the late yes, was not chosen). Nothing tells the worker that the desk
+  recorded their answer (no SMS or push yet); the app shows the job at its next refresh. The
+  phone answer is the operator's word: nothing records the call itself.
 - **Live updates across API copies (2026-12-09, `docs/socket-fanout-plan.md`):** with
   `SOCKET_FANOUT=redis`, events raised while a copy's Redis connection is down are lost to the
   other copies (pub/sub keeps nothing); their desks catch up on the next event or a reload. The

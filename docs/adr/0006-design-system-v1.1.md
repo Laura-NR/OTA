@@ -1011,7 +1011,8 @@ the owner prefers Plausible CE when it is built). No migration, no new dependenc
   `dispatch_started`, `redispatch`, `all_accepted`, `offer_declined`, `offer_timeout`,
   `no_supplier`), never the free-text reason an operator or worker may type.
 - **Offers:** `offer_sent` and `offer_timeout` carry `timer_h` (the time the supplier had, in
-  hours to two decimals); `offer_accepted` and `offer_declined` carry `minutes_to_answer`. All
+  hours to two decimals); `offer_accepted` and `offer_declined` carry `minutes_to_answer` and,
+  since 2026-12-13, `via` (`app`, or `phone` when the desk recorded the answer after a call). All
   four carry `service_item_id` and `service_type`. The board's hashed `worker_id` is left out
   (reliability already comes from the dispatch ledger), and so is `decline_reason` (free text).
   `offer_viewed` waits for the worker app.
