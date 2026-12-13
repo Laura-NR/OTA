@@ -258,10 +258,12 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
   whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
   session: pending 1, 0, 0). Fixed 2026-12-13 (`113532f`): a throwaway GET of each path first;
   it passed on two cold stacks. A new comparison of two fetches on `next dev` needs the same.
-- **A dev stack started as the agent's background task dies with the turn** (2026-12-13): the
-  restart via `run_in_background` got SIGINT at 17:53, after the turn ended, and stopped. Start
-  the owner's stack with `setsid nohup pnpm dev > <log> 2>&1 < /dev/null & disown` (with the
-  Task 0 variables) so it has its own session, then check the three URLs.
+- **The restarted dev stack was stopped by a SIGINT** (2026-12-13, 17:53): it was started as the
+  agent's `run_in_background` task, after the turn ended, while another session was editing the
+  tree (the phone-answers files, 17:50–17:53), so the sender is unknown. Start the owner's stack
+  with `setsid nohup pnpm dev > <log> 2>&1 < /dev/null & disown` (with the Task 0 variables)
+  so it has its own session, check the three URLs, and check `git status` for another
+  session's work before stopping or restarting the stack.
 - **Nothing type-checks `e2e/`** (2026-12-13): `pnpm typecheck` is per workspace and the specs
   are in none; Playwright only transpiles them and `eslint .` lints them. A wrong Prisma
   `select` in a spec shows only when it runs. One-off check: `pnpm exec tsc --noEmit --strict
