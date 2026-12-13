@@ -2393,3 +2393,37 @@ token, migration or dependency was added.
   stacked tables.
 - **Checked**: `e2e/message-threads.spec.ts` (Shift+Tab from the reply, Home, End, axe) on all
   four; the ring measured at 390, 1024 and 1280.
+
+## Amendment, 2026-12-13: answers taken by phone
+
+The owner approved the desk's "confirmed by phone" (docs/phone-answers-plan.md P4a): beside
+every Call link to a worker with an open offer (the dashboard's dispatch matrix, the booking's
+Services card, an amber Ops Lite card), the desk records what the worker said on the phone as
+their answer. No board covers it; it is built from existing components and tokens, and no
+migration or dependency was added.
+
+- **The opener** is a secondary "Record answer…" button after Call. It is `sm` (32 px) on the
+  board and the booking, `md` on the Ops Lite card (40 px with a mouse, 44 px on touch), like
+  that card's other actions. Its accessible name adds the service and booking code, because a
+  board shows several at once.
+- **One dialog per surface**: `Dialog size="sm"`, 480 px wide and centred from `md`, a bottom
+  sheet with 12 px top corners below it. It is one dialog per surface rather than one per row,
+  so a live board update does not close it.
+- **The answer** is a `RadioGroup` of two rows with descriptions ("Accepted by phone",
+  "Declined by phone"), nothing chosen by default. The reason field (`Textarea`, 3 rows,
+  500 characters) appears only for a decline, as in the worker app.
+- **The submit** is primary for a yes and destructive for a no, the DS 02 pairing for an action
+  that turns the service red. Until an answer, and a reason for a no, are given, it stays in
+  the tab order with `unavailableReason` (§C 2026-10-29); it is never `disabled`. A refused
+  write (409) shows the destructive alert and leaves the submit unavailable ("Close to re-read")
+  until the dialog closes.
+- **What was decided by phone shows on the Services row** as a caption line under the status:
+  "Accepted by phone · recorded by <name> · HH:MM", `text-xs` in the secondary text colour. The
+  booking's audit timeline lists Reservation rows only, so the line stands in for it.
+- **Checked**: `e2e/phone-answers.spec.ts` (board, booking with axe on the open dialog, a stale
+  offer, Ops Lite at 390). Measured at 390, 1024 and 1280:
+  - The dialog is 390 px wide with 12 px top corners at 390, and 480 px at 1024 and 1280.
+  - The answer rows are at least 44 px tall.
+  - The settled submit is error-600 (#C62828).
+  - The caption is 12 px.
+  - No page scrolls sideways.

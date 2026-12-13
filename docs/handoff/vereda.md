@@ -2,13 +2,30 @@
 
 ## Goal
 
-The owner's pick (2026-12-13): test hardening, three items from the 2026-12-12 Next list.
-Tests only; no product code, migration, dependency, route or DTO change. Before it (2026-12-12):
-the crash take-over live test (`dad3d25`), the guard on the booking's advance to
-ASSEMBLY_AND_ESCALATION (`c8fc338`) and the `display-currencies.spec.ts:163` race (`44d7134`).
+The owner's pick (2026-12-13, later): the desk's "confirmed by phone" (readiness §3 A3's
+fallback), `docs/phone-answers-plan.md` approved P1a–P5a as recommended; no migration,
+dependency or new screen. Earlier the same day: three test hardenings (`75dbcc1`, `113532f`,
+`c49ab7e`); on 2026-12-12 the crash take-over live test, the booking advance guard and the
+`display-currencies.spec.ts:163` race.
 
 ## State
 
+- **Phone answers (2026-12-13):** `7363509` domain + schemas + API, `b1f8c1e` desk,
+  `7d60d80` e2e, docs `356122b`/`07e073d`. `POST /service-items/:id/phone-answer`
+  (`DispatchService.recordPhoneAnswer`, Operations/Super Admin, `@Capability('dispatch')`)
+  takes `{answer, supplierId, deadline[, reason]}` (`phoneAnswerSchema`) and `?channel=`; the
+  pure rules are `packages/domain/src/dispatch/offer-answer.ts` (`phoneAnswerRefusal`,
+  `offerAnswerDecision`, `standingPhoneAnswer`). The worker's accept/decline and the desk's
+  answer share `recordAnswer` (claim, offer row, audit, T-Event with `via`, timer cancel,
+  advance or flag, `/ops` event). A worker's answer that repeats what the item holds is 200 with
+  nothing written. The desk's service item carries `phoneAnswer` (from the latest
+  `dispatch.accept`/`.decline` audit row, `apps/api/src/dispatch/recorded-answers.ts`). Desk:
+  `components/phone-answer.tsx` (`PhoneAnswerButton`, one `PhoneAnswerDialog` per surface) in
+  `booking-services.tsx`, `ops-desk.tsx`, `ops-lite/lite-alerts.tsx` (amber cards only: red
+  ones are not open); words in `backoffice.phoneAnswer` and
+  `backoffice.reservation.services.phone*`.
+- **Dev Redis cleaned (2026-12-13, the owner's yes):** the 97 `dispatch-test-*` queues and the
+  `probe-skip-*` key (389 keys) were deleted; `dbsize` went 449 → 60.
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
   `ccf18b5` on. `origin/vereda` is `9f63cb1`.
 - **Test hardening (2026-12-13):** `75dbcc1` `e2e/payments.spec.ts` awaits Mark paid's
@@ -17,9 +34,7 @@ ASSEMBLY_AND_ESCALATION (`c8fc338`) and the `display-currencies.spec.ts:163` rac
   `113532f` `e2e/storefront-shared-layout.spec.ts` fetches each path once (anonymous,
   discarded) before the compared signed-in and anonymous fetches. `c49ab7e`
   `apps/api/test/dispatch.bullmq.integration.test.ts` closes the scheduler and obliterates its
-  `dispatch-test-<ms>` queue in `finally`. The 97 older `dispatch-test-*` queues (388 keys:
-  `events`, `id`, `marker`, `meta` each; the 97th is this session's reproduction) and one
-  `probe-skip-*` key from 2026-12-12 are still in the dev Redis (Next, item 0). The commit
+  `dispatch-test-<ms>` queue in `finally` (older leftovers deleted, see above). The commit
   message's "5 per run" counted a short-lived fifth key seen right after a run; 4 last.
 - **Crash take-over test fixed (`dad3d25`):** the poll waits 105 s (was 75 s),
   the test 120 s, and the comment names the two BullMQ timings below; `docs/runbook.md`
@@ -89,36 +104,35 @@ ASSEMBLY_AND_ESCALATION (`c8fc338`) and the `display-currencies.spec.ts:163` rac
 
 ## Verified
 
-All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
+All on 2026-12-13 (phone answers: `7363509`, `b1f8c1e`, `7d60d80`, docs `07e073d`, `96626ff`).
 
-- Session start: the owner's dev stack was `pnpm dev` under turbo (no Playwright process);
-  stopped with `kill -INT` on turbo, ports 3000–3003 free. `pnpm audit --prod`: the same 7
-  entries (uuid, deepmerge-ts, minimatch ×2, glob ×2, unzipper), all deferred.
-- Payments spec: a copy of the old spec with the confirm request aborted (`page.route`) passed
-  (the false signal). The new spec passes; its copy with the confirm aborted fails at the
-  answer check, and with it held 4 s passes. E2E0001 ends DRAFT with no receipts.
-- Shared-layout spec: on a cold stack (ports freed, `.next` deleted) the old spec failed at
-  :57 on `/en/packages/trinidad-heritage-trail`, the signed-in (first) markup carrying
-  `<!--$?-->` and `<template id="B:0">`, the anonymous one not. The new spec passed 5/5 on
-  two cold stacks.
-- BullMQ test: one old run took the `dispatch-test-*` keys from 384 to 389 (388 once a
-  short-lived key expired); with the fix three passing runs and one deliberately failing copy
-  (deleted) left the count unchanged.
+- Session start: `pnpm audit --prod` showed the same 7 entries (uuid, deepmerge-ts, minimatch ×2, glob ×2,
+  unzipper), all deferred. Dev Redis: the 389 `dispatch-test-*` debris keys were deleted (dbsize 449 → 60) on
+  the owner's answer.
+- Unit: `offer-answer.test.ts` 20/20; `dispatch.service.test.ts` 37/37 (9 new phone-answer
+  cases). The RBAC matrix carries `POST /service-items/:id/phone-answer` (ops+super).
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1772 passed, 100 skipped, 0 failed), `… build` 19/19.
+  31/31 (1802 passed, 101 skipped, 0 failed), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 99/99.
-- `pnpm e2e` (seven projects, 1.8 h): 225 passed, 3 skipped, 5 failed, all late in the run
-  (the desk's `next-server` at 9.7 GB, the storefront's restarted 7 min before the end): the
-  three of 2026-12-12 (`storefront.spec.ts:6`, `responsive.spec.ts:154` at ds07-414, `:134` at
-  ds07-1440, page loads that never finished) plus `storefront-keep-building.spec.ts:75` (the
-  heading never showed) and `worker-app.spec.ts:627` (the desk's payout line, 2 s). The changed
-  specs passed in it (`payments.spec.ts:46`, `storefront-shared-layout.spec.ts` 5/5). On fresh
-  stacks: keep-building + storefront + worker-app 17/17, `responsive.spec.ts` at ds07-414 +
-  ds07-1440 13 passed, 1 skipped.
-- No browser check: nothing user-facing changed.
-- The owner's dev stack was restarted with the Task 0 settings, detached (`setsid nohup`, see
-  Traps), and left running (3001 `/health`, 3000 `/en`, 3002 `/login` answer 200).
+  test/*.integration.test.ts` from apps/api: 24 files, 100/100. The new race in
+  `dispatch-copies.integration.test.ts` saw both the desk and the timer win; one answer each
+  round. `dispatch-test-*` keys stayed at 0.
+- `e2e/phone-answers.spec.ts` passed 4/4 on its own twice. Full `pnpm e2e` (seven projects,
+  1.8 h): 232 passed, 3 skipped, 2 failed, both late-run page-load stalls already listed in
+  dev-traps (`storefront.spec.ts:6` URL stayed on `/en/destinations`; `responsive.spec.ts:134`
+  at ds07-1024, `goto` timeout on `/join`). The phone-answers spec passed in it. On a fresh stack
+  both passed alone (2/2).
+- Browser check (scratch Playwright script against the dev stack, admin signed in, fixtures
+  E2EPHN08/09 removed after) at 390, 1024 and 1280:
+  - The dialog is a 390 px bottom sheet at 390 and 480 px centred at 1024 and 1280.
+  - The answer rows are 44 px; the submit is 40 px and error-600 once settled.
+  - "Record answer…" is 32 px on the board and booking, 40 px on Ops Lite (mouse pointer).
+  - The caption is 12 px in the secondary colour.
+  - No horizontal scroll.
+  - A capture right after typing the reason catches the submit mid-`transition-colors` (pink);
+    that is not a bug.
+- The owner's dev stack was restarted with the Task 0 settings, detached, and left running
+  (3001 `/health`, 3000 `/en`, 3002 `/login` answer 200).
 
 ## Assumptions & unknowns
 
@@ -258,12 +272,22 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
   whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
   session: pending 1, 0, 0). Fixed 2026-12-13 (`113532f`): a throwaway GET of each path first;
   it passed on two cold stacks. A new comparison of two fetches on `next dev` needs the same.
-- **The restarted dev stack was stopped by a SIGINT** (2026-12-13, 17:53): it was started as the
-  agent's `run_in_background` task, after the turn ended, while another session was editing the
-  tree (the phone-answers files, 17:50–17:53), so the sender is unknown. Start the owner's stack
-  with `setsid nohup pnpm dev > <log> 2>&1 < /dev/null & disown` (with the Task 0 variables)
-  so it has its own session, check the three URLs, and check `git status` for another
-  session's work before stopping or restarting the stack.
+- **The restarted dev stack was stopped by a SIGINT** (2026-12-13, 17:53): the sender was the
+  phone-answers session (`ota-75`), which took that stack for the webServer its own
+  single-spec e2e had left behind and sent SIGINT to its turbo. Two sessions shared the tree
+  and ports 3000–3003 that afternoon. Start the owner's stack with `setsid nohup pnpm dev >
+  <log> 2>&1 < /dev/null & disown` (with the Task 0 variables) so it has its own session,
+  check the three URLs, and before stopping a stack check who started it (`ps -o etime,ppid`
+  up the chain, `git log` for commits you did not make, `ListAgents`) as well as
+  `git status`.
+- **Phone answers** (2026-12-13): the booking's audit trail (`GET /reservations/:id/audit`)
+  lists only `entityType: 'Reservation'` rows, so a service's `dispatch.*` rows never show
+  there; the plan's "timeline" line was corrected to the Services row. `workerAnswerOutcome`
+  already exists in `@ota/domain` (the app's HTTP classifier, `worker/answers.ts`), hence
+  `offerAnswerDecision`. A dialog rendered inside a board row unmounts when a live update
+  changes the row: keep one dialog per surface with a target (as `RedispatchPanel`). In the
+  live race the timer's path is shorter than the desk's, so the desk never won until the
+  timer started 8 ms late on alternate rounds.
 - **Nothing type-checks `e2e/`** (2026-12-13): `pnpm typecheck` is per workspace and the specs
   are in none; Playwright only transpiles them and `eslint .` lints them. A wrong Prisma
   `select` in a spec shows only when it runs. One-off check: `pnpm exec tsc --noEmit --strict
@@ -400,15 +424,21 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
 
 0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
-   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
-   counsel or the agency answers. Owner's call pending: delete the 97 `dispatch-test-*` queues
-   (388 keys, `bull:dispatch-test-*`) and the `bull:probe-skip-*` key left in the dev Redis by
-   earlier runs (test debris; the fixed test no longer adds any).
+   S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's
+   own definitions once counsel or the agency answers; the phone answers' follow-ups if wanted
+   (a late yes after the timer, P1c; telling the worker by SMS once a provider exists).
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-13: the desk records a worker's answer taken by phone at POST
+     /service-items/:id/phone-answer (docs/phone-answers-plan.md), naming the offer it read
+     (supplierId + deadline); it goes through DispatchService.recordAnswer, the one path the
+     worker's accept/decline also take, and its audit row carries via: 'phone', the supplier
+     and the channel. A worker's answer that repeats what the item holds is 200 with nothing
+     written (offerAnswerDecision). The desk's service item carries phoneAnswer, read from the
+     latest dispatch.accept/decline row; the booking's audit trail lists only Reservation rows.>`
    - `<2026-12-11: BullMQ workers are built with autorun: false and started by startWorker
      (apps/api/src/common/redis.ts) once their handler is registered; one that runs earlier
      takes due jobs and drops them. Scan queues have a global concurrency of 1 across API
@@ -666,3 +696,9 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
   Create payment link click already proved the page hydrated. The queue is obliterated from the
   test (a `Queue` of its own, as `scheduler-copies`) over a new scheduler method, keeping
   product code out of the pick. Old leftovers in the dev Redis were not deleted (asked).
+- 2026-12-13 — phone answers: one `recordAnswer` for the app's and the desk's answers (over a
+  second copy of the transaction), so the guards cannot drift; the `phoneAnswer` read from the
+  audit rows rather than a column (P2a, no migration); one dialog per surface so a live update
+  cannot close it mid-call; after a 409 the dialog stays and the surface re-reads on close, the
+  submit then an `unavailableReason`, not `disabled` (§C 2026-10-29). Only amber Ops Lite cards
+  get the button: red ones hold no open offer.
