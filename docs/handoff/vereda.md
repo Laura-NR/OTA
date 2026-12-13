@@ -117,8 +117,8 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
   stacks: keep-building + storefront + worker-app 17/17, `responsive.spec.ts` at ds07-414 +
   ds07-1440 13 passed, 1 skipped.
 - No browser check: nothing user-facing changed.
-- The owner's dev stack was restarted with the Task 0 settings and left running (3001
-  `/health`, 3000 `/en`, 3002 `/login` answer 200).
+- The owner's dev stack was restarted with the Task 0 settings, detached (`setsid nohup`, see
+  Traps), and left running (3001 `/health`, 3000 `/en`, 3002 `/login` answer 200).
 
 ## Assumptions & unknowns
 
@@ -258,6 +258,10 @@ All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
   whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
   session: pending 1, 0, 0). Fixed 2026-12-13 (`113532f`): a throwaway GET of each path first;
   it passed on two cold stacks. A new comparison of two fetches on `next dev` needs the same.
+- **A dev stack started as the agent's background task dies with the turn** (2026-12-13): the
+  restart via `run_in_background` got SIGINT at 17:53, after the turn ended, and stopped. Start
+  the owner's stack with `setsid nohup pnpm dev > <log> 2>&1 < /dev/null & disown` (with the
+  Task 0 variables) so it has its own session, then check the three URLs.
 - **Nothing type-checks `e2e/`** (2026-12-13): `pnpm typecheck` is per workspace and the specs
   are in none; Playwright only transpiles them and `eslint .` lints them. A wrong Prisma
   `select` in a spec shows only when it runs. One-off check: `pnpm exec tsc --noEmit --strict
