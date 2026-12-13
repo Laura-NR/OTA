@@ -13,12 +13,14 @@ import { UserRole } from '@ota/domain';
 import {
   declineServiceItemSchema,
   deskChannelQuerySchema,
+  phoneAnswerSchema,
   reassignServiceItemSchema,
   type DeclineServiceItemRequest,
   type DeskChannelQuery,
   type DispatchBoardRowDto,
   type DispatchCandidateDto,
   type DispatchViewDto,
+  type PhoneAnswerRequest,
   type ReassignServiceItemRequest,
 } from '@ota/schemas';
 
@@ -82,6 +84,19 @@ export class DispatchController {
     @CurrentUser() actor: AuthUser,
   ): Promise<DispatchViewDto> {
     return this.dispatch.decline(id, body.reason, actor);
+  }
+
+  /** A worker's answer the desk took by phone (docs/phone-answers-plan.md). */
+  @Post('service-items/:id/phone-answer')
+  @HttpCode(HttpStatus.OK)
+  @Roles(UserRole.OperationsAdmin, UserRole.SuperAdmin)
+  phoneAnswer(
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(phoneAnswerSchema)) body: PhoneAnswerRequest,
+    @Query(new ZodValidationPipe(deskChannelQuerySchema)) query: DeskChannelQuery,
+    @CurrentUser() actor: AuthUser,
+  ): Promise<DispatchViewDto> {
+    return this.dispatch.recordPhoneAnswer(id, body, actor, query.channel);
   }
 
   @Post('service-items/:id/reassign')

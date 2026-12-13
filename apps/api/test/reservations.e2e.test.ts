@@ -86,8 +86,13 @@ interface CreateArgs {
   };
 }
 interface AuditFindManyArgs {
-  where: { entityType: string; entityId?: string | null };
+  where: {
+    entityType: string;
+    entityId?: string | null | { in: string[] };
+    action?: { in: string[] };
+  };
   include?: { actor?: unknown };
+  select?: { actor?: unknown };
 }
 interface AuditCreateArgs {
   data: {
@@ -242,12 +247,16 @@ function createFakePrisma(state: {
         return entry;
       },
       findMany: async (args: AuditFindManyArgs) => {
+        const { entityId, action } = args.where;
         const rows = state.audits.filter(
           (entry) =>
             entry.entityType === args.where.entityType &&
-            entry.entityId === args.where.entityId,
+            (entityId !== null && typeof entityId === 'object'
+              ? entry.entityId !== null && entityId.in.includes(entry.entityId)
+              : entry.entityId === entityId) &&
+            (!action || action.in.includes(entry.action)),
         );
-        return args.include?.actor
+        return args.include?.actor || args.select?.actor
           ? rows.map((entry) => ({
               ...entry,
               actor: state.users.find((user) => user.id === entry.actorUserId) ?? null,
@@ -601,6 +610,72 @@ describe('reservations API', () => {
       expect(response.body.bookingCode).toBe('ABC12345');
       expect(response.body.travelerEmail).toBe(TRAVELER.email);
       expect(response.body.serviceItems).toEqual([]);
+    });
+
+    it('says which service rests on an answer the desk took by phone, and who took it', async () => {
+      const PHONE_ITEM = '55555555-5555-4555-8555-000000000001';
+      const APP_ITEM = '55555555-5555-4555-8555-000000000002';
+      const SUPPLIER = '66666666-6666-4666-8666-000000000001';
+      const service = (id: string) =>
+        ({
+          id,
+          reservationId: RESERVATION_ID,
+          status: 'ACCEPTED',
+          province: 'La Habana',
+          serviceType: 'GUIDE',
+          serviceDateStart: new Date('2027-05-01T00:00:00Z'),
+          serviceDateEnd: new Date('2027-05-02T00:00:00Z'),
+          supplierId: SUPPLIER,
+          supplier: { user: { fullName: 'Guide One' } },
+          payoutRate: new Prisma.Decimal('80.00'),
+          meetingPoint: null,
+          dropOff: null,
+          workerBrief: null,
+          enRouteAt: null,
+          arrivedAt: null,
+          startedAt: null,
+          finishedAt: null,
+        }) as FakeServiceItem;
+      state.serviceItems = [service(PHONE_ITEM), service(APP_ITEM)];
+      const answeredAt = new Date('2026-12-13T12:10:00Z');
+      state.audits.push(
+        {
+          id: '88888888-8888-4888-8888-000000000101',
+          actorUserId: SUPER_ADMIN.id,
+          action: 'dispatch.accept',
+          entityType: 'ServiceItem',
+          entityId: PHONE_ITEM,
+          metadata: { via: 'phone', supplierId: SUPPLIER, channel: 'desk' },
+          createdAt: answeredAt,
+        },
+        {
+          id: '88888888-8888-4888-8888-000000000102',
+          actorUserId: 'worker-user',
+          action: 'dispatch.accept',
+          entityType: 'ServiceItem',
+          entityId: APP_ITEM,
+          metadata: null,
+          createdAt: answeredAt,
+        },
+      );
+
+      const response = await request(app.getHttpServer())
+        .get(`/reservations/${RESERVATION_ID}`)
+        .set('x-test-user', SUPER_ADMIN.email);
+
+      expect(response.status).toBe(200);
+      expect(
+        response.body.serviceItems.map((item: { id: string; phoneAnswer: unknown }) => [
+          item.id,
+          item.phoneAnswer,
+        ]),
+      ).toEqual([
+        [
+          PHONE_ITEM,
+          { answer: 'ACCEPTED', at: answeredAt.toISOString(), by: SUPER_ADMIN.fullName },
+        ],
+        [APP_ITEM, null],
+      ]);
     });
 
     it('returns 404 for an unknown reservation', async () => {

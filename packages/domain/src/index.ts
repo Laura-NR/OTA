@@ -84,6 +84,16 @@ export {
 } from './dispatch/alert-cue';
 export { SERVICE_TYPE_TO_SUPPLIER_CATEGORIES } from './dispatch/assignment';
 export {
+  OfferAnswer,
+  offerAnswerDecision,
+  phoneAnswerRefusal,
+  standingPhoneAnswer,
+  type OfferAnswerVia,
+  type OfferState,
+  type ReadOffer,
+  type RecordedAnswer,
+} from './dispatch/offer-answer';
+export {
   providerProgress,
   type ProviderProgress,
   type ProviderProgressItem,

@@ -11,6 +11,8 @@ import {
   ReservationStatus,
   assertTransition,
   ofacGate,
+  standingPhoneAnswer,
+  type RecordedAnswer,
   type TransitionReason,
 } from '@ota/domain';
 import type {
@@ -27,6 +29,7 @@ import type {
 
 import type { AuthUser } from '../common/auth/auth-user';
 import { generateBookingCode } from '../common/booking-code';
+import { recordedAnswersByItem } from '../dispatch/recorded-answers';
 import { currentStepDto, jobStepTimes, toJobStepTimesDto } from '../jobs/job-steps';
 import { DocumentsService } from '../documents/documents.service';
 import { NotificationsService } from '../notifications/notifications.service';
@@ -139,7 +142,10 @@ function toServiceItemDto(
   };
 }
 
-function toDetailDto(row: DetailRow): ReservationDetailDto {
+function toDetailDto(
+  row: DetailRow,
+  answers: ReadonlyMap<string, readonly RecordedAnswer[]>,
+): ReservationDetailDto {
   return {
     ...toDto(row),
     travelerId: row.user.id,
@@ -157,8 +163,17 @@ function toDetailDto(row: DetailRow): ReservationDetailDto {
         workerBrief: item.workerBrief,
       },
       steps: toJobStepTimesDto(jobStepTimes(item)),
+      phoneAnswer: phoneAnswerDto(standingPhoneAnswer(item, answers.get(item.id) ?? [])),
     })),
   };
+}
+
+function phoneAnswerDto(
+  answer: RecordedAnswer | null,
+): ReservationDetailDto['serviceItems'][number]['phoneAnswer'] {
+  return answer
+    ? { answer: answer.answer, at: answer.at.toISOString(), by: answer.by }
+    : null;
 }
 
 function toAuditDto(row: AuditRow): AuditLogEntryDto {
@@ -222,7 +237,11 @@ export class ReservationsService {
       throw new NotFoundException(`Reservation ${id} not found`);
     }
 
-    return toDetailDto(reservation);
+    const answers = await recordedAnswersByItem(
+      this.prisma,
+      reservation.serviceItems.map((item) => item.id),
+    );
+    return toDetailDto(reservation, answers);
   }
 
   /** The audit trail for a reservation, newest first. */

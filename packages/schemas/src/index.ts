@@ -274,6 +274,7 @@ export {
   dispatchServiceItemSchema,
   dispatchViewSchema,
   escalationAlertSchema,
+  phoneAnswerSchema,
   reassignServiceItemSchema,
   serviceItemStatusSchema,
   serviceTypeSchema,
@@ -289,6 +290,7 @@ export {
   type DispatchCandidateDto,
   type DispatchServiceItemDto,
   type DispatchViewDto,
+  type PhoneAnswerRequest,
   type ReassignServiceItemRequest,
 } from './dispatch';
 export {

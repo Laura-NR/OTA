@@ -258,6 +258,11 @@ const ROUTES: Route[] = [
     path: `/service-items/${SERVICE_ITEM}/reassign`,
     allowed: 'opsWrite',
   },
+  {
+    method: 'post',
+    path: `/service-items/${SERVICE_ITEM}/phone-answer`,
+    allowed: 'opsWrite',
+  },
   { method: 'post', path: `/service-items/${SERVICE_ITEM}/accept`, allowed: 'worker' },
   { method: 'post', path: `/service-items/${SERVICE_ITEM}/decline`, allowed: 'worker' },
   // The worker app (docs/worker-app-plan.md W5).

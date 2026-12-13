@@ -1,4 +1,4 @@
-import { ServiceItemStatus, ServiceType } from '@ota/domain';
+import { OfferAnswer, ServiceItemStatus, ServiceType } from '@ota/domain';
 import { z } from 'zod';
 
 import { reservationStatusSchema } from './reservation';
@@ -33,6 +33,27 @@ export const reassignServiceItemSchema = z.object({
 });
 
 export type ReassignServiceItemRequest = z.infer<typeof reassignServiceItemSchema>;
+
+/**
+ * The offer the desk was looking at when it called the worker: an answer is
+ * recorded only while that offer still stands (docs/phone-answers-plan.md).
+ */
+const readOfferShape = {
+  supplierId: z.string().uuid(),
+  deadline: z.string().datetime(),
+};
+
+/** `POST /service-items/:id/phone-answer`: a worker's answer the desk took by phone. */
+export const phoneAnswerSchema = z.discriminatedUnion('answer', [
+  z.object({ answer: z.literal(OfferAnswer.Accepted), ...readOfferShape }),
+  z.object({
+    answer: z.literal(OfferAnswer.Declined),
+    ...readOfferShape,
+    reason: declineServiceItemSchema.shape.reason,
+  }),
+]);
+
+export type PhoneAnswerRequest = z.infer<typeof phoneAnswerSchema>;
 
 /** Where a desk action came from: the desk itself or Ops Lite on a phone. */
 export const deskChannelSchema = z.enum(['desk', 'ops_lite']);

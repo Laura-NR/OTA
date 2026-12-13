@@ -35,6 +35,7 @@ describe.skipIf(!runIntegration)(
     let one: DispatchService;
     let two: DispatchService;
     let worker: AuthUser;
+    let operator: AuthUser;
     let supplierId = '';
     let travelerId = '';
     let bookings = 0;
@@ -61,6 +62,10 @@ describe.skipIf(!runIntegration)(
         data: { email: `copies-worker-${suffix}@example.test`, role: 'SERVICE_WORKER' },
       });
       worker = { id: workerUser.id, email: workerUser.email, role: 'SERVICE_WORKER' };
+      const opsUser = await prisma.user.create({
+        data: { email: `copies-ops-${suffix}@example.test`, role: 'OPERATIONS_ADMIN' },
+      });
+      operator = { id: opsUser.id, email: opsUser.email, role: 'OPERATIONS_ADMIN' };
       const traveler = await prisma.user.create({
         data: { email: `copies-traveler-${suffix}@example.test`, role: 'TRAVELER' },
       });
@@ -197,6 +202,55 @@ describe.skipIf(!runIntegration)(
         ]);
       }
     }, 60_000);
+
+    it('keeps one answer when the desk records a phone answer as the worker answers or the timer fires', async () => {
+      const answerAudits = (itemId: string) =>
+        prisma.auditLog.findMany({
+          where: {
+            entityId: itemId,
+            action: { in: ['dispatch.accept', 'dispatch.decline', 'dispatch.timeout'] },
+          },
+          select: { action: true, actorUserId: true },
+        });
+      for (let round = 0; round < ROUNDS * 3; round += 1) {
+        const booking = await offeredBooking(1);
+        const itemId = booking.itemIds[0]!;
+        const read = { supplierId, deadline: deadline.toISOString() };
+        const kind = round % 3;
+        const desk =
+          kind === 1
+            ? one.recordPhoneAnswer(
+                itemId,
+                { answer: 'DECLINED', ...read, reason: 'Ill' },
+                operator,
+              )
+            : one.recordPhoneAnswer(itemId, { answer: 'ACCEPTED', ...read }, operator);
+        const other =
+          kind === 0
+            ? two.decline(itemId, 'unavailable', worker)
+            : kind === 1
+              ? two.accept(itemId, worker)
+              : // The timer's path is shorter: let it start a little late
+                // every other round, so the desk wins some races too.
+                new Promise<void>((resolve) =>
+                  setTimeout(resolve, round % 2 ? 0 : 8),
+                ).then(() => two.handleTimeout(itemId, deadline));
+        const [byPhone] = await Promise.allSettled([desk, other]);
+
+        const item = await prisma.serviceItem.findUniqueOrThrow({
+          where: { id: itemId },
+          include: { dispatchOffers: true },
+        });
+        const written = await answerAudits(itemId);
+        expect(written).toHaveLength(1);
+        expect(item.dispatchOffers[0]!.status).toBe(item.status);
+        const deskWon = byPhone.status === 'fulfilled';
+        expect(written[0]!.actorUserId === operator.id).toBe(deskWon);
+        if (deskWon) {
+          expect(item.status).toBe(kind === 1 ? 'DECLINED' : 'ACCEPTED');
+        }
+      }
+    }, 90_000);
 
     it('advances a booking once when its last two items are accepted together', async () => {
       for (let round = 0; round < ROUNDS * 2; round += 1) {

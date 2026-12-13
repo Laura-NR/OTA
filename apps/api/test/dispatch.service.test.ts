@@ -808,6 +808,195 @@ describe('DispatchService', () => {
     expect(decline?.alert).toBe('RED');
   });
 
+  describe('answers taken by phone (docs/phone-answers-plan.md)', () => {
+    const worker: AuthUser = {
+      id: WORKER_USER_ID,
+      email: 'guide@example.test',
+      role: 'SERVICE_WORKER',
+    };
+    /** The open offer as the desk read it before calling the worker. */
+    const readOffer = () => ({
+      supplierId: store.serviceItems[0]!.supplierId!,
+      deadline: store.serviceItems[0]!.dispatchDeadline!.toISOString(),
+    });
+    const sent = () => sink.recent().map((event) => ({ [event.event]: event.params }));
+
+    it('records the worker’s yes by phone as their answer and moves the booking on', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+
+      const view = await service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'ACCEPTED', ...readOffer() },
+        OPERATOR,
+      );
+
+      expect(view.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+      expect(store.offers[0]?.status).toBe('ACCEPTED');
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.AssemblyAndEscalation);
+      expect(scheduler.cancelled).toEqual(scheduler.scheduled);
+      expect(store.audits.find((row) => row.action === 'dispatch.accept')).toEqual({
+        action: 'dispatch.accept',
+        metadata: { via: 'phone', supplierId: GUIDE_ONE, channel: 'desk' },
+      });
+      expect(sent().slice(2)).toEqual([
+        {
+          offer_accepted: expect.objectContaining({ via: 'phone' }) as unknown,
+        },
+        {
+          booking_state_changed: expect.objectContaining({
+            to: 'ASSEMBLY_AND_ESCALATION',
+            actor: 'ops_admin',
+            reason: 'all_accepted',
+          }) as unknown,
+        },
+      ]);
+      expect(publisher.events.at(-1)).toMatchObject({
+        type: 'dispatch.accept',
+        alert: 'NONE',
+      });
+    });
+
+    it('records a no by phone with its reason, from Ops Lite, and flags the booking red', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+
+      await service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'DECLINED', ...readOffer(), reason: 'Car in the garage' },
+        OPERATOR,
+        'ops_lite',
+      );
+
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Declined);
+      expect(store.serviceItems[0]?.declineReason).toBe('Car in the garage');
+      expect(store.offers[0]).toMatchObject({
+        status: 'DECLINED',
+        declineReason: 'Car in the garage',
+      });
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.ActionRequired);
+      expect(
+        store.audits.find((row) => row.action === 'dispatch.decline')?.metadata,
+      ).toEqual({
+        via: 'phone',
+        supplierId: GUIDE_ONE,
+        channel: 'ops_lite',
+        reason: 'Car in the garage',
+      });
+      expect(publisher.events.at(-1)).toMatchObject({
+        type: 'dispatch.decline',
+        alert: 'RED',
+      });
+    });
+
+    it('refuses an answer for a worker the service was re-dispatched away from', async () => {
+      store.suppliers = [
+        makeSupplier({ id: GUIDE_ONE }),
+        makeSupplier({ id: GUIDE_TWO, userId: 'user-worker-2' }),
+      ];
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      const heard = readOffer();
+      await service.reassign(ITEM_ID, {}, OPERATOR);
+      const before = store.audits.length;
+
+      await expect(
+        service.recordPhoneAnswer(ITEM_ID, { answer: 'ACCEPTED', ...heard }, OPERATOR),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(store.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Offered,
+        supplierId: GUIDE_TWO,
+      });
+      expect(store.audits).toHaveLength(before);
+    });
+
+    it('refuses an answer to an earlier offer of the same service', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      const stale = {
+        ...readOffer(),
+        deadline: new Date(
+          store.serviceItems[0]!.dispatchDeadline!.getTime() - 60_000,
+        ).toISOString(),
+      };
+
+      await expect(
+        service.recordPhoneAnswer(ITEM_ID, { answer: 'ACCEPTED', ...stale }, OPERATOR),
+      ).rejects.toThrow('The offer has changed since it was read');
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Offered);
+    });
+
+    it('refuses an answer once the offer timed out', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      const heard = readOffer();
+      await service.handleTimeout(ITEM_ID, scheduler.scheduled[0]!.deadline);
+
+      await expect(
+        service.recordPhoneAnswer(ITEM_ID, { answer: 'ACCEPTED', ...heard }, OPERATOR),
+      ).rejects.toThrow('Service item is not open for a response');
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
+      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.accept');
+    });
+
+    it('loses to the timer when it fires between the desk’s read and its write', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+
+      const answer = service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'ACCEPTED', ...readOffer() },
+        OPERATOR,
+      );
+      store.serviceItems[0] = {
+        ...store.serviceItems[0]!,
+        status: ServiceItemStatus.Timeout,
+      };
+
+      await expect(answer).rejects.toBeInstanceOf(ConflictException);
+      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.accept');
+    });
+
+    it('answers the worker’s own resent yes as done, writing nothing more (P5a)', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      await service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'ACCEPTED', ...readOffer() },
+        OPERATOR,
+      );
+      const audits = store.audits.length;
+      const events = sink.recent().length;
+
+      const view = await service.accept(ITEM_ID, worker);
+
+      expect(view.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+      expect(store.audits).toHaveLength(audits);
+      expect(sink.recent()).toHaveLength(events);
+    });
+
+    it('answers the worker’s own resent no as done after a phone no', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      await service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'DECLINED', ...readOffer(), reason: 'Ill' },
+        OPERATOR,
+      );
+      const audits = store.audits.length;
+
+      await service.decline(ITEM_ID, 'Ill', worker);
+
+      expect(store.audits).toHaveLength(audits);
+    });
+
+    it('refuses the worker’s decline after the desk recorded their yes', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      await service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'ACCEPTED', ...readOffer() },
+        OPERATOR,
+      );
+
+      await expect(service.decline(ITEM_ID, 'changed my mind', worker)).rejects.toThrow(
+        'Service item is not open for a response',
+      );
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+    });
+  });
+
   describe('T-Events (server)', () => {
     const worker: AuthUser = {
       id: WORKER_USER_ID,
@@ -860,6 +1049,7 @@ describe('DispatchService', () => {
             service_item_id: ITEM_ID,
             service_type: 'GUIDE',
             minutes_to_answer: 12,
+            via: 'app',
           },
         },
         {

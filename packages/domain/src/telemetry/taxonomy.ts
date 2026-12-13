@@ -190,6 +190,7 @@ function serverEvent(
 
 /** The dispatch engine's offers (T-Events offer_*); `offer_viewed` needs the worker app. */
 const OFFER_PARAMS = { service_item_id: 'id', service_type: SERVICE_TYPES } as const;
+const ANSWER_PARAMS = { minutes_to_answer: 'count', via: ['app', 'phone'] } as const;
 
 /**
  * Every event the storefront, the desk and the API emit, with its own
@@ -353,8 +354,9 @@ export const TELEMETRY_EVENTS = {
   }),
   /** An offer made to a supplier; `timer_h` is the time they have to answer. */
   offer_sent: serverEvent({ ...OFFER_PARAMS, timer_h: 'amount' }),
-  offer_accepted: serverEvent({ ...OFFER_PARAMS, minutes_to_answer: 'count' }),
-  offer_declined: serverEvent({ ...OFFER_PARAMS, minutes_to_answer: 'count' }),
+  /** A supplier's answer; `via` is `phone` when the desk recorded it after a call. */
+  offer_accepted: serverEvent({ ...OFFER_PARAMS, ...ANSWER_PARAMS }),
+  offer_declined: serverEvent({ ...OFFER_PARAMS, ...ANSWER_PARAMS }),
   offer_timeout: serverEvent({ ...OFFER_PARAMS, timer_h: 'amount' }),
   // Operations · the desk. Each fires once the API has accepted the
   // operator's action; the role rides on the context.

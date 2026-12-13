@@ -29,8 +29,12 @@ import {
   isFreeForService,
   meetsReliabilityFloor,
   minutesBetween,
+  offerAnswerDecision,
+  OfferAnswer,
+  phoneAnswerRefusal,
   resolveDispatchTimeoutMs,
   serviceCalendarDays,
+  type OfferAnswerVia,
   type ServiceType,
   type SupplierCategory,
   type SupplierReliability,
@@ -42,6 +46,7 @@ import type {
   DispatchCandidateDto,
   DispatchServiceItemDto,
   DispatchViewDto,
+  PhoneAnswerRequest,
   ReassignServiceItemRequest,
 } from '@ota/schemas';
 
@@ -229,43 +234,11 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
 
   async accept(serviceItemId: string, actor: AuthUser): Promise<DispatchViewDto> {
     const item = await this.loadItemForWorker(serviceItemId, actor);
-    this.assertOpenForResponse(item);
-
-    const now = new Date();
-    await this.prisma.$transaction(async (tx) => {
-      await this.claimOffer(tx, item, {
-        status: ServiceItemStatus.Accepted,
-        respondedAt: now,
+    if (this.workerAnswerIsRecorded(item, OfferAnswer.Accepted)) {
+      await this.recordAnswer(item, { answer: OfferAnswer.Accepted }, actor, {
+        via: 'app',
       });
-      await tx.dispatchOffer.updateMany({
-        where: { serviceItemId: item.id, status: 'OFFERED' },
-        data: { status: 'ACCEPTED', respondedAt: now },
-      });
-      await tx.auditLog.create({
-        data: {
-          actorUserId: actor.id,
-          action: 'dispatch.accept',
-          entityType: 'ServiceItem',
-          entityId: item.id,
-        },
-      });
-    });
-    this.offerAnswered('offer_accepted', item, now);
-
-    await this.cancelTimeout(item);
-    await this.advanceIfFullyAccepted(item.reservationId, actor);
-
-    this.escalation.publish({
-      type: 'dispatch.accept',
-      alert: 'NONE',
-      reservationId: item.reservationId,
-      serviceItemId: item.id,
-      supplierId: item.supplierId,
-      province: item.province,
-      workerPhone: null,
-      occurredAt: now.toISOString(),
-    });
-
+    }
     return this.getView(item.reservationId, item.supplierId ?? undefined);
   }
 
@@ -275,46 +248,146 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     actor: AuthUser,
   ): Promise<DispatchViewDto> {
     const item = await this.loadItemForWorker(serviceItemId, actor);
-    this.assertOpenForResponse(item);
+    if (this.workerAnswerIsRecorded(item, OfferAnswer.Declined)) {
+      await this.recordAnswer(item, { answer: OfferAnswer.Declined, reason }, actor, {
+        via: 'app',
+      });
+    }
+    return this.getView(item.reservationId, item.supplierId ?? undefined);
+  }
 
+  /**
+   * The desk records the answer a worker gave on the phone to the offer the
+   * desk was looking at (docs/phone-answers-plan.md P1a). It is the worker's
+   * answer, recorded as the app's would be; only the audit row says who wrote
+   * it down and that it came by phone.
+   */
+  async recordPhoneAnswer(
+    serviceItemId: string,
+    input: PhoneAnswerRequest,
+    actor: AuthUser,
+    channel: DeskChannel = 'desk',
+  ): Promise<DispatchViewDto> {
+    const item = await this.prisma.serviceItem.findUnique({
+      where: { id: serviceItemId },
+      include: { supplier: true },
+    });
+    if (!item) {
+      throw new NotFoundException(`Service item ${serviceItemId} not found`);
+    }
+    const refusal = phoneAnswerRefusal(item, {
+      supplierId: input.supplierId,
+      deadline: new Date(input.deadline),
+    });
+    if (refusal === 'not_open') {
+      throw new ConflictException('Service item is not open for a response');
+    }
+    if (refusal === 'offer_changed') {
+      throw new ConflictException('The offer has changed since it was read');
+    }
+
+    await this.recordAnswer(
+      item,
+      input.answer === OfferAnswer.Declined
+        ? { answer: OfferAnswer.Declined, reason: input.reason }
+        : { answer: OfferAnswer.Accepted },
+      actor,
+      { via: 'phone', channel },
+    );
+    return this.getView(item.reservationId);
+  }
+
+  /**
+   * Whether a worker's own answer is to be written: yes while their offer is
+   * open; no when the item already holds this very answer from them (P5a: the
+   * desk took it by phone, or the app resent it), which is answered as done.
+   * Anything else is refused.
+   */
+  private workerAnswerIsRecorded(
+    item: ServiceItemWithSupplier,
+    answer: OfferAnswer,
+  ): boolean {
+    const decision = item.supplierId
+      ? offerAnswerDecision(item, item.supplierId, answer)
+      : 'refused';
+    if (decision === 'refused') {
+      throw new ConflictException('Service item is not open for a response');
+    }
+    return decision === 'record';
+  }
+
+  /**
+   * Write a supplier's answer to the offer `item` was read with, then move the
+   * booking on (every service accepted) or flag it for the desk (a decline).
+   */
+  private async recordAnswer(
+    item: ServiceItemWithSupplier,
+    response:
+      | { answer: typeof OfferAnswer.Accepted }
+      | { answer: typeof OfferAnswer.Declined; reason: string },
+    actor: AuthUser,
+    source: { via: 'app' } | { via: 'phone'; channel: DeskChannel },
+  ): Promise<void> {
+    const accepted = response.answer === OfferAnswer.Accepted;
+    const reason = accepted ? null : response.reason;
+    const byPhone =
+      source.via === 'phone'
+        ? { via: source.via, supplierId: item.supplierId, channel: source.channel }
+        : {};
     const now = new Date();
     await this.prisma.$transaction(async (tx) => {
-      await this.claimOffer(tx, item, {
-        status: ServiceItemStatus.Declined,
-        respondedAt: now,
-        declineReason: reason,
-      });
+      await this.claimOffer(
+        tx,
+        item,
+        accepted
+          ? { status: ServiceItemStatus.Accepted, respondedAt: now }
+          : {
+              status: ServiceItemStatus.Declined,
+              respondedAt: now,
+              declineReason: reason,
+            },
+      );
       await tx.dispatchOffer.updateMany({
         where: { serviceItemId: item.id, status: 'OFFERED' },
-        data: { status: 'DECLINED', respondedAt: now, declineReason: reason },
+        data: accepted
+          ? { status: 'ACCEPTED', respondedAt: now }
+          : { status: 'DECLINED', respondedAt: now, declineReason: reason },
       });
+      const metadata = reason === null ? byPhone : { ...byPhone, reason };
       await tx.auditLog.create({
         data: {
           actorUserId: actor.id,
-          action: 'dispatch.decline',
+          action: accepted ? 'dispatch.accept' : 'dispatch.decline',
           entityType: 'ServiceItem',
           entityId: item.id,
-          metadata: { reason },
+          ...(Object.keys(metadata).length > 0 ? { metadata } : {}),
         },
       });
     });
-    this.offerAnswered('offer_declined', item, now);
+    this.offerAnswered(
+      accepted ? 'offer_accepted' : 'offer_declined',
+      item,
+      now,
+      source.via,
+    );
 
     await this.cancelTimeout(item);
-    await this.flagReservation(item.reservationId, actor, reason, 'offer_declined');
+    if (reason === null) {
+      await this.advanceIfFullyAccepted(item.reservationId, actor);
+    } else {
+      await this.flagReservation(item.reservationId, actor, reason, 'offer_declined');
+    }
 
     this.escalation.publish({
-      type: 'dispatch.decline',
-      alert: 'RED',
+      type: accepted ? 'dispatch.accept' : 'dispatch.decline',
+      alert: accepted ? 'NONE' : 'RED',
       reservationId: item.reservationId,
       serviceItemId: item.id,
       supplierId: item.supplierId,
       province: item.province,
-      workerPhone: item.supplier?.primaryPhone ?? null,
+      workerPhone: accepted ? null : (item.supplier?.primaryPhone ?? null),
       occurredAt: now.toISOString(),
     });
-
-    return this.getView(item.reservationId, item.supplierId ?? undefined);
   }
 
   /**
@@ -727,11 +800,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     event: 'offer_accepted' | 'offer_declined',
     item: ServiceItem,
     now: Date,
+    via: OfferAnswerVia,
   ): void {
     this.telemetry.emit(event, {
       service_item_id: item.id,
       service_type: item.serviceType,
       minutes_to_answer: item.offeredAt ? minutesBetween(item.offeredAt, now) : undefined,
+      via,
     });
   }
 
@@ -884,15 +959,10 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       });
   }
 
-  private assertOpenForResponse(item: ServiceItem): void {
-    if (item.status !== ServiceItemStatus.Offered) {
-      throw new ConflictException('Service item is not open for a response');
-    }
-  }
-
   /**
-   * Record a worker's answer only while the offer they read still stands: its
-   * timeout, or the desk's re-dispatch, may land between the read and here.
+   * Record an answer only while the offer it was read with still stands: its
+   * timeout, the desk's re-dispatch, or the other side's answer (the worker's
+   * own, or the desk's by phone) may land between the read and here.
    */
   private async claimOffer(
     tx: Prisma.TransactionClient,

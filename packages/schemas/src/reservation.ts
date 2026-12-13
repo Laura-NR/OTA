@@ -1,4 +1,5 @@
 import {
+  OfferAnswer,
   RESERVATION_STATUSES,
   ServiceItemStatus,
   ServiceType,
@@ -126,6 +127,18 @@ export const reservationDeskItemSchema = reservationServiceItemSchema.extend({
   /** W-Job J1, J2: the desk's brief for the worker and each step's time. */
   brief: jobBriefSchema,
   steps: jobStepTimesSchema,
+  /**
+   * The worker's answer the desk recorded by phone, while the service still
+   * rests on it; null when the answer came from the app or there is none.
+   */
+  phoneAnswer: z
+    .object({
+      answer: z.enum([OfferAnswer.Accepted, OfferAnswer.Declined]),
+      at: z.string(),
+      /** The staff member who recorded it: their name, else their email. */
+      by: z.string().nullable(),
+    })
+    .nullable(),
 });
 
 export type ReservationDeskItemDto = z.infer<typeof reservationDeskItemSchema>;
