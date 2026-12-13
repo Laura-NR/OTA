@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-12, after the crash take-over live test was fixed on `vereda`.
+Prepared 2026-12-13, after three tests were hardened on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,7 +21,7 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-12) fixed the intermittent crash take-over live test (dad3d25).
+Last session (2026-12-13) hardened three tests (75dbcc1, 113532f, c49ab7e).
 Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
@@ -31,7 +31,7 @@ is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-1
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
-tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-12) stay deferred
+tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-13) stay deferred
 (settled); re-run `pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the
@@ -46,7 +46,7 @@ build`; kill any listener on 3000–3003 by PID and confirm the ports are free (
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
 REDIS_URL=redis://localhost:6379 on the 24 `test/*.integration.test.ts` files (99/99 on
-2026-12-12). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
+2026-12-13). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
 

@@ -1,17 +1,26 @@
-# Handoff — vereda — updated 2026-12-12 (third session)
+# Handoff — vereda — updated 2026-12-13
 
 ## Goal
 
-The owner's pick (2026-12-12, third session): the intermittent live test
-`scheduler-copies.integration.test.ts` "takes the scan over from a copy that died". Test and
-runbook only; no product code, migration, dependency, route or DTO change. Earlier the same day:
-the guard on the booking's advance to ASSEMBLY_AND_ESCALATION (`c8fc338`) and the
-`display-currencies.spec.ts:163` e2e race (`44d7134`).
+The owner's pick (2026-12-13): test hardening, three items from the 2026-12-12 Next list.
+Tests only; no product code, migration, dependency, route or DTO change. Before it (2026-12-12):
+the crash take-over live test (`dad3d25`), the guard on the booking's advance to
+ASSEMBLY_AND_ESCALATION (`c8fc338`) and the `display-currencies.spec.ts:163` race (`44d7134`).
 
 ## State
 
 - **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
   `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Test hardening (2026-12-13):** `75dbcc1` `e2e/payments.spec.ts` awaits Mark paid's
+  confirm answer and reads E2E0001 (CONFIRMED, one PAID receipt) instead of the page's
+  "CONFIRMED" text, which the desk shows as a transition button from PENDING_PAYMENT.
+  `113532f` `e2e/storefront-shared-layout.spec.ts` fetches each path once (anonymous,
+  discarded) before the compared signed-in and anonymous fetches. `c49ab7e`
+  `apps/api/test/dispatch.bullmq.integration.test.ts` closes the scheduler and obliterates its
+  `dispatch-test-<ms>` queue in `finally`. The 97 older `dispatch-test-*` queues (388 keys:
+  `events`, `id`, `marker`, `meta` each; the 97th is this session's reproduction) and one
+  `probe-skip-*` key from 2026-12-12 are still in the dev Redis (Next, item 0). The commit
+  message's "5 per run" counted a short-lived fifth key seen right after a run; 4 last.
 - **Crash take-over test fixed (`dad3d25`):** the poll waits 105 s (was 75 s),
   the test 120 s, and the comment names the two BullMQ timings below; `docs/runbook.md`
   "Scheduled jobs" now says a crashed scan is taken over "within 30 to 90 seconds" (was "about
@@ -80,28 +89,33 @@ the guard on the booking's advance to ASSEMBLY_AND_ESCALATION (`c8fc338`) and th
 
 ## Verified
 
-All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
+All on 2026-12-13 (the three test hardenings, `75dbcc1`, `113532f`, `c49ab7e`).
 
 - Session start: the owner's dev stack was `pnpm dev` under turbo (no Playwright process);
   stopped with `kill -INT` on turbo, ports 3000–3003 free. `pnpm audit --prod`: the same 7
   entries (uuid, deepmerge-ts, minimatch ×2, glob ×2, unzipper), all deferred.
-- Gate 1: the crash test passed every unforced run (3 alone, the file twice, 8 parallel probe
-  scenarios, the full live suite once), third run at 61.1 s each time. The skip was measured
-  with a single worker at a short `stalledInterval`, counting passes against the distinct
-  `stalled-check` values a second connection saw: 100 ms 13/197, 250 ms 24/199, 500 ms
-  9/200 passes found the key still set. Forcing the key just before the freeing pass
-  reproduced the symptom 4 of 4 (stalled at 90.8 s, third run 91.1 s, `runs` 0 at 75 s).
-  With the fix the file is 14/14 (the crash test 61.2 s).
+- Payments spec: a copy of the old spec with the confirm request aborted (`page.route`) passed
+  (the false signal). The new spec passes; its copy with the confirm aborted fails at the
+  answer check, and with it held 4 s passes. E2E0001 ends DRAFT with no receipts.
+- Shared-layout spec: on a cold stack (ports freed, `.next` deleted) the old spec failed at
+  :57 on `/en/packages/trinidad-heritage-trail`, the signed-in (first) markup carrying
+  `<!--$?-->` and `<template id="B:0">`, the anonymous one not. The new spec passed 5/5 on
+  two cold stacks.
+- BullMQ test: one old run took the `dispatch-test-*` keys from 384 to 389 (388 once a
+  short-lived key expired); with the fix three passing runs and one deliberately failing copy
+  (deleted) left the count unchanged.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
   31/31 (1772 passed, 100 skipped, 0 failed), `… build` 19/19.
-- `pnpm e2e` (seven projects, 1.7 h): 227 passed, 3 skipped, 3 failed, all storefront
-  navigations late in the run (the desk's `next-server` at 9.8 GB, the storefront's restarted
-  6.5 min before the end): `storefront.spec.ts:6` (the click to `/en/destinations/trinidad`
-  never navigated), `responsive.spec.ts:154` at ds07-768 (`ERR_ABORTED`) and `:134` at
-  ds07-1440 (240 s goto). On fresh stacks: `storefront.spec.ts` 4/4, `responsive.spec.ts` at
-  ds07-768 + ds07-1440 14/14.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 99/99 (before and after the fix).
+  test/*.integration.test.ts` from apps/api: 24 files, 99/99.
+- `pnpm e2e` (seven projects, 1.8 h): 225 passed, 3 skipped, 5 failed, all late in the run
+  (the desk's `next-server` at 9.7 GB, the storefront's restarted 7 min before the end): the
+  three of 2026-12-12 (`storefront.spec.ts:6`, `responsive.spec.ts:154` at ds07-414, `:134` at
+  ds07-1440, page loads that never finished) plus `storefront-keep-building.spec.ts:75` (the
+  heading never showed) and `worker-app.spec.ts:627` (the desk's payout line, 2 s). The changed
+  specs passed in it (`payments.spec.ts:46`, `storefront-shared-layout.spec.ts` 5/5). On fresh
+  stacks: keep-building + storefront + worker-app 17/17, `responsive.spec.ts` at ds07-414 +
+  ds07-1440 13 passed, 1 skipped.
 - No browser check: nothing user-facing changed.
 - The owner's dev stack was restarted with the Task 0 settings and left running (3001
   `/health`, 3000 `/en`, 3002 `/login` answer 200).
@@ -166,7 +180,7 @@ All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
   read, await the action's own response (`waitForRequest` in the retry, then
   `request.response()`). Reproduce such a race with a `page.route` that holds the request
   (4 s failed the old spec every time). Same false signal, no read after it:
-  `payments.spec.ts:55` (its "confirms the booking" passes whether or not the confirm lands)
+  `payments.spec.ts:55` (fixed 2026-12-13, `75dbcc1`: it passed with the confirm aborted)
   and `payment-schedule.spec.ts:130` (followed by a post-commit wait, so safe). The
   `docs/dev-traps.md` 2026-11-11 hint about this spec is answered by this line.
 - **A BullMQ worker that starts in its constructor eats jobs** (2026-12-11): Nest registers the
@@ -237,14 +251,18 @@ All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
   (2026-12-02): a probe that pauses Redis must unpause it in a separate call, not after a
   `curl` to readiness in the same command (that `curl` waited over a minute).
 
-- **`storefront-shared-layout.spec.ts:57` fails on a cold dev server** (2026-11-29): the first
+- **`storefront-shared-layout.spec.ts:57` failed on a cold dev server** (2026-11-29): the first
   request to a page `next dev` has not compiled streams its metadata (`<!--$?--><template
   id="B:0">`, the `<title>` sent later), the second has it inline. The test compares the
   signed-in fetch (first) with the anonymous one (second), so on a fresh stack it fails
   whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
-  session: pending 1, 0, 0). In a full run earlier specs warm the pages. Run it on a warm stack;
-  a throwaway GET of each path before comparing would make it order-proof (not done: outside
-  the two fixes).
+  session: pending 1, 0, 0). Fixed 2026-12-13 (`113532f`): a throwaway GET of each path first;
+  it passed on two cold stacks. A new comparison of two fetches on `next dev` needs the same.
+- **Nothing type-checks `e2e/`** (2026-12-13): `pnpm typecheck` is per workspace and the specs
+  are in none; Playwright only transpiles them and `eslint .` lints them. A wrong Prisma
+  `select` in a spec shows only when it runs. One-off check: `pnpm exec tsc --noEmit --strict
+  --target es2022 --module esnext --moduleResolution bundler --skipLibCheck e2e/<spec>.ts`
+  (the only errors left are `process`, since no Node types are loaded).
 
 - **The DS 07 spec does not check the desk below 768** (2026-11-29): its desk test skips
   there, so a desk page that scrolls sideways on a phone passes the suite; only Ops Lite and
@@ -377,11 +395,9 @@ All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
 0. The owner picks the next item (readiness §4, §5; D24 on a trial server waits for the
    server). Candidates: the rest of "more than one API instance" (the desk's polling routing,
    S4 of `docs/socket-fanout-plan.md`, best decided with the second copy's deploy); MINTUR's own definitions once
-   counsel or the agency answers; a warm-up GET per path in
-   `storefront-shared-layout.spec.ts`:57 (Traps); making `payments.spec.ts:55` prove the
-   confirm (Traps, "A desk page's text"); `dispatch.bullmq.integration.test.ts` leaves its
-   `dispatch-test-<ms>` queue in Redis each run (4 small keys; ~95 left in the dev Redis):
-   obliterate it after the test, as `scheduler-copies` does.
+   counsel or the agency answers. Owner's call pending: delete the 97 `dispatch-test-*` queues
+   (388 keys, `bull:dispatch-test-*`) and the `bull:probe-skip-*` key left in the dev Redis by
+   earlier runs (test debris; the fixed test no longer adds any).
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -637,3 +653,10 @@ All on 2026-12-12, third session (the crash take-over test, `dad3d25`).
   (4 of 4 at 91.1 s, `runs` 0 at 75 s). Raised the test's wait to cover BullMQ's bound over
   shortening `stalledInterval` through a new scheduler option: production keeps 30 s, and a
   crashed daily scan taking 90 s instead of 60 s needs no product change.
+- 2026-12-13 — the owner picked the three test hardenings (over S4). Each reproduced first: the
+  payments spec passed with its confirm aborted, the shared-layout spec failed on a cold stack
+  at the package page, the BullMQ test left a queue a run (4 lasting keys). The payments spec reads the rows
+  after the confirm's answer, as `display-currencies` does, but with no `toPass` retry: the
+  Create payment link click already proved the page hydrated. The queue is obliterated from the
+  test (a `Queue` of its own, as `scheduler-copies`) over a new scheduler method, keeping
+  product code out of the pick. Old leftovers in the dev Redis were not deleted (asked).
