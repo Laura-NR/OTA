@@ -79,6 +79,10 @@ test.describe('the storefront layout is the same for every visitor', () => {
         '/en/legal/cookies',
         '/en/app',
       ]) {
+        // `next dev` streams the metadata of the first render after it compiles
+        // a page (the <title> comes later), so on a cold server the first of the
+        // two compared fetches would differ from the second: one throwaway first.
+        await anonymous.get(`${STOREFRONT_URL}${path}`);
         const mine = await traveler.request.get(`${STOREFRONT_URL}${path}`);
         const theirs = await anonymous.get(`${STOREFRONT_URL}${path}`);
         expect(mine.status(), path).toBe(200);
