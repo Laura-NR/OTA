@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-13, after three tests were hardened on `vereda`.
+Prepared 2026-12-13, after the desk's "confirmed by phone" was built on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,13 +21,14 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-13) hardened three tests (75dbcc1, 113532f, c49ab7e).
+Last session (2026-12-13) built offer answers taken by phone (7363509, b1f8c1e, 7d60d80).
 Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
 signalling turbo (`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it
-is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18).
+is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18), and
+that no other agent session in this checkout is using it (list them; the handoff's stop trap).
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
