@@ -259,8 +259,8 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
   /**
    * The desk records the answer a worker gave on the phone to the offer the
    * desk was looking at (docs/phone-answers-plan.md P1a). It is the worker's
-   * answer, recorded as the app's would be; only the audit row says who wrote
-   * it down and that it came by phone.
+   * answer, recorded as the app's would be; only the audit row (who wrote it
+   * down, `via: 'phone'`, the channel) and the T-Event's `via` differ.
    */
   async recordPhoneAnswer(
     serviceItemId: string,
