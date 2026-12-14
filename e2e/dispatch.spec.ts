@@ -101,6 +101,64 @@ test.describe('dispatch from the dashboard', () => {
     ).toBeVisible();
   });
 
+  test('refuses a re-dispatch once a worker has taken the service, and keeps them on it', async ({
+    page,
+  }) => {
+    const guide = await prisma.supplierProfile.findFirstOrThrow({
+      where: { user: { email: 'guide@example.test' } },
+    });
+    const item = await prisma.serviceItem.findUniqueOrThrow({
+      where: { id: serviceItemId },
+    });
+    await prisma.reservation.update({
+      where: { id: item.reservationId },
+      data: { status: 'ACTION_REQUIRED' },
+    });
+
+    await page.goto('/dashboard');
+    const row = page
+      .getByRole('region', { name: 'Dispatch matrix' })
+      .getByRole('row')
+      .filter({ hasText: BOOKING_CODE });
+    const panel = page.getByRole('dialog', {
+      name: new RegExp(`^Re-dispatch Guide · ${BOOKING_CODE}`),
+    });
+    await expect(async () => {
+      await row.getByRole('button', { name: 'Re-dispatch' }).click();
+      await expect(panel).toBeVisible({ timeout: 2_000 });
+    }).toPass({ timeout: 20_000 });
+    const offer = panel.getByRole('button', { name: /^Offer/ });
+    await expect(offer).toBeVisible();
+
+    // The guide takes the service while the drawer is open (an answer the
+    // page has not heard of yet): the offer must not take it away.
+    await prisma.serviceItem.update({
+      where: { id: serviceItemId },
+      data: {
+        status: 'ACCEPTED',
+        supplierId: guide.id,
+        offeredAt: new Date(),
+        respondedAt: new Date(),
+      },
+    });
+    await offer.click();
+
+    await expect(
+      panel.getByText(
+        'A worker has taken this service, so it was not re-dispatched. Close this and check the row.',
+      ),
+    ).toBeVisible();
+    await expect(
+      prisma.serviceItem.findUniqueOrThrow({ where: { id: serviceItemId } }),
+    ).resolves.toMatchObject({ status: 'ACCEPTED', supplierId: guide.id });
+    expect(await prisma.dispatchOffer.count({ where: { serviceItemId } })).toBe(0);
+    expect(
+      await prisma.auditLog.count({
+        where: { entityId: serviceItemId, action: 'dispatch.reassign' },
+      }),
+    ).toBe(0);
+  });
+
   test.describe('calendar and reliability', () => {
     const HISTORY_CODE = 'E2EDSP02';
     let guideId = '';
