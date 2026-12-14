@@ -2,8 +2,11 @@ import { describe, expect, it } from 'vitest';
 
 import {
   OfferAnswer,
+  ReservationStatus,
   ServiceItemStatus,
+  latePhoneYesRefusal,
   phoneAnswerRefusal,
+  resumesAfterLateYes,
   standingPhoneAnswer,
   offerAnswerDecision,
   type OfferState,
@@ -200,5 +203,87 @@ describe('standingPhoneAnswer (the Services row says "by phone")', () => {
     expect(
       standingPhoneAnswer({ status: ServiceItemStatus.Unassigned, supplierId: null }, []),
     ).toBeNull();
+  });
+});
+
+describe('latePhoneYesRefusal (L2a: a yes heard after the timer, on the offer the desk read)', () => {
+  const STARTS = new Date('2026-12-20T09:00:00Z');
+  const NOW = new Date('2026-12-13T13:00:00Z');
+  const timedOut = (overrides: Partial<OfferState> = {}) => ({
+    ...offered({ status: ServiceItemStatus.Timeout, ...overrides }),
+    serviceDateStart: STARTS,
+  });
+  const read = { supplierId: WORKER, deadline: new Date(DEADLINE.getTime()) };
+
+  it('lets the desk record the yes on the timed-out offer it read, before the service', () => {
+    expect(latePhoneYesRefusal(timedOut(), read, NOW)).toBeNull();
+  });
+
+  it.each([
+    ServiceItemStatus.Unassigned,
+    ServiceItemStatus.Offered,
+    ServiceItemStatus.Accepted,
+    ServiceItemStatus.Declined,
+    ServiceItemStatus.Fulfilled,
+  ])('is not a late yes unless the offer timed out (%s)', (status) => {
+    expect(latePhoneYesRefusal(timedOut({ status }), read, NOW)).toBe('not_timed_out');
+  });
+
+  it('refuses a yes from a worker the item was not offered to', () => {
+    expect(latePhoneYesRefusal(timedOut({ supplierId: 'supplier-b' }), read, NOW)).toBe(
+      'offer_changed',
+    );
+  });
+
+  it('refuses a yes to another timed-out offer of the same item', () => {
+    expect(
+      latePhoneYesRefusal(
+        timedOut({ dispatchDeadline: new Date('2026-12-13T14:00:00Z') }),
+        read,
+        NOW,
+      ),
+    ).toBe('offer_changed');
+  });
+
+  it('refuses once the service has started', () => {
+    expect(latePhoneYesRefusal(timedOut(), read, STARTS)).toBe('service_started');
+    expect(
+      latePhoneYesRefusal(timedOut(), read, new Date(STARTS.getTime() + 60_000)),
+    ).toBe('service_started');
+  });
+});
+
+describe('resumesAfterLateYes (L3a: the flagged booking goes back to dispatch)', () => {
+  const services = (...statuses: ServiceItemStatus[]) =>
+    statuses.map((status) => ({ status }));
+
+  it('resumes a flagged booking whose services are all taken or still offered', () => {
+    expect(
+      resumesAfterLateYes(
+        ReservationStatus.ActionRequired,
+        services(ServiceItemStatus.Accepted, ServiceItemStatus.Offered),
+      ),
+    ).toBe(true);
+  });
+
+  it.each([
+    ServiceItemStatus.Unassigned,
+    ServiceItemStatus.Declined,
+    ServiceItemStatus.Timeout,
+  ])('keeps it flagged while another service waits on the desk (%s)', (status) => {
+    expect(
+      resumesAfterLateYes(
+        ReservationStatus.ActionRequired,
+        services(ServiceItemStatus.Accepted, status),
+      ),
+    ).toBe(false);
+  });
+
+  it.each([
+    ReservationStatus.DispatchInProgress,
+    ReservationStatus.AssemblyAndEscalation,
+    ReservationStatus.Cancelled,
+  ])('leaves a booking that is not flagged alone (%s)', (status) => {
+    expect(resumesAfterLateYes(status, services(ServiceItemStatus.Accepted))).toBe(false);
   });
 });

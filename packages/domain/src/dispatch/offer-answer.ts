@@ -1,4 +1,4 @@
-import { ServiceItemStatus } from '../reservation/status';
+import { ReservationStatus, ServiceItemStatus } from '../reservation/status';
 
 /** A supplier's answer to an offer (docs/phone-answers-plan.md). */
 export const OfferAnswer = {
@@ -37,13 +37,59 @@ export function phoneAnswerRefusal(
   if (item.status !== ServiceItemStatus.Offered) {
     return 'not_open';
   }
-  if (
-    item.supplierId !== read.supplierId ||
-    item.dispatchDeadline?.getTime() !== read.deadline.getTime()
-  ) {
+  return isOfferRead(item, read) ? null : 'offer_changed';
+}
+
+/** Whether the item still carries the offer the desk read: same worker, same deadline. */
+function isOfferRead(item: OfferState, read: ReadOffer): boolean {
+  return (
+    item.supplierId === read.supplierId &&
+    item.dispatchDeadline?.getTime() === read.deadline.getTime()
+  );
+}
+
+/**
+ * Why the desk may not record a "yes" a worker gave on the phone after their
+ * offer's timer ran out, or null when it may (docs/late-phone-yes-plan.md
+ * L2a). `not_timed_out`: the item is not a timed-out offer. `offer_changed`:
+ * it timed out, but not the offer the desk read (re-dispatched since).
+ * `service_started`: too late to take the job. The worker's eligibility and
+ * calendar are checked by the caller, as for a supplier named on re-dispatch.
+ */
+export function latePhoneYesRefusal(
+  item: OfferState & { serviceDateStart: Date },
+  read: ReadOffer,
+  now: Date,
+): 'not_timed_out' | 'offer_changed' | 'service_started' | null {
+  if (item.status !== ServiceItemStatus.Timeout) {
+    return 'not_timed_out';
+  }
+  if (!isOfferRead(item, read)) {
     return 'offer_changed';
   }
-  return null;
+  return item.serviceDateStart.getTime() <= now.getTime() ? 'service_started' : null;
+}
+
+/** Service states that leave a booking waiting on the desk. */
+const AWAITING_THE_DESK: readonly ServiceItemStatus[] = [
+  ServiceItemStatus.Unassigned,
+  ServiceItemStatus.Declined,
+  ServiceItemStatus.Timeout,
+];
+
+/**
+ * Whether a booking flagged ACTION_REQUIRED goes back to dispatch once a late
+ * yes is recorded (L3a): only when none of its services still waits on the
+ * desk, as a re-dispatch would resume it. `services` is read after the yes.
+ */
+export function resumesAfterLateYes(
+  reservationStatus: ReservationStatus,
+  services: readonly Pick<OfferState, 'status'>[],
+): boolean {
+  return (
+    reservationStatus === ReservationStatus.ActionRequired &&
+    services.every((service) => !AWAITING_THE_DESK.includes(service.status))
+  );
 }
 
 const HELD_BY_ANSWER: Record<OfferAnswer, ServiceItemStatus> = {
