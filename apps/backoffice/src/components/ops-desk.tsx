@@ -231,8 +231,10 @@ export function OpsDesk({
       canManage &&
       OPEN_ITEM_STATUSES.includes(item.status) &&
       (alert !== 'NONE' || item.status === 'UNASSIGNED');
+    // A timed-out offer takes a late yes (docs/late-phone-yes-plan.md).
+    const callable = item.status === 'OFFERED' || item.status === 'TIMEOUT';
     const phoneAnswerable: PhoneAnswerTarget | null =
-      canManage && item.status === 'OFFERED' && item.supplierId && item.deadline
+      canManage && callable && item.supplierId && item.deadline
         ? {
             serviceItemId: item.id,
             reservationId: row.reservationId,
@@ -241,6 +243,7 @@ export function OpsDesk({
             workerName: item.supplierName,
             service,
             bookingCode: row.bookingCode,
+            late: item.status === 'TIMEOUT',
           }
         : null;
 
@@ -267,7 +270,7 @@ export function OpsDesk({
               : t('acknowledge.pending')}
           </span>
         ) : null}
-        {item.status === 'OFFERED' && item.workerPhone ? (
+        {callable && item.workerPhone ? (
           <a
             href={`tel:${item.workerPhone}`}
             className="inline-flex items-center gap-1 self-start text-caption font-medium text-primary-600 underline-offset-4 hover:underline"
@@ -281,6 +284,7 @@ export function OpsDesk({
             <PhoneAnswerButton
               service={service}
               bookingCode={row.bookingCode}
+              late={phoneAnswerable.late}
               onClick={() => setPhoneTarget(phoneAnswerable)}
             />
           </span>

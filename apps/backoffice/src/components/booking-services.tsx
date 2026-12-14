@@ -77,7 +77,8 @@ export interface BookingServicesProps {
  * shell's desk alerts, as on the matrix. W-Job: each service shows the
  * worker's latest step, and the desk writes the worker's brief and records a
  * step phoned in. An open offer's answer can be recorded from a call, and a
- * service resting on one says so (docs/phone-answers-plan.md).
+ * service resting on one says so (docs/phone-answers-plan.md); so can a yes
+ * heard after the offer timed out (docs/late-phone-yes-plan.md).
  */
 export function BookingServices({
   reservationId,
@@ -175,8 +176,10 @@ export function BookingServices({
               OPEN_ITEM_STATUSES.includes(item.status) &&
               (alert !== 'NONE' || item.status === 'UNASSIGNED');
             const taken = item.status === 'ACCEPTED' || item.status === 'FULFILLED';
+            // A timed-out offer takes a late yes (docs/late-phone-yes-plan.md).
+            const callable = item.status === 'OFFERED' || item.status === 'TIMEOUT';
             const phoneAnswerable: PhoneAnswerTarget | null =
-              canManage && item.status === 'OFFERED' && item.supplierId && offer?.deadline
+              canManage && callable && item.supplierId && offer?.deadline
                 ? {
                     serviceItemId: item.id,
                     supplierId: item.supplierId,
@@ -184,6 +187,7 @@ export function BookingServices({
                     workerName: item.supplierName,
                     service,
                     bookingCode,
+                    late: item.status === 'TIMEOUT',
                   }
                 : null;
             const hasBrief = Boolean(
@@ -260,7 +264,7 @@ export function BookingServices({
                 </TableCell>
                 <TableCell className="align-top">
                   <div className="flex flex-wrap justify-end gap-2">
-                    {offer?.workerPhone && item.status === 'OFFERED' ? (
+                    {offer?.workerPhone && callable ? (
                       <a
                         href={`tel:${offer.workerPhone}`}
                         className={buttonClassName({ variant: 'secondary', size: 'sm' })}
@@ -273,6 +277,7 @@ export function BookingServices({
                       <PhoneAnswerButton
                         service={service}
                         bookingCode={bookingCode}
+                        late={phoneAnswerable.late}
                         onClick={() => setPhoneTarget(phoneAnswerable)}
                       />
                     ) : null}

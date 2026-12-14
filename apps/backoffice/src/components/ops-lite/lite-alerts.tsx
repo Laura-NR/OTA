@@ -278,10 +278,19 @@ export function LiteAlerts({
     );
   }
 
-  /** "Record answer…" after a call, while the offer is still open. */
+  /**
+   * "Record answer…" after a call, while the offer is still open; "Record late
+   * yes…" once it timed out (docs/late-phone-yes-plan.md).
+   */
   function phoneAnswerButton(entry: FlaggedItem) {
     const { item, row } = entry;
-    if (!canManage || item.status !== 'OFFERED' || !item.supplierId || !item.deadline) {
+    const late = item.status === 'TIMEOUT';
+    if (
+      !canManage ||
+      (item.status !== 'OFFERED' && !late) ||
+      !item.supplierId ||
+      !item.deadline
+    ) {
       return null;
     }
     const target: PhoneAnswerTarget = {
@@ -292,12 +301,14 @@ export function LiteAlerts({
       workerName: item.supplierName,
       service: service(item.serviceType),
       bookingCode: row.bookingCode,
+      late,
     };
     return (
       <PhoneAnswerButton
         size="md"
         service={target.service}
         bookingCode={target.bookingCode}
+        late={late}
         onClick={() => setPhoneTarget(target)}
       />
     );
@@ -486,6 +497,7 @@ export function LiteAlerts({
               ) : null}
               <div className="flex flex-wrap gap-2">
                 {callButton(lead)}
+                {phoneAnswerButton(lead)}
                 {openBooking(card.bookingId)}
               </div>
               {redispatchControl(lead, t('red.redispatch'), 'destructive')}

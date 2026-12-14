@@ -2312,7 +2312,17 @@
       "close": "Fermer",
       "changed": "Cette offre a changé pendant que la fenêtre était ouverte : elle a expiré, reçu une réponse ou été réattribuée. Rien n’a été enregistré.",
       "closeToReread": "Fermez pour voir où en est l’offre.",
-      "failed": "La réponse n’a pas pu être enregistrée."
+      "failed": "La réponse n’a pas pu être enregistrée.",
+      "openLate": "Enregistrer un oui tardif…",
+      "openLateFor": "Enregistrer un oui donné après le délai · {service} · {code}",
+      "lateTitle": "Oui tardif par téléphone · {service} · {code}",
+      "lateDescription": "L’offre faite à {worker} a expiré à {time}. Si un oui a été donné au téléphone depuis, enregistrez-le avec votre nom : la prestation lui est attribuée si elle peut encore être assurée. Le délai manqué reste dans son historique.",
+      "recordLate": "Enregistrer ce oui",
+      "refused": {
+        "service_started": "La prestation a déjà commencé. Rien n’a été enregistré : relancez le dispatch.",
+        "not_eligible": "{worker} ne peut plus assurer cette prestation (vérification, documents ou province). Rien n’a été enregistré : relancez le dispatch.",
+        "not_free": "{worker} a bloqué un jour de cette prestation dans son calendrier. Rien n’a été enregistré : relancez le dispatch."
+      }
     },
     "priceQuote": {
       "priceOn": "Prix au",

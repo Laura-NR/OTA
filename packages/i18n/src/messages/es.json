@@ -2312,7 +2312,17 @@
       "close": "Cerrar",
       "changed": "Esta oferta cambió con el diálogo abierto: caducó, ya tiene respuesta o se reasignó. No se registró nada.",
       "closeToReread": "Cierra para ver cómo está la oferta ahora.",
-      "failed": "No se pudo registrar la respuesta."
+      "failed": "No se pudo registrar la respuesta.",
+      "openLate": "Registrar sí tardío…",
+      "openLateFor": "Registrar un sí dado tras el plazo · {service} · {code}",
+      "lateTitle": "Sí tardío por teléfono · {service} · {code}",
+      "lateDescription": "La oferta a {worker} caducó a las {time}. Si desde entonces dijo que sí por teléfono, regístralo con tu nombre: el servicio pasa a ser suyo si aún puede hacerlo. El plazo vencido queda en su historial.",
+      "recordLate": "Registrar su sí",
+      "refused": {
+        "service_started": "El servicio ya empezó. No se registró nada: redespáchalo.",
+        "not_eligible": "{worker} ya no puede hacer este servicio (verificación, documentos o provincia). No se registró nada: redespáchalo.",
+        "not_free": "{worker} bloqueó un día de este servicio en su calendario. No se registró nada: redespáchalo."
+      }
     },
     "priceQuote": {
       "priceOn": "Precio en",

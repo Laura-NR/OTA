@@ -2312,7 +2312,17 @@
       "close": "Close",
       "changed": "This offer changed while the dialog was open: it timed out, was answered or was re-dispatched. Nothing was recorded.",
       "closeToReread": "Close to see where the offer stands now.",
-      "failed": "The answer could not be recorded."
+      "failed": "The answer could not be recorded.",
+      "openLate": "Record late yes…",
+      "openLateFor": "Record a yes given after the timer · {service} · {code}",
+      "lateTitle": "Late yes by phone · {service} · {code}",
+      "lateDescription": "The offer to {worker} timed out at {time}. If they have said yes on the phone since, record it with your name: the service becomes theirs if they can still take it. The missed timer stays on their record.",
+      "recordLate": "Record their yes",
+      "refused": {
+        "service_started": "The service has already started. Nothing was recorded: re-dispatch it.",
+        "not_eligible": "{worker} can no longer take this service (verification, credentials or province). Nothing was recorded: re-dispatch it.",
+        "not_free": "{worker} has blocked a day of this service in their calendar. Nothing was recorded: re-dispatch it."
+      }
     },
     "priceQuote": {
       "priceOn": "Price on",
