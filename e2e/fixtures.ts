@@ -64,6 +64,18 @@ export async function createDispatchableReservation(
   return { reservation, serviceItem };
 }
 
+/**
+ * UTC midnight `days` after today. A booking that needs a deposit starts from
+ * here: the deposit is offered only more than 60 days before departure
+ * (the manifest's `minDaysBeforeDeparture`), so a fixed date runs out.
+ */
+export function daysFromToday(days: number): Date {
+  const today = new Date();
+  return new Date(
+    Date.UTC(today.getUTCFullYear(), today.getUTCMonth(), today.getUTCDate() + days),
+  );
+}
+
 /** Remove a fixture booking and its audit trail (offers/items cascade). */
 export async function deleteReservationFixture(
   prisma: PrismaClient,

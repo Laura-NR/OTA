@@ -2,7 +2,7 @@ import { PrismaClient } from '@ota/db';
 import { convertForDisplay } from '@ota/domain';
 import { expect, test, type Page, type Request } from '@playwright/test';
 
-import { deleteReservationFixture } from './fixtures';
+import { daysFromToday, deleteReservationFixture } from './fixtures';
 import { signIn } from './helpers';
 
 const STOREFRONT_URL = process.env.E2E_STOREFRONT_URL ?? 'http://localhost:3000';
@@ -52,6 +52,16 @@ async function emailText(subject: RegExp): Promise<string> {
     Text?: string;
   };
   return detail.Text ?? '';
+}
+
+/** Wait until React has hydrated `selector`, so a choice made on it is kept. */
+async function hydrated(page: Page, selector: string): Promise<void> {
+  await page.waitForFunction((target) => {
+    const element = document.querySelector(target);
+    return Boolean(
+      element && Object.keys(element).some((key) => key.startsWith('__react')),
+    );
+  }, selector);
 }
 
 /** Delete a booking the Booking form made, with the records that refuse a cascade. */
@@ -107,6 +117,10 @@ test.describe('display currencies (M9)', () => {
   test.describe.configure({ mode: 'serial' });
   let reservationId = '';
   let formBooking = '';
+  // Deposits are offered only more than 60 days before departure, so both
+  // bookings start from today rather than a seeded date.
+  const startDate = daysFromToday(150);
+  let departureId = '';
 
   test.beforeAll(async () => {
     await cleanup();
@@ -115,18 +129,30 @@ test.describe('display currencies (M9)', () => {
       data: {
         userId: traveler.id,
         bookingCode: BOOKING_CODE,
-        startDate: new Date('2027-05-01T00:00:00Z'),
-        endDate: new Date('2027-05-04T00:00:00Z'),
+        startDate,
+        endDate: new Date(startDate.getTime() + 3 * 86_400_000),
         status: 'SECURED_AND_INVOICED',
         totalCurrency: 'EUR',
         totalAmount: '1000.00',
       },
     });
     reservationId = reservation.id;
+    const pkg = await prisma.package.findUniqueOrThrow({
+      where: { slug: 'trinidad-heritage-trail' },
+    });
+    const departure = await prisma.packageDeparture.upsert({
+      where: { packageId_startDate: { packageId: pkg.id, startDate } },
+      update: { status: 'OPEN', capacity: 8 },
+      create: { packageId: pkg.id, startDate, capacity: 8, price: '240' },
+    });
+    departureId = departure.id;
   });
 
   test.afterAll(async () => {
     if (formBooking) await deleteBooking(formBooking);
+    if (departureId) {
+      await prisma.packageDeparture.delete({ where: { id: departureId } });
+    }
     await cleanup();
     await prisma.$disconnect();
   });
@@ -252,11 +278,13 @@ test.describe('display currencies (M9)', () => {
         callbackPath: '/en/packages/trinidad-heritage-trail/book',
       });
 
-      // Two adults (the default) on the first departure, the default tier, no
-      // extras; a lead from Spain, so no US certification.
+      // Two adults (the default) on this spec's departure, the default tier,
+      // no extras; a lead from Spain, so no US certification.
       await expect(
         page.getByRole('heading', { level: 1, name: "When, and who's coming?" }),
       ).toBeVisible();
+      await hydrated(page, '#booking-departure');
+      await page.getByLabel('Departure').selectOption(departureId);
       await expect(async () => {
         await page.getByRole('button', { name: 'Continue to stay' }).click();
         await expect(
@@ -306,6 +334,7 @@ test.describe('display currencies (M9)', () => {
       const booking = await prisma.reservation.findUniqueOrThrow({
         where: { bookingCode: formBooking },
       });
+      expect(booking.departureId).toBe(departureId);
       const cad = await rateOf('CAD');
       const total = Number(booking.totalAmount);
       const received = await emailText(

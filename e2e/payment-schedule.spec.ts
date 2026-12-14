@@ -1,7 +1,7 @@
 import { PrismaClient } from '@ota/db';
 import { expect, test, type Page } from '@playwright/test';
 
-import { deleteReservationFixture } from './fixtures';
+import { daysFromToday, deleteReservationFixture } from './fixtures';
 import { signIn } from './helpers';
 
 process.env.DATABASE_URL ??= 'postgresql://ota:ota@localhost:5432/ota_dev';
@@ -45,20 +45,18 @@ test.describe('payment schedule (M4)', () => {
     await cleanup();
     const [traveler, pkg] = await Promise.all([
       prisma.user.findUniqueOrThrow({ where: { email: 'traveler@example.test' } }),
-      prisma.package.findUniqueOrThrow({
-        where: { slug: 'trinidad-heritage-trail' },
-        include: { departures: { orderBy: { startDate: 'asc' } } },
-      }),
+      prisma.package.findUniqueOrThrow({ where: { slug: 'trinidad-heritage-trail' } }),
     ]);
-    const departure = pkg.departures[0]!;
+    // The deposit reads the booking's start, so it starts well beyond the
+    // deposit cut-off whatever the seed's departures are.
+    const startDate = daysFromToday(150);
     const reservation = await prisma.reservation.create({
       data: {
         userId: traveler.id,
         packageId: pkg.id,
-        departureId: departure.id,
         bookingCode: BOOKING_CODE,
-        startDate: departure.startDate,
-        endDate: new Date(departure.startDate.getTime() + 2 * 86_400_000),
+        startDate,
+        endDate: new Date(startDate.getTime() + 2 * 86_400_000),
         status: 'SECURED_AND_INVOICED',
         totalCurrency: 'EUR',
         totalAmount: '1000.00',
