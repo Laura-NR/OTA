@@ -115,9 +115,16 @@ as the worker's answer: the timer stops, the booking moves on or turns red, and
 reliability counts it. The audit row (`dispatch.accept` / `dispatch.decline` on the
 `ServiceItem`) carries `via: 'phone'`, the supplier and `channel`, with the operator
 as actor; the booking's Services row shows "… by phone · recorded by <name>".
-If the dialog says the offer changed, the timer, a re-dispatch or the worker's own
-answer got there first and nothing was written: close it and act on what the page
-shows. A timed-out offer cannot take a late yes: re-dispatch instead.
+If the dialog says the offer changed, a re-dispatch or the worker's own answer got
+there first and nothing was written: close it and act on what the page shows.
+
+A yes given after the timer ran out is recorded the same way, with "Record late yes…"
+on the timed-out row (or "Accepted" in a dialog that was open when the timer fired;
+`docs/late-phone-yes-plan.md`). It takes only if the service has not started and the
+worker is still eligible and free on its days; otherwise the dialog says why and you
+re-dispatch. The offer ledger keeps the timeout, so the worker's reliability still
+counts it, and the audit row adds `late: true`. The booking returns to dispatch and
+moves on once every service is accepted. A "no" after the timer is refused: re-dispatch.
 
 ### Email not arriving
 

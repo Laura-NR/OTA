@@ -35,6 +35,10 @@
   that moment is no longer undone. Since 2026-12-13 the desk can record a worker's yes or no
   taken on the phone ("Record answer…" beside each Call link; your choices P1a–P5a,
   `docs/phone-answers-plan.md`), so a booking can reach assembly without the worker app.
+  Since 2026-12-14 it can also record a yes the worker gives after the offer's timer ran out
+  ("Record late yes…" on the red row; your choices L1a–L5a, `docs/late-phone-yes-plan.md`),
+  if the service has not started and the worker can still take it. Their record keeps the
+  missed timer.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -123,6 +127,8 @@
       records the yes or no a worker gives on the phone to an open offer, from the booking, the
       Dashboard or Ops Lite, with the operator's name. Services can now reach ACCEPTED without
       the app; the APK and the field test are still to come.
+      *2026-12-14:* a yes given after the timer ran out can be recorded too, your pick
+      (`docs/late-phone-yes-plan.md`).
 - [x] **A4. Mock AI.** *Done 2026-11-09:* the desk's AI ("Draft with AI" in Messages, the AI
       summary on Reports, translation) now has its own switch, "AI assistant" (Settings ›
       Thresholds › Features, two Super Admins like the other flags). Production also holds it off

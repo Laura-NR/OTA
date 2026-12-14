@@ -1014,3 +1014,14 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   lists only the booking's own rows), to say a service rests on a phone answer. The owner also
   approved deleting the 97 `dispatch-test-*` queues and the `probe-skip-*` key from the dev
   Redis (389 keys, done). No migration, dependency or new screen.
+
+- 2026-12-14 — the owner's pick: a worker's late yes taken by phone (the phone answers'
+  P1c), with `docs/late-phone-yes-plan.md` L1a–L5a as recommended: the offer ledger keeps the
+  timeout and the yes lives on the service and its audit row (`late: true`), not as a rewritten
+  or second ledger row; only while the service has not started and the worker is still eligible
+  and free on its days (the reliability floor does not apply, as for the desk's own pick); the
+  flagged booking resumes as after a re-dispatch when nothing else of it waits on the desk; the
+  same route and dialog, so a yes sent from a dialog that was open across the timer is now
+  recorded instead of refused; `offer_accepted` with `via: 'phone'`. The build added the 409's
+  reason code (`latePhoneYesRefusedSchema`) and reports the resume as `reason: 'redispatch'`.
+  No migration, dependency or new screen.

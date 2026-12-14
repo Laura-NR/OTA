@@ -371,3 +371,15 @@ in for suppliers without a smartphone or data once the app is in use.
 - Messente, Cuba regulations: https://support.messente.com/cuba-sms-regulations
 - Android developer verification: https://developer.android.com/developer-verification
 - Apklis (older reports): https://www.cubanet.org/apklis-nueva-plataforma-aplicaciones-cubanas-pretende-competir-google-play/
+
+## Amendment, 2026-12-14: a late yes by phone
+
+The owner approved `docs/late-phone-yes-plan.md` L1a–L5a. When a worker says yes on the phone
+after their offer's timer ran out, the desk records it with "Record late yes…" beside the
+timed-out row's Call link (same three surfaces, same route). The service becomes theirs only if
+nothing has happened to it since, it has not started, and they can still take it (eligibility
+and calendar, as for a supplier named on re-dispatch). The offer ledger keeps the timeout, so
+the worker's reliability shows the timer they missed; the audit row carries `late: true`. The
+flagged booking goes back to dispatch, and on to assembly once every service is taken. The
+app's own accept after the timer is still refused; once the desk has recorded the yes, the
+app's resent accept is answered as done. No migration, no dependency.

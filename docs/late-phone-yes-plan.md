@@ -1,7 +1,16 @@
 # A worker's late "yes" taken by phone: plan for review
 
 - **Date:** 2026-12-14
-- **Status:** Approved 2026-12-14 by the owner, L1a–L5a as recommended.
+- **Status:** Approved 2026-12-14 by the owner, L1a–L5a as recommended. Built 2026-12-14 as
+  §3 lists, with three differences. (1) The 409 of a refused late yes carries its reason
+  (`{ error: 'LatePhoneYesRefused', refusal }`, `latePhoneYesRefusedSchema` in
+  `@ota/schemas`), so the dialog can say why; it is additive. (2) The booking's return to
+  dispatch is reported as `booking_state_changed` with `reason: 'redispatch'`, the code a
+  re-dispatch's resume uses, so the taxonomy is unchanged. (3) The live race is two late yeses
+  recorded at once (one wins, the ledger stays TIMEOUT). A late yes against a re-dispatch was
+  not raced, because the re-dispatch itself writes the item unguarded. That is a pre-existing
+  gap: a re-dispatch sent after a service was accepted clears the worker and then fails on the
+  booking's transition. It is raised with the owner (handoff).
 - **Reader:** the owner. On 2026-12-14 the owner picked the phone answers' follow-up P1c
   (`docs/phone-answers-plan.md`): the desk records a worker's "yes" given on the phone after
   the offer's timer ran out.

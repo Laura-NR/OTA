@@ -49,8 +49,9 @@
   as a decline (not a timeout the worker never caused).
 - (b) Accepted only. Smaller, but a "no" by phone can only become a re-dispatch, which ends the
   offer as CANCELLED and leaves the worker's answer out of the ledger.
-- (c) (a) plus a late "yes": the timer ran out while the desk was still calling, and nothing has
-  happened to the service since. The offer would go from TIMEOUT to ACCEPTED, and the booking,
+- (c) (a) plus a late "yes" (*built 2026-12-14, the owner's later pick, without rewriting the
+  ledger: `docs/late-phone-yes-plan.md`*): the timer ran out while the desk was still
+  calling, and nothing has happened to the service since. The offer would go from TIMEOUT to ACCEPTED, and the booking,
   which the timeout flagged ACTION_REQUIRED, would move on when every service is taken (that
   transition exists). This rewrites a ledger row and adds a second advance path. Not
   recommended now; with (a) the desk re-dispatches to someone else, as today.

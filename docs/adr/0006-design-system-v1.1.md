@@ -2427,3 +2427,31 @@ migration or dependency was added.
   - The settled submit is error-600 (#C62828).
   - The caption is 12 px.
   - No page scrolls sideways.
+
+## Amendment, 2026-12-14: a late yes by phone
+
+The owner approved `docs/late-phone-yes-plan.md` L4a: the phone answer's button and dialog
+also serve a timed-out offer. No board covers it. It is built from the 2026-12-13 pieces and
+existing tokens; no migration or dependency was added.
+
+- **The opener** on a timed-out row is "Record late yes…", the same secondary button and sizes.
+  Its accessible name is "Record a yes given after the timer · <service> · <code>". The
+  row's Call link comes back for a timed-out offer, before it. On Ops Lite it sits on the red
+  card beside Call, above the full-width Re-dispatch.
+- **The late dialog** is the same `Dialog size="sm"`, titled "Late yes by phone · …". Its
+  description gives the time the timer ran out and that the missed timer stays on the worker's
+  record. There is no `RadioGroup`, since a yes is the only answer, and the primary submit
+  reads "Record their yes".
+- **A refusal names its reason** in the same destructive alert: the service has started, the
+  worker can no longer take it, or a day is blocked in their calendar (each ends "re-dispatch
+  it"). An offer that moved on keeps the 2026-12-13 "changed" words.
+- **Checked**: `e2e/phone-answers.spec.ts` (board, a booking with axe on the late dialog and a
+  refusal, Ops Lite at 390). Measured at 390, 1024 and 1280:
+  - "Record late yes…" is 32 px tall at 14 px on the board and the booking, and 40 px at 16 px
+    on Ops Lite (mouse pointer).
+  - The dialog is a 390 px bottom sheet (12 px top corners) at 390, and 480 px centred at 1024
+    and 1280. It has no radios.
+  - The submit is 40 px, primary-600 (#0B4F6C), at 16 px. The description is 14 px.
+  - No page scrolls sideways.
+  - Only the first red card on Ops Lite is open; another booking's late yes is behind its
+    card's toggle, as for its other buttons.
