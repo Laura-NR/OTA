@@ -2455,3 +2455,12 @@ existing tokens; no migration or dependency was added.
   - No page scrolls sideways.
   - Only the first red card on Ops Lite is open; another booking's late yes is behind its
     card's toggle, as for its other buttons.
+- **A refused re-dispatch** (the owner's answer the same day: a re-dispatch never takes a
+  service from the worker who accepted it) shows in the drawer's and Ops Lite's existing
+  destructive `Alert`, in the operator's language, ending "close this and check the row".
+  No new component or token. Checked by `e2e/dispatch.spec.ts` on the board's drawer, and
+  in a browser at 390 (Ops Lite) and 1024/1280 (the drawer):
+  - The text is 14 px `color-error-700` on a `color-error-100` box with a `color-error-200`
+    border (DS 06).
+  - The box is 320 px wide on Ops Lite at 390 and 352 px in the drawer.
+  - The service stayed ACCEPTED, and no page scrolls sideways.

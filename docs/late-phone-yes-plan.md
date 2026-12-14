@@ -8,9 +8,11 @@
   dispatch is reported as `booking_state_changed` with `reason: 'redispatch'`, the code a
   re-dispatch's resume uses, so the taxonomy is unchanged. (3) The live race is two late yeses
   recorded at once (one wins, the ledger stays TIMEOUT). A late yes against a re-dispatch was
-  not raced, because the re-dispatch itself writes the item unguarded. That is a pre-existing
-  gap: a re-dispatch sent after a service was accepted clears the worker and then fails on the
-  booking's transition. It is raised with the owner (handoff).
+  not raced at first, because the re-dispatch itself wrote the item unguarded: a re-dispatch
+  sent after a service was accepted cleared the worker and then failed on the booking's
+  transition. On the owner's answer the same day, the re-dispatch is guarded and refused once
+  a worker holds the service, and the live race of a late yes against a re-dispatch was added
+  (one wins each round, the ledger stays TIMEOUT).
 - **Reader:** the owner. On 2026-12-14 the owner picked the phone answers' follow-up P1c
   (`docs/phone-answers-plan.md`): the desk records a worker's "yes" given on the phone after
   the offer's timer ran out.

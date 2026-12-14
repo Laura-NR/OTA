@@ -126,6 +126,10 @@ re-dispatch. The offer ledger keeps the timeout, so the worker's reliability sti
 counts it, and the audit row adds `late: true`. The booking returns to dispatch and
 moves on once every service is accepted. A "no" after the timer is refused: re-dispatch.
 
+A re-dispatch is refused once a worker holds the service (accepted or done), or when the
+service changed while the offer was going out: the drawer says so and nothing is written
+(`dispatch.reassign` is not logged, the worker keeps the job). Close it and act on the row.
+
 ### Email not arriving
 
 - Dev: open Mailpit at http://localhost:8025. Magic links and the retention /

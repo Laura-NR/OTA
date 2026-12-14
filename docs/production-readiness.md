@@ -38,7 +38,8 @@
   Since 2026-12-14 it can also record a yes the worker gives after the offer's timer ran out
   ("Record late yes…" on the red row; your choices L1a–L5a, `docs/late-phone-yes-plan.md`),
   if the service has not started and the worker can still take it. Their record keeps the
-  missed timer.
+  missed timer. A re-dispatch sent from a page that went stale no longer takes a service away
+  from a worker who accepted it: it is refused and the page says so.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).

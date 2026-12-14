@@ -9,6 +9,17 @@ route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
 
 ## State
 
+- **Re-dispatch guard and deposit dates (2026-12-14, the owner's answers):** `2c37b85`
+  domain (`isRedispatchable` in `offer-answer.ts`) + schemas (`redispatchRefusedSchema`) +
+  API + unit + live race, `33c84be` desk words, `9fc9c9b` e2e, `16a5a23` deposit specs.
+  `DispatchService.reassign` now refuses an ACCEPTED/FULFILLED item (409
+  `{error:'RedispatchRefused', refusal:'not_open'}`), asserts the booking's transition before
+  writing, claims the item with an `updateMany` guarded on the status, supplier and deadline
+  read (`offer_changed` when it lost), cancels the read offer's timer only after the claim,
+  and moves the booking with a guarded `updateMany`. The drawer and Ops Lite's inline
+  re-dispatch show `backoffice.dashboard.panel.refused.*`. The two deposit specs now date
+  their bookings `daysFromToday(150)` (`e2e/fixtures.ts`); display-currencies creates and
+  deletes its own departure on trinidad-heritage-trail and asserts the booking used it.
 - **Late yes by phone (2026-12-14):** `db22916` plan, `54ad09f` domain
   (`latePhoneYesRefusal`, `resumesAfterLateYes` in `offer-answer.ts`), `ee72b77` schemas + API
   + unit + live race, `4bdd24f` desk, `78c436e` e2e. `recordPhoneAnswer` sends an ACCEPTED on
@@ -117,29 +128,34 @@ route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
 
 ## Verified
 
-All on 2026-12-14 (late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e`; plan `db22916`).
+All on 2026-12-14. Late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e` (plan `db22916`).
+Re-dispatch guard: `2c37b85`, `33c84be`, `9fc9c9b`. Deposit dates: `16a5a23`.
 
 - Session start: `pnpm audit --prod` showed the same 7 deferred entries; nothing new.
-- Unit: `offer-answer.test.ts` 36/36; `dispatch.service.test.ts` 47/47 (10 late-yes cases).
-  The phone-answer route was already in the RBAC matrix.
+- Gate 3 for the guard: the 4 new `dispatch.service.test.ts` cases failed on the old
+  `reassign` and pass with the fix. Unit: `offer-answer.test.ts` 42/42;
+  `dispatch.service.test.ts` 51/51.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1828 passed, 102 skipped, 0 failed), `… build` 19/19.
+  31/31 (1838 passed, 103 skipped, 0 failed), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 101/101 (the new two-late-yeses race
-  included; one yes wins each round, the ledger stays TIMEOUT). `dispatch-test-*` keys: 0.
-- Full `pnpm e2e` (seven projects, 1.9 h): 233 passed, 3 skipped, 5 failed.
-  `phone-answers.spec.ts` passed 8/8 in it. On a fresh stack:
-  - `disruptions.spec.ts:84`, `storefront.spec.ts:6` and `[ds07-1024] responsive.spec.ts:134/142`
-    passed alone, so they were late-run stalls. The responsive pair failed once more on a reused,
-    hung storefront first.
-  - `display-currencies.spec.ts:236` and `payment-schedule.spec.ts:75` fail every run: the
-    deposit date problem (Traps). Not caused by this branch's change.
-- Browser check (scratch Playwright script against the dev stack, admin signed in, fixtures
-  E2EPHN09–11 removed after) at 390, 1024 and 1280:
-  - "Record late yes…" is 32 px on the board and booking, 40 px on Ops Lite.
-  - The dialog is a 390 px sheet at 390 and 480 px at 1024/1280, with no radios.
-  - The primary-600 submit is 40 px.
-  - No horizontal scroll.
+  test/*.integration.test.ts` from apps/api: 24 files, 102/102. This includes both races:
+  two late yeses, and a late yes against a re-dispatch, where each side won some rounds and
+  never both.
+- Full `pnpm e2e` (seven projects, 1.8 h): 235 passed, 3 skipped, 4 failed. The four
+  failures were `responsive.spec.ts:134/142`, "customer pages never scroll sideways", on
+  `[ds07-414]`, `[ds07-1024]` and `[ds07-1440]`. All were 240 s `goto`/`evaluate` timeouts,
+  and the desk server held 10 GB at the end. All six passed alone on a fresh stack (6/6), so
+  they were late-run stalls. The two deposit specs, `dispatch.spec.ts` (with the new refusal
+  test) and `phone-answers.spec.ts` passed in the full run.
+- Browser checks (scratch Playwright scripts against the dev stack, admin signed in,
+  fixtures removed after) at 390, 1024 and 1280:
+  - Late yes: "Record late yes…" is 32 px on the board and booking, 40 px on Ops Lite. The
+    dialog is a 390 px sheet at 390 and 480 px at 1024/1280, with no radios. The
+    primary-600 submit is 40 px.
+  - Refused re-dispatch (E2EPHN12): the text is 14 px error-700 on an error-100 box. The
+    box is 320 px on Ops Lite at 390 and 352 px in the drawer at 1024/1280. The item stayed
+    ACCEPTED.
+  - No page scrolls sideways.
 - The owner's dev stack was restarted with the Task 0 settings, detached, and left running
   (3001 `/health/ready`, 3000 `/en`, 3002 `/login` answer 200).
 
@@ -190,29 +206,26 @@ All on 2026-12-14 (late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e`; plan `d
 
 ## Traps
 
-- **A re-dispatch overwrites an accepted service (pre-existing, found 2026-12-14, not
-  fixed):** `DispatchService.reassign` writes the item with a plain `update` by id, whatever
-  its status, then asserts the booking's transition back to dispatch. Reproduced with the unit
-  fake (scratch test, removed): start dispatch, the worker accepts (booking
-  ASSEMBLY_AND_ESCALATION), then `reassign` → the item is UNASSIGNED with no supplier, a
-  `dispatch.reassign` row is written, then `InvalidReservationTransitionError` (ASSEMBLY → DISPATCH)
-  is thrown: the booking stays in assembly with an unassigned service. The desk only shows
-  Re-dispatch for open items, so it takes a stale page (a second operator, or a late yes or an
-  app accept landing as the button is clicked). For that reason the late yes's live race is
-  two late yeses, not a late yes against a re-dispatch. Asked the owner (Next).
+- **A re-dispatch used to overwrite an accepted service** (fixed 2026-12-14, `2c37b85`):
+  `reassign` wrote the item with a plain `update` and only then asserted the booking's
+  transition, so a stale re-dispatch cleared the worker and left the booking in assembly.
+  The unit fake's `findUnique` returns the stored object itself, so a field read after a
+  guarded `updateMany` on it shows the new value: snapshot what you read (`const read =
+  { ...item }`) before the write, as `reassign` now does for its timer. In the live race of
+  a late yes against a re-dispatch, the late yes loses a fair start (it reads eligibility and
+  the calendar first): the test holds the re-dispatch back 0–32 ms so both sides win.
 - **The phone-answer e2e codes are E2EPHN01–08** (2026-12-14): 05–08 are the late-yes tests;
   the browser checks used 09–11 as scratch fixtures, so a new scratch check should use 12 or
   above. On Ops Lite only the first red card is open; a script must measure that card or open
   the others' toggles first.
-- **The seeded first departure no longer takes a deposit (from 2026-12-14, not fixed):**
-  `depositEligible` (`packages/domain/src/payments/schedule.ts`) needs `floor(days to
-  departure) > minDaysBeforeDeparture` (60 in the manifest), and the seed's first departure
-  is fixed at 2027-02-13 (`packages/db/prisma/seed.ts:308`), 60 days out from 2026-12-14
-  UTC. `display-currencies.spec.ts:236` (the E-Secured "deposit of …" line) and
-  `payment-schedule.spec.ts:75` (`selectOption('DEPOSIT')`: "did not find some options") book
-  that departure and now fail on every run. Specs that write their own instalments (events,
-  notifications, storefront-confirmation) are unaffected. `storefront-packages.spec.ts:230`
-  and `travel-party.spec.ts:47` also name 2027-02-13, without a deposit. Asked the owner (Next).
+- **A spec that needs a deposit must date its booking from today** (2026-12-14, `16a5a23`):
+  `depositEligible` needs more than 60 days to departure (`floor`, the manifest's
+  `minDaysBeforeDeparture`), and the seed's 2027-02-13 departure crossed it on 2026-12-14, so
+  `display-currencies` and `payment-schedule` failed every run. Use `daysFromToday(150)`
+  (`e2e/fixtures.ts`). The seed's departures (2027-02-13, 2027-03-06) are still fixed dates:
+  `storefront-packages.spec.ts:230` and `travel-party.spec.ts:47` name 2027-02-13 and will need
+  the same once that date passes or its lead time closes. If display-currencies is killed
+  before its afterAll, its departure (150 days out) stays on the package: delete it by date.
 - **A status write after a read must be guarded** (2026-12-12, `c8fc338`): every reservation
   status write in `dispatch.service.ts` is now an `updateMany` on `{id, status: <read>}` that
   stops when `count` is 0 (`flagReservation`, `advanceIfFullyAccepted`). A plain `update`
@@ -454,13 +467,7 @@ All on 2026-12-14 (late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e`; plan `d
 
 ## Next
 
-0. The owner answers the re-dispatch question (Traps, first entry): guard `reassign` so it
-   refuses a service that is no longer open (UNASSIGNED, OFFERED, DECLINED or TIMEOUT, the
-   desk's own `OPEN_ITEM_STATUSES`), written with a guarded `updateMany` and 409 when it moved.
-   Recommended, no migration. Then a live race of a late yes against a re-dispatch. Also the
-   deposit date problem (Traps): recommended, the two specs book the seeded departure that is
-   furthest away (2027-03-06; a deposit through 2027-01-03 UTC) or create their own departure
-   relative to today, without touching the seed or the dev data. Otherwise
+0. Nothing is open from 2026-12-14 (the re-dispatch guard and the deposit dates are done):
    the owner picks the next item (readiness §4, §5; D24 waits for the server). Candidates: the
    desk's polling routing (S4 of `docs/socket-fanout-plan.md`, with the second copy's deploy);
    MINTUR's definitions once counsel or the agency answers; telling the worker by SMS once a
@@ -477,6 +484,11 @@ All on 2026-12-14 (late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e`; plan `d
      dispatch_offers row stays TIMEOUT, so reliability keeps the missed timer. A flagged
      booking resumes (resumesAfterLateYes) and moves on through advanceIfFullyAccepted. A
      refused late yes is 409 LatePhoneYesRefused with its refusal code.>`
+   - `<2026-12-14: DispatchService.reassign refuses a service a worker holds (isRedispatchable:
+     not ACCEPTED or FULFILLED) with 409 RedispatchRefused and claims the item with an
+     updateMany guarded on the status, supplier and deadline it read; a new write that clears
+     or replaces an item's worker must be guarded the same way. e2e specs that need a deposit
+     date their bookings with daysFromToday (e2e/fixtures.ts), never a fixed date.>`
    - `<2026-12-13: the desk records a worker's answer taken by phone at POST
      /service-items/:id/phone-answer (docs/phone-answers-plan.md), naming the offer it read
      (supplierId + deadline); it goes through DispatchService.recordAnswer, the one path the
@@ -761,3 +773,8 @@ All on 2026-12-14 (late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e`; plan `d
 - 2026-12-14 — left the two deposit specs failing and asked the owner over moving the seed's
   departure dates, since the seed also feeds two specs that name 2027-02-13 and the dev data
   (Traps).
+- 2026-12-14 — on the owner's answers: guarded `reassign` (refuse a held service, claim on the
+  state read) over leaving it; the deposit specs make their own dates over moving the seed.
+  The re-dispatch refusal carries a code (`redispatchRefusedSchema`) so the desk words it in
+  en/es/fr; the booking's transition is checked before any write, with the existing
+  transition error.

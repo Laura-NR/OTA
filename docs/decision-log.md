@@ -1025,3 +1025,10 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   recorded instead of refused; `offer_accepted` with `via: 'phone'`. The build added the 409's
   reason code (`latePhoneYesRefusedSchema`) and reports the resume as `reason: 'redispatch'`.
   No migration, dependency or new screen.
+- 2026-12-14 — the owner's answers on the two gaps found while building the late yes. (1) A
+  re-dispatch is refused once a worker holds the service (ACCEPTED or FULFILLED), with a 409
+  that names it (`redispatchRefusedSchema`: `not_open`, or `offer_changed` when the service
+  moved while it was being written); its write is guarded on the state read and its timer is
+  cancelled only after it wins; no migration. (2) The e2e specs that need a deposit make their
+  own dates relative to today (`daysFromToday` in `e2e/fixtures.ts`) rather than book the
+  seed's departures; the seed and the dev data are unchanged.
