@@ -77,6 +77,21 @@ export const latePhoneYesRefusedSchema = z.object({
   refusal: latePhoneYesRefusalSchema,
 });
 
+/**
+ * Why a re-dispatch was refused: a worker holds the service (`not_open`), or it
+ * changed while the re-dispatch was being written (`offer_changed`).
+ */
+export const redispatchRefusalSchema = z.enum(['not_open', 'offer_changed']);
+
+export type RedispatchRefusal = z.infer<typeof redispatchRefusalSchema>;
+
+/** The 409 body of a refused re-dispatch. */
+export const redispatchRefusedSchema = z.object({
+  error: z.literal('RedispatchRefused'),
+  message: z.string(),
+  refusal: redispatchRefusalSchema,
+});
+
 /** Where a desk action came from: the desk itself or Ops Lite on a phone. */
 export const deskChannelSchema = z.enum(['desk', 'ops_lite']);
 

@@ -85,6 +85,7 @@ export {
 export { SERVICE_TYPE_TO_SUPPLIER_CATEGORIES } from './dispatch/assignment';
 export {
   OfferAnswer,
+  isRedispatchable,
   latePhoneYesRefusal,
   offerAnswerDecision,
   phoneAnswerRefusal,

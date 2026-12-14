@@ -27,6 +27,7 @@ import {
   escalationAlert,
   hoursBetween,
   isFreeForService,
+  isRedispatchable,
   latePhoneYesRefusal,
   meetsReliabilityFloor,
   minutesBetween,
@@ -52,6 +53,7 @@ import type {
   LatePhoneYesRefusal,
   PhoneAnswerRequest,
   ReassignServiceItemRequest,
+  RedispatchRefusal,
 } from '@ota/schemas';
 
 import type { AuthUser } from '../common/auth/auth-user';
@@ -86,6 +88,20 @@ function lateYesRefused(refusal: LatePhoneYesRefusal): ConflictException {
   return new ConflictException({
     error: 'LatePhoneYesRefused',
     message: LATE_YES_REFUSAL_MESSAGE[refusal],
+    refusal,
+  });
+}
+
+const REDISPATCH_REFUSAL_MESSAGE: Record<RedispatchRefusal, string> = {
+  not_open: 'A worker holds this service; it cannot be re-dispatched',
+  offer_changed: 'The service has changed since it was read',
+};
+
+/** A re-dispatch that would take a service from its worker, or one that lost a race. */
+function redispatchRefused(refusal: RedispatchRefusal): ConflictException {
+  return new ConflictException({
+    error: 'RedispatchRefused',
+    message: REDISPATCH_REFUSAL_MESSAGE[refusal],
     refusal,
   });
 }
@@ -612,16 +628,29 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     if (!item) {
       throw new NotFoundException(`Service item ${serviceItemId} not found`);
     }
+    if (!isRedispatchable(item.status as ServiceItemStatus)) {
+      throw redispatchRefused('not_open');
+    }
+    const reservation = await this.prisma.reservation.findUnique({
+      where: { id: item.reservationId },
+    });
+    const from = reservation?.status as ReservationStatus | undefined;
+    if (from && from !== ReservationStatus.DispatchInProgress) {
+      assertTransition(from, ReservationStatus.DispatchInProgress);
+    }
 
-    await this.cancelTimeout(item);
-
+    // The offer as read: its timer is the one to cancel once the claim wins.
+    const read = { ...item };
     await this.prisma.$transaction(async (tx) => {
-      await tx.dispatchOffer.updateMany({
-        where: { serviceItemId: item.id, status: 'OFFERED' },
-        data: { status: 'CANCELLED' },
-      });
-      await tx.serviceItem.update({
-        where: { id: item.id },
+      // Claimed on the state read, so an answer, a timeout or another
+      // re-dispatch that lands first wins and this one writes nothing.
+      const claimed = await tx.serviceItem.updateMany({
+        where: {
+          id: read.id,
+          status: read.status,
+          supplierId: read.supplierId,
+          dispatchDeadline: read.dispatchDeadline,
+        },
         data: {
           status: ServiceItemStatus.Unassigned,
           supplierId: null,
@@ -630,6 +659,13 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
           respondedAt: null,
           declineReason: null,
         },
+      });
+      if (claimed.count === 0) {
+        throw redispatchRefused('offer_changed');
+      }
+      await tx.dispatchOffer.updateMany({
+        where: { serviceItemId: item.id, status: 'OFFERED' },
+        data: { status: 'CANCELLED' },
       });
       await tx.auditLog.create({
         data: {
@@ -642,23 +678,22 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       });
     });
 
-    const reservation = await this.prisma.reservation.findUnique({
-      where: { id: item.reservationId },
-    });
-    if (reservation && reservation.status !== ReservationStatus.DispatchInProgress) {
-      const from = reservation.status as ReservationStatus;
-      assertTransition(from, ReservationStatus.DispatchInProgress);
-      await this.prisma.reservation.update({
-        where: { id: item.reservationId },
+    await this.cancelTimeout(read);
+
+    if (reservation && from && from !== ReservationStatus.DispatchInProgress) {
+      const resumed = await this.prisma.reservation.updateMany({
+        where: { id: reservation.id, status: from },
         data: { status: ReservationStatus.DispatchInProgress },
       });
-      this.telemetry.stateChanged({
-        bookingCode: reservation.bookingCode,
-        from,
-        to: ReservationStatus.DispatchInProgress,
-        actor,
-        reason: 'redispatch',
-      });
+      if (resumed.count > 0) {
+        this.telemetry.stateChanged({
+          bookingCode: reservation.bookingCode,
+          from,
+          to: ReservationStatus.DispatchInProgress,
+          actor,
+          reason: 'redispatch',
+        });
+      }
     }
 
     await this.offerToNextCandidate(item, actor, input.supplierId);

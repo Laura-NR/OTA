@@ -665,6 +665,105 @@ describe('DispatchService', () => {
     ).toEqual({ preferredSupplierId: GUIDE_TWO, channel: 'ops_lite' });
   });
 
+  describe('a re-dispatch never takes a service from its worker', () => {
+    async function redispatchRefusal(redispatch: Promise<unknown>): Promise<unknown> {
+      try {
+        await redispatch;
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          return error.getResponse();
+        }
+        throw error;
+      }
+      throw new Error('expected the re-dispatch to be refused');
+    }
+
+    function expectNothingWritten(offersBefore: number) {
+      expect(store.offers).toHaveLength(offersBefore);
+      expect(store.offers.every((offer) => offer.status !== 'CANCELLED')).toBe(true);
+      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.reassign');
+      expect(scheduler.cancelled.slice(1)).toEqual([]);
+    }
+
+    beforeEach(() => {
+      store.suppliers = [
+        makeSupplier({ id: GUIDE_ONE }),
+        makeSupplier({ id: GUIDE_TWO, userId: 'user-worker-2' }),
+      ];
+    });
+
+    it('refuses a service the worker accepted, leaving it and the booking as they are', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      await service.accept(ITEM_ID, {
+        id: WORKER_USER_ID,
+        email: 'guide@example.test',
+        role: 'SERVICE_WORKER',
+      });
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.AssemblyAndEscalation);
+
+      expect(await redispatchRefusal(service.reassign(ITEM_ID, {}, OPERATOR))).toEqual({
+        error: 'RedispatchRefused',
+        message: 'A worker holds this service; it cannot be re-dispatched',
+        refusal: 'not_open',
+      });
+      expect(store.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Accepted,
+        supplierId: GUIDE_ONE,
+      });
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.AssemblyAndEscalation);
+      expectNothingWritten(1);
+    });
+
+    it('refuses a service whose job is done', async () => {
+      store.serviceItems[0] = {
+        ...store.serviceItems[0]!,
+        status: ServiceItemStatus.Fulfilled,
+        supplierId: GUIDE_ONE,
+      };
+
+      expect(
+        await redispatchRefusal(service.reassign(ITEM_ID, {}, OPERATOR)),
+      ).toMatchObject({ refusal: 'not_open' });
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Fulfilled);
+    });
+
+    it('loses to an acceptance landing between its read and its write', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+
+      const redispatch = service.reassign(ITEM_ID, {}, OPERATOR);
+      store.serviceItems[0] = {
+        ...store.serviceItems[0]!,
+        status: ServiceItemStatus.Accepted,
+        respondedAt: new Date(),
+      };
+
+      expect(await redispatchRefusal(redispatch)).toMatchObject({
+        refusal: 'offer_changed',
+      });
+      expect(store.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Accepted,
+        supplierId: GUIDE_ONE,
+      });
+      expect(scheduler.cancelled).toEqual([]);
+      expectNothingWritten(1);
+    });
+
+    it('refuses a booking that cannot go back to dispatch, before writing anything', async () => {
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      store.reservations[0]!.status = ReservationStatus.Cancelled;
+
+      await expect(service.reassign(ITEM_ID, {}, OPERATOR)).rejects.toBeInstanceOf(
+        InvalidReservationTransitionError,
+      );
+      expect(store.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Offered,
+        supplierId: GUIDE_ONE,
+      });
+      expect(scheduler.cancelled).toEqual([]);
+      expectNothingWritten(1);
+    });
+  });
+
   it('rejects dispatch from a terminal reservation', async () => {
     store.reservations[0]!.status = ReservationStatus.Completed;
 

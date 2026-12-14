@@ -278,6 +278,8 @@ export {
   latePhoneYesRefusedSchema,
   phoneAnswerSchema,
   reassignServiceItemSchema,
+  redispatchRefusalSchema,
+  redispatchRefusedSchema,
   serviceItemStatusSchema,
   serviceTypeSchema,
   type AcknowledgeAlertRequest,
@@ -293,6 +295,7 @@ export {
   type DispatchServiceItemDto,
   type DispatchViewDto,
   type LatePhoneYesRefusal,
+  type RedispatchRefusal,
   type PhoneAnswerRequest,
   type ReassignServiceItemRequest,
 } from './dispatch';

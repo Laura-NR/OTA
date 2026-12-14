@@ -92,6 +92,16 @@ export function resumesAfterLateYes(
   );
 }
 
+/**
+ * Whether the desk may re-dispatch a service in this state: while its offer is
+ * open or it waits on the desk, never once a worker holds it (accepted or
+ * fulfilled). A re-dispatch read from a page that went stale must not take a
+ * service away from the worker who accepted it.
+ */
+export function isRedispatchable(status: ServiceItemStatus): boolean {
+  return status === ServiceItemStatus.Offered || AWAITING_THE_DESK.includes(status);
+}
+
 const HELD_BY_ANSWER: Record<OfferAnswer, ServiceItemStatus> = {
   [OfferAnswer.Accepted]: ServiceItemStatus.Accepted,
   [OfferAnswer.Declined]: ServiceItemStatus.Declined,

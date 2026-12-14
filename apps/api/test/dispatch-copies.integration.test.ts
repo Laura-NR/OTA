@@ -300,6 +300,69 @@ describe.skipIf(!runIntegration)(
       }
     }, 60_000);
 
+    it('lets either a late yes or a re-dispatch of the same service win, never both', async () => {
+      const startsLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      const wins = { lateYes: 0, redispatch: 0 };
+      for (let round = 0; round < ROUNDS * 2; round += 1) {
+        const booking = await offeredBooking(1);
+        const itemId = booking.itemIds[0]!;
+        await prisma.serviceItem.update({
+          where: { id: itemId },
+          data: {
+            status: 'TIMEOUT',
+            serviceDateStart: startsLater,
+            serviceDateEnd: startsLater,
+          },
+        });
+        const [ledger] = await prisma.dispatchOffer.findMany({
+          where: { serviceItemId: itemId },
+        });
+        await prisma.dispatchOffer.update({
+          where: { id: ledger!.id },
+          data: { status: 'TIMEOUT' },
+        });
+        await prisma.reservation.update({
+          where: { id: booking.id },
+          data: { status: 'ACTION_REQUIRED' },
+        });
+        const read = { supplierId, deadline: deadline.toISOString() };
+        // The late yes reads the worker's eligibility and calendar before it
+        // writes, so it loses a fair start: hold the re-dispatch back by a
+        // varying few milliseconds, so both sides win some races.
+        const lateYes = one.recordPhoneAnswer(
+          itemId,
+          { answer: 'ACCEPTED', ...read },
+          operator,
+        );
+        const redispatch = new Promise<void>((resolve) =>
+          setTimeout(resolve, (round % 5) * 8),
+        ).then(() => two.reassign(itemId, {}, operator));
+
+        const [yes, moved] = await Promise.allSettled([lateYes, redispatch]);
+
+        expect([yes.status, moved.status].sort()).toEqual(['fulfilled', 'rejected']);
+        const item = await prisma.serviceItem.findUniqueOrThrow({
+          where: { id: itemId },
+        });
+        await expect(
+          prisma.dispatchOffer.findUniqueOrThrow({ where: { id: ledger!.id } }),
+        ).resolves.toMatchObject({ status: 'TIMEOUT' });
+        const accepted = await audits('dispatch.accept', itemId);
+        const reassigned = await audits('dispatch.reassign', itemId);
+        if (yes.status === 'fulfilled') {
+          wins.lateYes += 1;
+          expect(item).toMatchObject({ status: 'ACCEPTED', supplierId });
+          expect([accepted, reassigned]).toEqual([1, 0]);
+        } else {
+          wins.redispatch += 1;
+          expect(item.status).not.toBe('ACCEPTED');
+          expect(item.supplierId).not.toBe(supplierId);
+          expect([accepted, reassigned]).toEqual([0, 1]);
+        }
+      }
+      expect(wins.lateYes + wins.redispatch).toBe(ROUNDS * 2);
+    }, 90_000);
+
     it('advances a booking once when its last two items are accepted together', async () => {
       for (let round = 0; round < ROUNDS * 2; round += 1) {
         const booking = await offeredBooking(2);

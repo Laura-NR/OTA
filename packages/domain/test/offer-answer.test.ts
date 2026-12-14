@@ -4,6 +4,7 @@ import {
   OfferAnswer,
   ReservationStatus,
   ServiceItemStatus,
+  isRedispatchable,
   latePhoneYesRefusal,
   phoneAnswerRefusal,
   resumesAfterLateYes,
@@ -286,4 +287,22 @@ describe('resumesAfterLateYes (L3a: the flagged booking goes back to dispatch)',
   ])('leaves a booking that is not flagged alone (%s)', (status) => {
     expect(resumesAfterLateYes(status, services(ServiceItemStatus.Accepted))).toBe(false);
   });
+});
+
+describe('isRedispatchable (a re-dispatch never takes a service from its worker)', () => {
+  it.each([
+    ServiceItemStatus.Unassigned,
+    ServiceItemStatus.Offered,
+    ServiceItemStatus.Declined,
+    ServiceItemStatus.Timeout,
+  ])('lets the desk re-dispatch a service that is %s', (status) => {
+    expect(isRedispatchable(status)).toBe(true);
+  });
+
+  it.each([ServiceItemStatus.Accepted, ServiceItemStatus.Fulfilled])(
+    'refuses a service a worker holds (%s)',
+    (status) => {
+      expect(isRedispatchable(status)).toBe(false);
+    },
+  );
 });
