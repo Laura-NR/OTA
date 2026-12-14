@@ -231,7 +231,9 @@ describe.skipIf(!runIntegration)(
             : kind === 1
               ? two.accept(itemId, worker)
               : // The timer's path is shorter: let it start a little late
-                // every other round, so the desk wins some races too.
+                // every other round, so the desk wins some races too. A yes
+                // that loses takes the late path, refused here: the service
+                // starts now (docs/late-phone-yes-plan.md L2a).
                 new Promise<void>((resolve) =>
                   setTimeout(resolve, round % 2 ? 0 : 8),
                 ).then(() => two.handleTimeout(itemId, deadline));
@@ -251,6 +253,52 @@ describe.skipIf(!runIntegration)(
         }
       }
     }, 90_000);
+
+    it('records one late yes when two operators record it at once', async () => {
+      const startsLater = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+      for (let round = 0; round < ROUNDS; round += 1) {
+        const booking = await offeredBooking(1);
+        const itemId = booking.itemIds[0]!;
+        await prisma.serviceItem.update({
+          where: { id: itemId },
+          data: {
+            status: 'TIMEOUT',
+            serviceDateStart: startsLater,
+            serviceDateEnd: startsLater,
+          },
+        });
+        await prisma.dispatchOffer.updateMany({
+          where: { serviceItemId: itemId },
+          data: { status: 'TIMEOUT' },
+        });
+        await prisma.reservation.update({
+          where: { id: booking.id },
+          data: { status: 'ACTION_REQUIRED' },
+        });
+        const read = { supplierId, deadline: deadline.toISOString() };
+
+        const results = await Promise.allSettled([
+          one.recordPhoneAnswer(itemId, { answer: 'ACCEPTED', ...read }, operator),
+          two.recordPhoneAnswer(itemId, { answer: 'ACCEPTED', ...read }, operator),
+        ]);
+
+        expect(results.map(({ status }) => status).sort()).toEqual([
+          'fulfilled',
+          'rejected',
+        ]);
+        const item = await prisma.serviceItem.findUniqueOrThrow({
+          where: { id: itemId },
+          include: { dispatchOffers: true },
+        });
+        expect(item.status).toBe('ACCEPTED');
+        expect(item.dispatchOffers.map(({ status }) => status)).toEqual(['TIMEOUT']);
+        expect(await audits('dispatch.accept', itemId)).toBe(1);
+        expect(await audits('reservation.fully_accepted', booking.id)).toBe(1);
+        await expect(
+          prisma.reservation.findUniqueOrThrow({ where: { id: booking.id } }),
+        ).resolves.toMatchObject({ status: 'ASSEMBLY_AND_ESCALATION' });
+      }
+    }, 60_000);
 
     it('advances a booking once when its last two items are accepted together', async () => {
       for (let round = 0; round < ROUNDS * 2; round += 1) {

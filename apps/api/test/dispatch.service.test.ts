@@ -922,16 +922,20 @@ describe('DispatchService', () => {
       expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Offered);
     });
 
-    it('refuses an answer once the offer timed out', async () => {
+    it('refuses a no once the offer timed out: it has already ended', async () => {
       await service.startDispatch(RESERVATION_ID, OPERATOR);
       const heard = readOffer();
       await service.handleTimeout(ITEM_ID, scheduler.scheduled[0]!.deadline);
 
       await expect(
-        service.recordPhoneAnswer(ITEM_ID, { answer: 'ACCEPTED', ...heard }, OPERATOR),
+        service.recordPhoneAnswer(
+          ITEM_ID,
+          { answer: 'DECLINED', ...heard, reason: 'Busy' },
+          OPERATOR,
+        ),
       ).rejects.toThrow('Service item is not open for a response');
       expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
-      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.accept');
+      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.decline');
     });
 
     it('loses to the timer when it fires between the desk’s read and its write', async () => {
@@ -994,6 +998,200 @@ describe('DispatchService', () => {
         'Service item is not open for a response',
       );
       expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+    });
+  });
+
+  describe('a late yes taken by phone (docs/late-phone-yes-plan.md)', () => {
+    const DAY_MS = 24 * 60 * 60 * 1000;
+    const worker: AuthUser = {
+      id: WORKER_USER_ID,
+      email: 'guide@example.test',
+      role: 'SERVICE_WORKER',
+    };
+    const sent = () => sink.recent().map((event) => ({ [event.event]: event.params }));
+    /** The 409's refusal code, as the desk reads it. */
+    async function refusalOf(answer: Promise<unknown>): Promise<unknown> {
+      try {
+        await answer;
+      } catch (error) {
+        if (error instanceof ConflictException) {
+          return (error.getResponse() as { refusal?: unknown }).refusal;
+        }
+        throw error;
+      }
+      throw new Error('expected the late yes to be refused');
+    }
+
+    let heard: { supplierId: string; deadline: string };
+
+    beforeEach(async () => {
+      const start = new Date(Date.now() + 10 * DAY_MS);
+      store.serviceItems[0] = makeServiceItem({
+        serviceDateStart: start,
+        serviceDateEnd: new Date(start.getTime() + 4 * 60 * 60 * 1000),
+      });
+      await service.startDispatch(RESERVATION_ID, OPERATOR);
+      heard = {
+        supplierId: store.serviceItems[0]!.supplierId!,
+        deadline: store.serviceItems[0]!.dispatchDeadline!.toISOString(),
+      };
+      await service.handleTimeout(ITEM_ID, scheduler.scheduled[0]!.deadline);
+    });
+
+    const lateYes = (channel?: 'desk' | 'ops_lite') =>
+      service.recordPhoneAnswer(
+        ITEM_ID,
+        { answer: 'ACCEPTED', ...heard },
+        OPERATOR,
+        channel,
+      );
+
+    it('records the yes, keeps the ledger’s timeout, and moves the booking on', async () => {
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.ActionRequired);
+      const before = sink.recent().length;
+
+      const view = await lateYes('ops_lite');
+
+      expect(view.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Accepted,
+        supplierId: GUIDE_ONE,
+      });
+      expect(store.offers.map((offer) => offer.status)).toEqual(['TIMEOUT']);
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.AssemblyAndEscalation);
+      expect(store.audits.find((row) => row.action === 'dispatch.accept')).toEqual({
+        action: 'dispatch.accept',
+        metadata: {
+          via: 'phone',
+          supplierId: GUIDE_ONE,
+          channel: 'ops_lite',
+          late: true,
+        },
+      });
+      expect(sent().slice(before)).toEqual([
+        { offer_accepted: expect.objectContaining({ via: 'phone' }) as unknown },
+        {
+          booking_state_changed: expect.objectContaining({
+            from: 'ACTION_REQUIRED',
+            to: 'DISPATCH_IN_PROGRESS',
+            reason: 'redispatch',
+          }) as unknown,
+        },
+        {
+          booking_state_changed: expect.objectContaining({
+            to: 'ASSEMBLY_AND_ESCALATION',
+            reason: 'all_accepted',
+          }) as unknown,
+        },
+      ]);
+      expect(publisher.events.at(-1)).toMatchObject({
+        type: 'dispatch.accept',
+        alert: 'NONE',
+        serviceItemId: ITEM_ID,
+      });
+    });
+
+    it('keeps the booking flagged while another of its services waits on the desk', async () => {
+      store.serviceItems.push(
+        makeServiceItem({
+          id: 'item-2',
+          status: ServiceItemStatus.Declined,
+          supplierId: GUIDE_TWO,
+        }),
+      );
+
+      await lateYes();
+
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+      expect(store.reservations[0]?.status).toBe(ReservationStatus.ActionRequired);
+    });
+
+    it('refuses once the service has started, writing nothing', async () => {
+      store.serviceItems[0]!.serviceDateStart = new Date(Date.now() - 60_000);
+      const audits = store.audits.length;
+
+      expect(await refusalOf(lateYes())).toBe('service_started');
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
+      expect(store.audits).toHaveLength(audits);
+    });
+
+    it('refuses a worker whose credentials lapsed since the offer', async () => {
+      store.suppliers[0]!.credentialExpiresAt = new Date(Date.now() - DAY_MS);
+
+      expect(await refusalOf(lateYes())).toBe('not_eligible');
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
+    });
+
+    it('refuses a worker who has blocked a day of the service since', async () => {
+      store.blocked = [
+        {
+          supplierId: GUIDE_ONE,
+          day: store.serviceItems[0]!.serviceDateStart.toISOString().slice(0, 10),
+        },
+      ];
+
+      expect(await refusalOf(lateYes())).toBe('not_free');
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Timeout);
+    });
+
+    it('takes a worker below the reliability floor, as the desk’s own pick would', async () => {
+      store.offers.push(
+        ...Array.from({ length: 6 }, (_, index) => ({
+          id: `old-${index}`,
+          serviceItemId: `old-item-${index}`,
+          supplierId: GUIDE_ONE,
+          status: 'TIMEOUT' as const,
+          offeredAt: new Date('2026-10-01T10:00:00Z'),
+          deadline: new Date('2026-10-01T12:00:00Z'),
+          respondedAt: null,
+          declineReason: null,
+          createdAt: new Date('2026-10-01T10:00:00Z'),
+          updatedAt: new Date('2026-10-01T10:00:00Z'),
+        })),
+      );
+
+      await lateYes();
+
+      expect(store.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+    });
+
+    it('refuses a yes for an offer the desk re-dispatched since it read it', async () => {
+      store.suppliers.push(makeSupplier({ id: GUIDE_TWO, userId: 'user-worker-2' }));
+      await service.reassign(ITEM_ID, {}, OPERATOR);
+
+      await expect(lateYes()).rejects.toThrow('The offer has changed since it was read');
+      expect(store.serviceItems[0]).toMatchObject({
+        status: ServiceItemStatus.Offered,
+        supplierId: GUIDE_TWO,
+      });
+    });
+
+    it('loses to a re-dispatch landing between the desk’s read and its write', async () => {
+      const answer = lateYes();
+      store.serviceItems[0] = {
+        ...store.serviceItems[0]!,
+        status: ServiceItemStatus.Unassigned,
+        supplierId: null,
+        dispatchDeadline: null,
+      };
+
+      expect(await refusalOf(answer)).toBe('offer_changed');
+      expect(store.audits.map(({ action }) => action)).not.toContain('dispatch.accept');
+    });
+
+    it('answers the worker’s own resent yes as done afterwards (P5a)', async () => {
+      await lateYes();
+      const audits = store.audits.length;
+
+      const view = await service.accept(ITEM_ID, worker);
+
+      expect(view.serviceItems[0]?.status).toBe(ServiceItemStatus.Accepted);
+      expect(store.audits).toHaveLength(audits);
+    });
+
+    it('still refuses the worker’s own accept from the app after the timer', async () => {
+      await expect(service.accept(ITEM_ID, worker)).rejects.toThrow(
+        'Service item is not open for a response',
+      );
     });
   });
 

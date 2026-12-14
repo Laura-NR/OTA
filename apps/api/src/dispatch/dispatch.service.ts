@@ -27,14 +27,17 @@ import {
   escalationAlert,
   hoursBetween,
   isFreeForService,
+  latePhoneYesRefusal,
   meetsReliabilityFloor,
   minutesBetween,
   offerAnswerDecision,
   OfferAnswer,
   phoneAnswerRefusal,
   resolveDispatchTimeoutMs,
+  resumesAfterLateYes,
   serviceCalendarDays,
   type OfferAnswerVia,
+  type ReadOffer,
   type ServiceType,
   type SupplierCategory,
   type SupplierReliability,
@@ -46,6 +49,7 @@ import type {
   DispatchCandidateDto,
   DispatchServiceItemDto,
   DispatchViewDto,
+  LatePhoneYesRefusal,
   PhoneAnswerRequest,
   ReassignServiceItemRequest,
 } from '@ota/schemas';
@@ -69,6 +73,22 @@ const VERIFIED = 'VERIFIED';
 
 type ServiceItemWithSupplier = ServiceItem & { supplier: SupplierProfile | null };
 type ReservationWithItems = Reservation & { serviceItems: ServiceItemWithSupplier[] };
+
+const LATE_YES_REFUSAL_MESSAGE: Record<LatePhoneYesRefusal, string> = {
+  offer_changed: 'The offer has changed since it was read',
+  service_started: 'The service has already started',
+  not_eligible: 'The worker is no longer eligible for this service',
+  not_free: 'The worker is not free on every day of this service',
+};
+
+/** A late yes the desk may not record (docs/late-phone-yes-plan.md L2a). */
+function lateYesRefused(refusal: LatePhoneYesRefusal): ConflictException {
+  return new ConflictException({
+    error: 'LatePhoneYesRefused',
+    message: LATE_YES_REFUSAL_MESSAGE[refusal],
+    refusal,
+  });
+}
 
 @Injectable()
 export class DispatchService implements OnModuleInit, OnModuleDestroy {
@@ -260,7 +280,9 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
    * The desk records the answer a worker gave on the phone to the offer the
    * desk was looking at (docs/phone-answers-plan.md P1a). It is the worker's
    * answer, recorded as the app's would be; only the audit row (who wrote it
-   * down, `via: 'phone'`, the channel) and the T-Event's `via` differ.
+   * down, `via: 'phone'`, the channel) and the T-Event's `via` differ. A yes
+   * to an offer that timed out is a late yes (docs/late-phone-yes-plan.md L4a);
+   * a no to one is refused, as the offer has already ended.
    */
   async recordPhoneAnswer(
     serviceItemId: string,
@@ -275,10 +297,18 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
     if (!item) {
       throw new NotFoundException(`Service item ${serviceItemId} not found`);
     }
-    const refusal = phoneAnswerRefusal(item, {
+    const read: ReadOffer = {
       supplierId: input.supplierId,
       deadline: new Date(input.deadline),
-    });
+    };
+    if (
+      item.status === ServiceItemStatus.Timeout &&
+      input.answer === OfferAnswer.Accepted
+    ) {
+      await this.recordLatePhoneYes(item, read, actor, channel);
+      return this.getView(item.reservationId);
+    }
+    const refusal = phoneAnswerRefusal(item, read);
     if (refusal === 'not_open') {
       throw new ConflictException('Service item is not open for a response');
     }
@@ -295,6 +325,117 @@ export class DispatchService implements OnModuleInit, OnModuleDestroy {
       { via: 'phone', channel },
     );
     return this.getView(item.reservationId);
+  }
+
+  /**
+   * A worker's yes heard on the phone after their offer timed out
+   * (docs/late-phone-yes-plan.md). The ledger keeps the timeout (L1a): only the
+   * item and the audit row (`late: true`) record the yes. The worker must still
+   * be able to take the service, checked as for a supplier the desk names on
+   * re-dispatch (L2a), and the flagged booking resumes as after one (L3a).
+   */
+  private async recordLatePhoneYes(
+    item: ServiceItemWithSupplier,
+    read: ReadOffer,
+    actor: AuthUser,
+    channel: DeskChannel,
+  ): Promise<void> {
+    const now = new Date();
+    const refusal = latePhoneYesRefusal(item, read, now);
+    if (refusal === 'not_timed_out' || refusal === 'offer_changed') {
+      throw lateYesRefused('offer_changed');
+    }
+    if (refusal === 'service_started') {
+      throw lateYesRefused('service_started');
+    }
+    const supplier = item.supplier;
+    const thresholds = await this.settings.thresholds();
+    if (
+      !supplier ||
+      !this.isEligible(
+        supplier,
+        SERVICE_TYPE_TO_SUPPLIER_CATEGORIES[item.serviceType as ServiceType],
+        now,
+        item.province,
+        thresholds.credentialExpiryWindowDays,
+      )
+    ) {
+      throw lateYesRefused('not_eligible');
+    }
+    if (!(await this.dispatchFacts(item, [supplier.id])).isFree(supplier)) {
+      throw lateYesRefused('not_free');
+    }
+
+    await this.prisma.$transaction(async (tx) => {
+      // A re-dispatch or another late yes may land between the read and here.
+      const claimed = await tx.serviceItem.updateMany({
+        where: {
+          id: item.id,
+          status: ServiceItemStatus.Timeout,
+          supplierId: item.supplierId,
+          dispatchDeadline: item.dispatchDeadline,
+        },
+        data: { status: ServiceItemStatus.Accepted, respondedAt: now },
+      });
+      if (claimed.count === 0) {
+        throw lateYesRefused('offer_changed');
+      }
+      await tx.auditLog.create({
+        data: {
+          actorUserId: actor.id,
+          action: 'dispatch.accept',
+          entityType: 'ServiceItem',
+          entityId: item.id,
+          metadata: { via: 'phone', supplierId: item.supplierId, channel, late: true },
+        },
+      });
+    });
+    this.offerAnswered('offer_accepted', item, now, 'phone');
+
+    await this.resumeAfterLateYes(item.reservationId, actor);
+    await this.advanceIfFullyAccepted(item.reservationId, actor);
+
+    this.escalation.publish({
+      type: 'dispatch.accept',
+      alert: 'NONE',
+      reservationId: item.reservationId,
+      serviceItemId: item.id,
+      supplierId: item.supplierId,
+      province: item.province,
+      workerPhone: null,
+      occurredAt: now.toISOString(),
+    });
+  }
+
+  /**
+   * Put a booking the timeout flagged back into dispatch once nothing else of
+   * it waits on the desk (L3a), as a re-dispatch does. Guarded on the status
+   * read, so a desk transition at the same moment is never undone.
+   */
+  private async resumeAfterLateYes(
+    reservationId: string,
+    actor: AuthUser,
+  ): Promise<void> {
+    const reservation = await this.loadReservation(reservationId);
+    const from = reservation.status as ReservationStatus;
+    if (!resumesAfterLateYes(from, reservation.serviceItems)) {
+      return;
+    }
+    assertTransition(from, ReservationStatus.DispatchInProgress);
+    const resumed = await this.prisma.reservation.updateMany({
+      where: { id: reservationId, status: from },
+      data: { status: ReservationStatus.DispatchInProgress },
+    });
+    if (resumed.count === 0) {
+      return;
+    }
+    this.telemetry.stateChanged({
+      bookingCode: reservation.bookingCode,
+      from,
+      to: ReservationStatus.DispatchInProgress,
+      actor,
+      reason: 'redispatch',
+    });
   }
 
   /**

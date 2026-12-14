@@ -55,6 +55,28 @@ export const phoneAnswerSchema = z.discriminatedUnion('answer', [
 
 export type PhoneAnswerRequest = z.infer<typeof phoneAnswerSchema>;
 
+/**
+ * Why a "yes" heard after the offer's timer was refused
+ * (docs/late-phone-yes-plan.md L2a): the item was re-dispatched since the desk
+ * read it, the service has started, or the worker can no longer take it
+ * (eligibility, or a day blocked in their calendar).
+ */
+export const latePhoneYesRefusalSchema = z.enum([
+  'offer_changed',
+  'service_started',
+  'not_eligible',
+  'not_free',
+]);
+
+export type LatePhoneYesRefusal = z.infer<typeof latePhoneYesRefusalSchema>;
+
+/** The 409 body of a refused late yes. */
+export const latePhoneYesRefusedSchema = z.object({
+  error: z.literal('LatePhoneYesRefused'),
+  message: z.string(),
+  refusal: latePhoneYesRefusalSchema,
+});
+
 /** Where a desk action came from: the desk itself or Ops Lite on a phone. */
 export const deskChannelSchema = z.enum(['desk', 'ops_lite']);
 
