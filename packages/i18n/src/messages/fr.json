@@ -2536,6 +2536,10 @@
         "call": "Appeler",
         "loadFailed": "Impossible de charger les prestataires qualifiés.",
         "offerFailed": "L'offre n'a pas pu être envoyée.",
+        "refused": {
+          "not_open": "Un prestataire a pris ce service, le dispatch n'a donc pas été relancé. Fermez ceci et vérifiez la ligne.",
+          "offer_changed": "Ce service a changé pendant l'envoi de l'offre. Rien n'a été envoyé : fermez ceci et vérifiez la ligne."
+        },
         "acceptance": "{rate} % d'acceptation",
         "noAnswers": "Aucune offre répondue pour l'instant",
         "belowFloor": "Sous {floor} % · manuel uniquement",

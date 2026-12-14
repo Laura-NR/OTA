@@ -6,6 +6,7 @@ import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { useDeskTelemetry } from '@/components/telemetry/desk-telemetry';
+import { redispatchRefusal } from '@/components/redispatch-panel';
 import { apiRequest } from '@/lib/client-api';
 import type { DeskClock } from '@/lib/desk-clock';
 
@@ -67,7 +68,14 @@ export function LiteRedispatch({
       });
       onOffered(candidate.fullName ?? '—');
     } catch (offerError) {
-      setError(offerError instanceof Error ? offerError.message : panel('offerFailed'));
+      const refusal = redispatchRefusal(offerError);
+      setError(
+        refusal
+          ? panel(`refused.${refusal}`)
+          : offerError instanceof Error
+            ? offerError.message
+            : panel('offerFailed'),
+      );
     } finally {
       setBusyId(null);
     }

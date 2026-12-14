@@ -2536,6 +2536,10 @@
         "call": "Llamar",
         "loadFailed": "No se pudieron cargar los trabajadores cualificados.",
         "offerFailed": "No se pudo enviar la oferta.",
+        "refused": {
+          "not_open": "Un trabajador ya tiene este servicio, así que no se redespachó. Cierra esto y revisa la fila.",
+          "offer_changed": "Este servicio cambió mientras se enviaba la oferta. No se envió nada: cierra esto y revisa la fila."
+        },
         "acceptance": "{rate} % de aceptación",
         "noAnswers": "Aún sin ofertas respondidas",
         "belowFloor": "Bajo el {floor} % · solo manual",

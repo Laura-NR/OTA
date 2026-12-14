@@ -2536,6 +2536,10 @@
         "call": "Call",
         "loadFailed": "Could not load the qualified workers.",
         "offerFailed": "The offer could not be sent.",
+        "refused": {
+          "not_open": "A worker has taken this service, so it was not re-dispatched. Close this and check the row.",
+          "offer_changed": "This service changed while the offer was being sent. Nothing was sent: close this and check the row."
+        },
         "acceptance": "{rate} % acceptance",
         "noAnswers": "No answered offers yet",
         "belowFloor": "Below {floor} % · manual only",

@@ -1,12 +1,17 @@
 'use client';
 
-import type { DispatchCandidateDto } from '@ota/schemas';
+import {
+  redispatchRefusedSchema,
+  type DispatchCandidateDto,
+  type RedispatchRefusal,
+} from '@ota/schemas';
 import { Alert, Badge, Button, buttonClassName, Drawer, Icon } from '@ota/ui';
 import { useTranslations } from 'next-intl';
 import { useEffect, useState } from 'react';
 
 import { useDeskTelemetry } from '@/components/telemetry/desk-telemetry';
 import { apiRequest } from '@/lib/client-api';
+import { ApiError } from '@/lib/errors';
 import type { DeskClock } from '@/lib/desk-clock';
 
 export interface RedispatchTarget {
@@ -17,6 +22,16 @@ export interface RedispatchTarget {
   title: string;
   /** "2 h timer" or "30 min timer": the window a new offer gets. */
   timerLabel: string;
+}
+
+/**
+ * Why the API refused a re-dispatch (a worker took the service, or it changed
+ * as the offer went out), or null for any other failure.
+ */
+export function redispatchRefusal(error: unknown): RedispatchRefusal | null {
+  if (!(error instanceof ApiError) || error.status !== 409) return null;
+  const refused = redispatchRefusedSchema.safeParse(error.details);
+  return refused.success ? refused.data.refusal : null;
 }
 
 export interface RedispatchPanelProps {
@@ -93,7 +108,14 @@ export function RedispatchPanel({
       onOffered();
       onClose();
     } catch (offerError) {
-      setError(offerError instanceof Error ? offerError.message : t('offerFailed'));
+      const refusal = redispatchRefusal(offerError);
+      setError(
+        refusal
+          ? t(`refused.${refusal}`)
+          : offerError instanceof Error
+            ? offerError.message
+            : t('offerFailed'),
+      );
     } finally {
       setBusyId(null);
     }
