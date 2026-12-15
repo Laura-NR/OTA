@@ -48,7 +48,7 @@ build`; kill any listener on 3000–3003 by PID and confirm the ports are free (
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
 REDIS_URL=redis://localhost:6379 on the 24 `test/*.integration.test.ts` files (102/102 on
-2026-12-14). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
+2026-12-15). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
 
