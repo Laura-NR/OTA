@@ -21,9 +21,10 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-15) built S4, each desk's socket kept on one API copy by a Caddy cookie
-(a7dcedd, aebba49), and fixed the smoke script's silent stop (200c3f1). Nothing is in
-progress: ask the owner for the next item (the handoff's Next, item 0).
+Last session (2026-12-15) built PII Tier 2 (docs/pii-tier2-plan.md, a3b4e79…b3d3d30): the
+retention scan deletes generated documents and transfer proofs past retention, and the desk
+says what it removed. Nothing is in progress: ask the owner for the next item (the handoff's
+Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
@@ -47,7 +48,7 @@ then `TURBO_FORCE=true pnpm typecheck && TURBO_FORCE=true pnpm test && TURBO_FOR
 build`; kill any listener on 3000–3003 by PID and confirm the ports are free (`ss -ltnp`;
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
-REDIS_URL=redis://localhost:6379 on the 24 `test/*.integration.test.ts` files (102/102 on
+REDIS_URL=redis://localhost:6379 on the 25 `test/*.integration.test.ts` files (106/106 on
 2026-12-15). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
