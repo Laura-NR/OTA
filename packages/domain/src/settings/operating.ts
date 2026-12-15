@@ -72,6 +72,11 @@ export interface OperatingThresholds extends FeatureFlagValues, DisplayCurrencyS
   retentionTriggerMonths: number;
   /** Days a traveler has to answer the notice before anonymization. */
   retentionGraceDays: number;
+  /**
+   * Years invoices and proofs of transfer are kept after the end of their
+   * year (`docs/pii-tier2-plan.md` D4a); null, "not set", keeps them all.
+   */
+  fiscalDocumentRetentionYears: number | null;
   /** Days after which a resources confirmation is stale (M6). */
   resourcesStaleDays: number;
   /** Acceptance, in percent, below which auto-dispatch skips a supplier. */
@@ -117,6 +122,8 @@ export const DEFAULT_OPERATING_THRESHOLDS: OperatingThresholds = {
   advisoryDualApprovalFrom: 'CRITICAL',
   retentionTriggerMonths: 6,
   retentionGraceDays: 30,
+  // Counsel names the age (D2a); until then nothing fiscal is deleted.
+  fiscalDocumentRetentionYears: null,
   resourcesStaleDays: 7,
   reliabilityFloorPercent: 85,
   reliabilityMinAnswered: 5,

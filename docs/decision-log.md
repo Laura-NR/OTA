@@ -1044,3 +1044,14 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   `header` on `/socket.io/*`; Caddy has no option for it). Its value stays an unkeyed hash of
   the copy's internal address: no secret to generate on the server. The cookie goes on
   counsel's cookie list (readiness §4).
+- 2026-12-15 — the owner's next item: PII Tier 2, generated documents and proofs of transfer
+  (`docs/pii-tier2-plan.md`), approved D1a–D6a as recommended. D1a: vouchers and work orders
+  are deleted when the booking's traveler is anonymized and on every booking a supplier served
+  when that supplier is erased; no new age. D2a: invoices survive the purge and are deleted at
+  the fiscal age, counted from the end of the calendar year of the booking's last invoice. D3a:
+  every proof of transfer follows the invoice, counted from the end of its upload year. D4a: the
+  age is a threshold in Settings › Thresholds (two Super Admins, 3–15 years), "not set" by
+  default, and while unset nothing deletes an invoice or a proof. D5a: regenerating a booking's
+  documents is refused once its traveler is anonymized. D6a: the scan's last step deletes files
+  before rows, keeps a row whose file it could not delete for the next day, and audits
+  `documents.purged` per booking. No migration or dependency.

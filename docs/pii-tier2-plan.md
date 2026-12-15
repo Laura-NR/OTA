@@ -1,7 +1,7 @@
 # PII Tier 2 retention (generated documents): decisions for review
 
 - **Date:** 2026-12-15
-- **Status:** Proposed. Nothing is built until the owner approves.
+- **Status:** Approved 2026-12-15 by the owner, D1a–D6a as recommended.
 - **Reader:** the owner, who approves before anything is built (AGENTS.md Article 2: this
   deletes stored files and database rows, and a deleted invoice cannot come back).
 - **Source:** `docs/pii-at-rest-review.md` gap G2, §5 "Tier 2" and §7; ADR 0004's open items;

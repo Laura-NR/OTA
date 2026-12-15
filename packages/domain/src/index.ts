@@ -347,6 +347,21 @@ export {
   type SupplierRetentionState,
 } from './retention/tier3';
 export {
+  DOCUMENT_PURGE_REASONS,
+  FISCAL_DOCUMENT_TYPES,
+  FISCAL_DOCUMENT_YEARS,
+  TRIP_DOCUMENT_TYPES,
+  documentPurgeReason,
+  fiscalAgePassed,
+  fiscalRetentionEndsAt,
+  planBookingDocumentPurge,
+  proofPurgeDue,
+  type BookingDocumentRow,
+  type BookingRetentionFacts,
+  type DocumentPurgePlan,
+  type DocumentPurgeReason,
+} from './retention/tier2';
+export {
   DURATION_BUCKETS,
   PACKAGE_SORTS,
   durationBucket,
