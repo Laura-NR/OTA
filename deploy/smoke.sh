@@ -87,7 +87,7 @@ for host in "$SITE_DOMAIN" "$DESK_DOMAIN"; do
     "https://$host/api/auth/sign-in/magic-link"
   if [ -n "${MAILPIT_URL:-}" ]; then
     sleep 2
-    id=$(curl -s "$MAILPIT_URL/api/v1/search?query=to:$email" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4)
+    id=$(curl -s "$MAILPIT_URL/api/v1/search?query=to:$email" | grep -o '"ID":"[^"]*"' | head -1 | cut -d'"' -f4 || true)
     if [ -n "$id" ] && curl -s "$MAILPIT_URL/api/v1/message/$id" | grep -q "https://$host/api/auth/magic-link/verify"; then
       pass "the sign-in link for $host points at $host"
     else
