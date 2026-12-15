@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-14, after the desk's late yes by phone was built on `vereda`.
+Prepared 2026-12-15, after the desk's socket routing across API copies (S4) was built on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,10 +21,9 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-14) built the late yes by phone (54ad09f, ee72b77, 4bdd24f, 78c436e)
-and, on the owner's answers, the re-dispatch guard (2c37b85, 33c84be, 9fc9c9b) and dated the
-deposit specs from today (16a5a23). Nothing is in progress: ask the owner for the next item
-(the handoff's Next, item 0).
+Last session (2026-12-15) built S4, each desk's socket kept on one API copy by a Caddy cookie
+(a7dcedd, aebba49), and fixed the smoke script's silent stop (200c3f1). Nothing is in
+progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
@@ -34,7 +33,7 @@ that no other agent session in this checkout is using it (list them; the handoff
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
-tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-14) stay deferred
+tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-15) stay deferred
 (settled); re-run `pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the

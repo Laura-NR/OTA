@@ -1,14 +1,27 @@
-# Handoff — vereda — updated 2026-12-14
+# Handoff — vereda — updated 2026-12-15
 
 ## Goal
 
-The owner's pick (2026-12-14): a worker's late yes taken by phone (the phone answers' P1c),
-`docs/late-phone-yes-plan.md` approved L1a–L5a as recommended; no migration, dependency, new
-route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
-(`docs/phone-answers-plan.md`).
+The owner's pick (2026-12-14): S4 of `docs/socket-fanout-plan.md`, the desk's socket polling
+with more than one API copy. `docs/socket-polling-plan.md` was approved R1a–R3a as
+recommended (no migration, dependency or app change). Before it, on 2026-12-14, the late yes
+by phone (`docs/late-phone-yes-plan.md`).
 
 ## State
 
+- **S4, socket polling across API copies (2026-12-15):** `a7dcedd` plan, `aebba49` build,
+  `200c3f1` a smoke-script fix. `deploy/caddy/Caddyfile`, the desk's host: `/socket.io/*` is
+  a `reverse_proxy` block with `dynamic a api 3001 { refresh 5s }`, `lb_policy cookie ota_lb`
+  and `fail_duration 10s`, plus a deferred `header /socket.io/* >Set-Cookie …` that turns
+  Caddy's `SameSite=None` into `Lax` (the owner's choice; Caddy has no option for it). The
+  cookie's value stays an unkeyed hash of `<ip>:3001` (owner's choice). `compose.prod.yml`
+  `api.deploy.replicas: ${API_REPLICAS:-1}`; `.env.production.example` documents it,
+  commented out. `deploy/smoke.sh` checks that the handshake sets `ota_lb` with `SameSite=Lax`,
+  and that 16 concurrent desks (handshake, then a close packet `1` on the sid) all get `ok`.
+  Docs: runbook ("Live updates across API copies", new "More than one API copy"),
+  deployment plan §12.3, the fan-out plan's status, readiness §1/§4 (the cookie for counsel's
+  list), known limitations, decision log. The other API routes still name `api:3001`
+  (plain HTTP, any copy).
 - **Re-dispatch guard and deposit dates (2026-12-14, the owner's answers):** `2c37b85`
   domain (`isRedispatchable` in `offer-answer.ts`) + schemas (`redispatchRefusedSchema`) +
   API + unit + live race, `33c84be` desk words, `9fc9c9b` e2e, `16a5a23` deposit specs.
@@ -99,8 +112,7 @@ route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
   dispatch timer is one job per offer, `<serviceItemId>-<deadline ms>`, carrying the deadline;
   `cancelTimeout` uses `queue.remove`, which does not throw on a running job. In
   `dispatch.service.ts`, `handleTimeout`, `claimOffer` (accept, decline) and `flagReservation`
-  write with a guarded `updateMany` and stop when the row has moved on. Two copies now lack
-  only the desk's polling routing (S4).
+  write with a guarded `updateMany` and stop when the row has moved on.
 - **Message threads as built:** all four scrolling threads are one named Tab stop before the
   reply field. `apps/storefront/src/components/message-thread.tsx` and the desk's
   `message-thread.tsx`: `role="region"`, named by the new `conversation` key
@@ -118,8 +130,6 @@ route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
   `afterInit` registers `onRemote`, accepting only their own room/event kinds. The adapter
   stays in memory, so `dropRefusedSockets` is still per process. `compose.prod.yml` sets
   `redis`; `turbo.json` passes it through; dev and e2e stay `local`.
-- **Not built (S4a):** a second copy also needs the desk's polling routed to one copy (sticky
-  routing or WebSocket-only), recorded in deployment plan §12.3.
 - **Advisories:** `pnpm audit --prod` shows the same 7 as 2026-12-09, all deferred (decision log).
 - **Rate-limit store (2026-12-02)** and **readiness timeout (2026-12-06)** as built: see
   `docs/rate-limit-store-plan.md`, `apps/api/src/health/redis-health.ts` and the decision log.
@@ -128,44 +138,52 @@ route or new screen. Before it, on 2026-12-13, the desk's "confirmed by phone"
 
 ## Verified
 
-All on 2026-12-14. Late yes: `54ad09f`, `ee72b77`, `4bdd24f`, `78c436e` (plan `db22916`).
-Re-dispatch guard: `2c37b85`, `33c84be`, `9fc9c9b`. Deposit dates: `16a5a23`.
+All on 2026-12-15 unless dated. S4: `a7dcedd`, `aebba49`; smoke fix `200c3f1`. (The late yes
+and the re-dispatch guard were verified on 2026-12-14; see the decision log and git.)
 
-- Session start: `pnpm audit --prod` showed the same 7 deferred entries; nothing new.
-- Gate 3 for the guard: the 4 new `dispatch.service.test.ts` cases failed on the old
-  `reassign` and pass with the fix. Unit: `offer-answer.test.ts` 42/42;
-  `dispatch.service.test.ts` 51/51.
+- Session start: `pnpm audit --prod` showed the same 7 deferred entries (by GHSA id); nothing new.
+- Caddy 2.11.9 parsed `dynamic a api 3001` + `lb_policy cookie ota_lb` (`caddy adapt`); the final
+  Caddyfile passes `caddy validate` and `caddy fmt` unchanged.
+- Rig `ota-rig-s4` (images from this branch, two copies via `API_REPLICAS=2`, `up --wait`
+  healthy). Before the change: serial pairs 0/20 lost, 8 concurrent desks lost 5, 0, 18 and
+  21 of 40, body `{"code":1,"message":"Session ID unknown"}`. Over 12 runs, the smoke
+  section's concurrent check failed 10 times and its cookie check failed all 12. After:
+  0/200 lost; 12 fresh desks split 7/5 over the two copies; the smoke section passed 6/6 on
+  two copies and 12/13 on one (see Assumptions); the full `deploy/smoke.sh` passed (two
+  copies).
+- Signed-in `socket.io-client` desks on `/ops` (8 polling-only, 1 default that upgraded to
+  WebSocket) on both copies: a mute written inside api-1 and an unmute written inside api-2
+  reached all 9. Stopping api-2 moved its desks to api-1 on the first reconnect, with a new
+  cookie, and they got the next event. `docker kill` on api-2 did the same within ~0.5 s.
+- Chromium through the rig at 390, 1024 and 1280 (a WebSocket context and one with
+  WebSockets blocked): every context showed "Audio muted until…" from api-1's write and lost
+  it after api-2's unmute. No `/socket.io` 4xx, no horizontal overflow; desks pinned to both
+  copies.
+- Cookie: `ota_lb=…; Path=/; HttpOnly; Secure; SameSite=Lax` after the rewrite (Caddy alone
+  gives `SameSite=None`).
+- Smoke fix: a second run within a minute now prints the 429 failures and "2 check(s)
+  failed", exit 1 (before, it stopped silently after the first FAIL).
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
   31/31 (1838 passed, 103 skipped, 0 failed), `… build` 19/19.
+- Full `pnpm e2e` (seven projects, 2.0 h): 235 passed, 3 skipped, 4 failed:
+  `storefront-packages.spec.ts:75` (URL wait while `/book` compiled), `travel-party.spec.ts:62`
+  (saved list not shown in 15 s), and `responsive.spec.ts:142` on `ds07-375`/`ds07-414` (240 s
+  `evaluate` timeouts). The dev servers held 7.9 and 4.8 GB by then. All four passed alone on
+  a fresh stack (8/8 across the projects).
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 102/102. This includes both races:
-  two late yeses, and a late yes against a re-dispatch, where each side won some rounds and
-  never both.
-- Full `pnpm e2e` (seven projects, 1.8 h): 235 passed, 3 skipped, 4 failed. The four
-  failures were `responsive.spec.ts:134/142`, "customer pages never scroll sideways", on
-  `[ds07-414]`, `[ds07-1024]` and `[ds07-1440]`. All were 240 s `goto`/`evaluate` timeouts,
-  and the desk server held 10 GB at the end. All six passed alone on a fresh stack (6/6), so
-  they were late-run stalls. The two deposit specs, `dispatch.spec.ts` (with the new refusal
-  test) and `phone-answers.spec.ts` passed in the full run.
-- Browser checks (scratch Playwright scripts against the dev stack, admin signed in,
-  fixtures removed after) at 390, 1024 and 1280:
-  - Late yes: "Record late yes…" is 32 px on the board and booking, 40 px on Ops Lite. The
-    dialog is a 390 px sheet at 390 and 480 px at 1024/1280, with no radios. The
-    primary-600 submit is 40 px.
-  - Refused re-dispatch (E2EPHN12): the text is 14 px error-700 on an error-100 box. The
-    box is 320 px on Ops Lite at 390 and 352 px in the drawer at 1024/1280. The item stayed
-    ACCEPTED.
-  - No page scrolls sideways.
-- The owner's dev stack was restarted with the Task 0 settings, detached, and left running
-  (3001 `/health/ready`, 3000 `/en`, 3002 `/login` answer 200).
+  test/*.integration.test.ts` from apps/api: 24 files, 102/102.
+- The owner's dev stack was restarted with the Task 0 settings, detached (3001 `/health/ready`,
+  3000 `/en`, 3002 `/login` answer 200).
 
 ## Assumptions & unknowns
 
 - **Not guarded, recorded in known limitations:** a forced scan (`POST`) beside a scheduled one,
   and a copy cut off from Redis for over 30 s in the middle of a scan, can send an email twice;
   a daily scan due while every copy is down is skipped (runbook "Scheduled jobs").
-- **The fan-out with two copies behind Caddy is untested**: the proof connected the socket
-  straight to one API. Polling across copies (S4) is undecided, so no two-copy deploy yet.
+- **Two copies behind Caddy ran only on a local rig** (2026-12-15), never on the server, and
+  `API_REPLICAS` stays 1 until D24. One smoke-section run right after the first scale-down to
+  one copy failed once; it was not reproduced in 17 later runs (three scale-downs, a `stop`, two
+  `kill`s) and its cause is unknown. Caddy logged no proxy error.
 - Events published while a copy's subscriber is reconnecting are lost to that copy (S3a, by
   design); the desk does not re-read its board on its own socket's reconnect (unchanged).
 - Anything that can publish on the production Redis can push an event of a gateway's own
@@ -206,6 +224,28 @@ Re-dispatch guard: `2c37b85`, `33c84be`, `9fc9c9b`. Deposit dates: `16a5a23`.
 
 ## Traps
 
+- **Polls in series never show the two-copy bug** (2026-12-15): with `reverse_proxy
+  api:3001` and two copies, 20 handshake-then-poll pairs in a row all passed, because Caddy
+  reuses one keep-alive connection and so one copy. Only concurrent desks open more upstream
+  connections, which Docker DNS spreads; 8 at once lost 0–21 of 40. A routing check must be
+  concurrent, and the cookie check is the deterministic one.
+- **The gateway reads the session from the engine's handshake request**, not from the
+  namespace CONNECT. A Node `socket.io-client` probe must have the cookie in the jar before
+  `io()` sends it: patch `CookieJar.prototype.addCookies` (engine.io-client
+  `build/cjs/globals.node.js`) first. Seeding afterwards gives "io server disconnect".
+- **`deploy/smoke.sh` cannot be re-run within about a minute**: Better Auth answers the second
+  magic-link request 429. Since `200c3f1` the script reports it and exits 1; before that it
+  stopped silently. To repeat one section, cut it out of the script with its helpers (as
+  the S4 proof did) rather than re-running the whole script.
+- **`pgrep -f <pattern>` inside a Bash call that names the pattern kills that call's shell**
+  (exit 144, again 2026-12-15). Kill by PIDs listed in a separate call.
+- **The S4 rig** (`ota-rig-s4`, removed): images `ota-rig/{api,desk,storefront}:s4` from
+  `build-images.sh` (≈20 min cold), a scratch `--project-directory` with its own `.env`/
+  `api.env`, the dev Mailpit and MinIO through `host.docker.internal`, `SITE_GATE=open`,
+  `run --rm migrate`, then a magic link and `bootstrap-super-admins.js` for a desk user. The
+  desk's magic-link verify answers the session JSON in a browser (no redirect): go on to
+  `/dashboard` yourself. `docker exec -e S ota-rig-s4-api-<n> node -e "fetch(…)"` writes
+  through a chosen copy. `down -v` also removes the shared `ota_edge` network.
 - **A re-dispatch used to overwrite an accepted service** (fixed 2026-12-14, `2c37b85`):
   `reassign` wrote the item with a plain `update` and only then asserted the booking's
   transition, so a stale re-dispatch cleared the worker and left the booking in assembly.
@@ -467,16 +507,21 @@ Re-dispatch guard: `2c37b85`, `33c84be`, `9fc9c9b`. Deposit dates: `16a5a23`.
 
 ## Next
 
-0. Nothing is open from 2026-12-14 (the re-dispatch guard and the deposit dates are done):
-   the owner picks the next item (readiness §4, §5; D24 waits for the server). Candidates: the
-   desk's polling routing (S4 of `docs/socket-fanout-plan.md`, with the second copy's deploy);
+0. Nothing is open from 2026-12-15 (S4 is built): the owner picks the next item (readiness
+   §4, §5; D24 waits for the server, and `API_REPLICAS=2` waits for D24). Candidates:
    MINTUR's definitions once counsel or the agency answers; telling the worker by SMS once a
-   provider exists.
+   provider exists; PII Tier 2 (generated PDFs) once counsel names the fiscal retention.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-15: API_REPLICAS in deploy/.env (default 1) runs more API copies
+     (docs/socket-polling-plan.md); raise it only after D24. Caddy pins each desk's
+     /socket.io/* requests to one copy with the ota_lb cookie (dynamic a api 3001, lb_policy
+     cookie, rewritten to SameSite=Lax), because a poll that reaches another copy is refused
+     "Session ID unknown". Serial requests never switch copies (one keep-alive connection),
+     so deploy/smoke.sh checks the cookie and 16 concurrent desks.>`
    - `<2026-12-14: a yes the desk records by phone on a TIMEOUT item is a late yes
      (docs/late-phone-yes-plan.md): DispatchService.recordLatePhoneYes checks
      latePhoneYesRefusal, eligibility and the calendar, claims the item with a guarded
@@ -778,3 +823,10 @@ Re-dispatch guard: `2c37b85`, `33c84be`, `9fc9c9b`. Deposit dates: `16a5a23`.
   The re-dispatch refusal carries a code (`redispatchRefusedSchema`) so the desk words it in
   en/es/fr; the booking's transition is checked before any write, with the existing
   transition error.
+- 2026-12-14 — S4 by the plan's R1a–R3a (owner): a Caddy cookie over WebSocket-only or routing
+  by address, the Caddyfile changed now, `API_REPLICAS` default 1.
+- 2026-12-15 — reproduced before building, on a two-copy rig rather than reasoning from
+  Caddy's docs; the plan's serial smoke check was replaced by a cookie check plus concurrent
+  desks once the serial one passed 20/20 against the bug. On the owner's answers: the cookie
+  rewritten to `SameSite=Lax`, its value left unkeyed, and the smoke script's silent stop fixed
+  in its own commit.
