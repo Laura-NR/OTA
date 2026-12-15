@@ -287,6 +287,8 @@ describe('retention API', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
     expect(mailer.send).toHaveBeenCalledTimes(1);
     const email = mailer.send.mock.calls[0][0] as {
@@ -320,6 +322,8 @@ describe('retention API', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
     expect(mailer.send).not.toHaveBeenCalled();
   });
@@ -342,6 +346,8 @@ describe('retention API', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
     const email = mailer.send.mock.calls[0][0] as { subject: string; html: string };
     expect(email.subject).toMatch(/^Reminder: keep your /);
@@ -372,6 +378,8 @@ describe('retention API', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
     const user = state.users[0];
     expect(user.email).toBe(`anonymized+${TRAVELER_ID}@anonymized.invalid`);
@@ -421,6 +429,8 @@ describe('retention API', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
   });
 

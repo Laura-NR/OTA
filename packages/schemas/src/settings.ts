@@ -3,6 +3,7 @@ import {
   BUSINESS_TERM_SECTIONS,
   FEATURE_FLAGS,
   FX_LOCK_POINTS,
+  FISCAL_DOCUMENT_YEARS,
   FX_SPREAD_PERCENT,
   INVITE_STATES,
   IP_ALLOWLIST_LABEL_MAX,
@@ -72,6 +73,11 @@ export const operatingThresholdsSchema = z.object({
   ]),
   retentionTriggerMonths: whole(1, 24),
   retentionGraceDays: whole(14, 90),
+  // `docs/pii-tier2-plan.md` D4a: null is "not set", which keeps every invoice and proof.
+  fiscalDocumentRetentionYears: whole(
+    FISCAL_DOCUMENT_YEARS.min,
+    FISCAL_DOCUMENT_YEARS.max,
+  ).nullable(),
   resourcesStaleDays: whole(1, 60),
   reliabilityFloorPercent: whole(0, 100),
   reliabilityMinAnswered: whole(1, 100),

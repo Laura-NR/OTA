@@ -8,7 +8,7 @@ import {
   Post,
 } from '@nestjs/common';
 import { UserRole } from '@ota/domain';
-import type { DocumentDto } from '@ota/schemas';
+import type { DocumentDto, ReservationDocumentsRetentionDto } from '@ota/schemas';
 
 import type { AuthUser } from '../common/auth/auth-user';
 import { CurrentUser } from '../common/auth/current-user.decorator';
@@ -32,6 +32,14 @@ export class DocumentsController {
   @Roles(...READ_ROLES)
   list(@Param('id', ParseUUIDPipe) id: string): Promise<DocumentDto[]> {
     return this.documents.list(id);
+  }
+
+  @Get('retention')
+  @Roles(...READ_ROLES)
+  retention(
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<ReservationDocumentsRetentionDto> {
+    return this.documents.retention(id);
   }
 
   @Post()

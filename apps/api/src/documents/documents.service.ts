@@ -1,4 +1,5 @@
 import {
+  ConflictException,
   ForbiddenException,
   Inject,
   Injectable,
@@ -26,12 +27,18 @@ import {
   type ReservationDocumentInput,
 } from '@ota/documents';
 import { DocumentType, UserRole, referenceAmount } from '@ota/domain';
-import type { DocumentDto } from '@ota/schemas';
+import {
+  documentPurgeSchema,
+  type DocumentDto,
+  type DocumentPurgeDto,
+  type ReservationDocumentsRetentionDto,
+} from '@ota/schemas';
 
 import type { AuthUser } from '../common/auth/auth-user';
 import { loadOfacGate } from '../compliance/ofac-gate';
 import { PrismaService } from '../prisma/prisma.service';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
+import { DOCUMENTS_PURGED_ACTION } from '../retention/document-retention.service';
 import { OperatingSettingsService } from '../settings/operating-settings.service';
 import { DOCUMENT_RENDERER, type DocumentRenderer } from './document-renderer';
 import { DOCUMENT_STORAGE, type DocumentStorage } from './document-storage';
@@ -167,6 +174,41 @@ export class DocumentsService {
   }
 
   /**
+   * Whether the desk may regenerate the booking's documents (not once its
+   * traveler is anonymized, PII Tier 2 D5a) and the retention scan's passes
+   * over them, newest first, from the `documents.purged` audit rows.
+   */
+  async retention(reservationId: string): Promise<ReservationDocumentsRetentionDto> {
+    const reservation = await this.prisma.reservation.findUnique({
+      where: { id: reservationId },
+      select: { user: { select: { anonymizedAt: true } } },
+    });
+    if (!reservation) {
+      throw new NotFoundException(`Reservation ${reservationId} not found`);
+    }
+    const rows = await this.prisma.auditLog.findMany({
+      where: {
+        entityType: 'Reservation',
+        entityId: reservationId,
+        action: DOCUMENTS_PURGED_ACTION,
+      },
+      orderBy: { createdAt: 'desc' },
+      select: { createdAt: true, metadata: true },
+    });
+    return {
+      regenerateRefused: Boolean(reservation.user.anonymizedAt),
+      purges: rows.flatMap((row): DocumentPurgeDto[] => {
+        const parsed = documentPurgeSchema
+          .omit({ purgedAt: true })
+          .safeParse(row.metadata);
+        return parsed.success
+          ? [{ purgedAt: row.createdAt.toISOString(), ...parsed.data }]
+          : [];
+      }),
+    };
+  }
+
+  /**
    * Load a stored document for download. The operations roles may read any
    * document. Anyone else, a service worker included, may only fetch the
    * traveler documents of a booking they own, never a supplier work order (it
@@ -238,7 +280,10 @@ export class DocumentsService {
    * supplier work order per assigned service, and an invoice. Each PDF is
    * stored and recorded; the caller (or the CONFIRMED transition) invokes this.
    * While a US traveler has no OFAC certification (M3 D3) the voucher and work
-   * orders are held: only the invoice is issued, and the hold is audited.
+   * orders are held: only the invoice is issued, and the hold is audited. Once
+   * the traveler is anonymized it is refused (409 `DocumentsRetired`, PII Tier 2
+   * D5a): a voucher would print the placeholder address and a new invoice would
+   * overwrite the one issued.
    */
   async generate(reservationId: string, actor: AuthUser | null): Promise<DocumentDto[]> {
     const reservation = await this.prisma.reservation.findUnique({
@@ -256,6 +301,13 @@ export class DocumentsService {
     });
     if (!reservation) {
       throw new NotFoundException(`Reservation ${reservationId} not found`);
+    }
+    if (reservation.user.anonymizedAt) {
+      throw new ConflictException({
+        error: 'DocumentsRetired',
+        message:
+          "The traveler's data was erased, so this booking's documents are not issued again",
+      });
     }
 
     const input = toDocumentInput(reservation);

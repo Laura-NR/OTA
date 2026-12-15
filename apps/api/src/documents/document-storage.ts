@@ -1,4 +1,4 @@
-import { mkdir, readdir, readFile, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { dirname, join, relative, sep } from 'node:path';
 
 import { isObjectStorageConfigured, type ObjectStorage } from '@ota/storage';
@@ -13,6 +13,8 @@ export const DOCUMENT_OBJECT_PREFIX = 'documents/';
 export interface DocumentStorage {
   save(key: string, data: Uint8Array): Promise<void>;
   read(key: string): Promise<Uint8Array>;
+  /** Removes the file; one already missing counts as removed (PII Tier 2, D6a). */
+  delete(key: string): Promise<void>;
 }
 
 /** Reads and writes generated PDFs under a local directory (`DOCUMENT_STORAGE=local`). */
@@ -27,6 +29,10 @@ export class LocalDocumentStorage implements DocumentStorage {
 
   async read(key: string): Promise<Uint8Array> {
     return readFile(join(this.baseDir, key));
+  }
+
+  async delete(key: string): Promise<void> {
+    await rm(join(this.baseDir, key), { force: true });
   }
 }
 
@@ -48,6 +54,10 @@ export class ObjectDocumentStorage implements DocumentStorage {
       throw new Error(`Document file ${key} is missing from the object storage`);
     }
     return object.body;
+  }
+
+  async delete(key: string): Promise<void> {
+    await this.objects.delete(`${DOCUMENT_OBJECT_PREFIX}${key}`);
   }
 }
 

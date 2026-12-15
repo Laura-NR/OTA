@@ -1,6 +1,6 @@
 import { Prisma, type Document } from '@ota/db';
 import type { TenantConfig } from '@ota/config';
-import { ForbiddenException, NotFoundException } from '@nestjs/common';
+import { ConflictException, ForbiddenException, NotFoundException } from '@nestjs/common';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { AuthUser } from '../src/common/auth/auth-user';
@@ -97,6 +97,7 @@ describe('DocumentsService', () => {
       savedKeys.push(key);
     }),
     read: vi.fn(async () => new Uint8Array([37, 80, 68, 70])),
+    delete: vi.fn(async () => undefined),
   };
   let audits: string[];
 
@@ -349,5 +350,75 @@ describe('DocumentsService', () => {
     const result = await service.read('doc-1', owner);
 
     expect(result.data).toBeInstanceOf(Uint8Array);
+  });
+
+  it('refuses to issue documents again once the traveler is anonymized (PII Tier 2 D5a)', async () => {
+    const prisma = fakePrisma();
+    (prisma.reservation as unknown as { findUnique: unknown }).findUnique = async () => ({
+      ...reservation,
+      user: { ...reservation.user, anonymizedAt: new Date('2026-12-01T05:00:00Z') },
+    });
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
+
+    const refusal = await service
+      .generate(RESERVATION_ID, OPERATOR)
+      .catch((e: unknown) => e);
+
+    expect(refusal).toBeInstanceOf(ConflictException);
+    expect((refusal as ConflictException).getResponse()).toMatchObject({
+      error: 'DocumentsRetired',
+    });
+    expect(created).toEqual([]);
+    expect(savedKeys).toEqual([]);
+  });
+
+  it('tells the desk whether it may regenerate and when the scan removed documents', async () => {
+    const prisma = {
+      reservation: {
+        findUnique: async () => ({
+          user: { anonymizedAt: new Date('2026-12-01T05:00:00Z') },
+        }),
+      },
+      auditLog: {
+        findMany: async (args: { where: { action: string } }) => {
+          expect(args.where.action).toBe('documents.purged');
+          return [
+            {
+              createdAt: new Date('2026-12-02T05:00:00Z'),
+              metadata: {
+                reasons: ['traveler_anonymized'],
+                counts: { VOUCHER: 1, WORK_ORDER: 2 },
+              },
+            },
+            // A row whose metadata the desk cannot read is left out, not thrown.
+            { createdAt: new Date('2026-12-01T05:00:00Z'), metadata: { count: 3 } },
+          ];
+        },
+      },
+    } as unknown as PrismaService;
+    const service = new DocumentsService(
+      prisma,
+      renderer,
+      storage,
+      tenantConfig,
+      fakeOperatingSettings({}, tenantConfig),
+    );
+
+    await expect(service.retention(RESERVATION_ID)).resolves.toEqual({
+      regenerateRefused: true,
+      purges: [
+        {
+          purgedAt: '2026-12-02T05:00:00.000Z',
+          reasons: ['traveler_anonymized'],
+          counts: { VOUCHER: 1, WORK_ORDER: 2 },
+        },
+      ],
+    });
   });
 });

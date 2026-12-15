@@ -51,6 +51,14 @@ export const retentionScanResultSchema = z.object({
   importBatchesDeleted: z.number().int(),
   /** Off-boarded suppliers whose 30 days ran out, erased (T3a, T5a). */
   suppliersErased: z.number().int(),
+  /**
+   * Generated documents deleted (PII Tier 2, `docs/pii-tier2-plan.md`): trip
+   * papers of anonymized travelers and erased suppliers, invoices past the
+   * fiscal age.
+   */
+  documentsDeleted: z.number().int(),
+  /** Proofs of transfer past the fiscal age, deleted with their files (D3a). */
+  proofsDeleted: z.number().int(),
 });
 
 export type RetentionScanResultDto = z.infer<typeof retentionScanResultSchema>;

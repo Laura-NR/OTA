@@ -32,6 +32,7 @@ import { OperatingSettingsService } from '../settings/operating-settings.service
 import { OBJECT_STORAGE } from '../storage/storage.module';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
 import { signRetentionToken, verifyRetentionToken } from './retention-token';
+import { DocumentRetentionService } from './document-retention.service';
 import { RETENTION_SCHEDULER, type RetentionScheduler } from './retention.scheduler';
 import { SupplierRetentionService } from './supplier-retention.service';
 
@@ -111,6 +112,7 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     @Inject(OBJECT_STORAGE) private readonly storage: ObjectStorage,
     private readonly settings: OperatingSettingsService,
     private readonly suppliers: SupplierRetentionService,
+    private readonly documents: DocumentRetentionService,
   ) {}
 
   async onModuleInit(): Promise<void> {
@@ -143,6 +145,8 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
     const applicationsDeleted = await this.suppliers.sweepApplications(now);
     const importBatchesDeleted = await this.suppliers.sweepImportBatches(now);
     const suppliersErased = await this.suppliers.eraseDueSuppliers(now);
+    // Last, so the documents of this run's purges and erasures go too (PII Tier 2).
+    const { documentsDeleted, proofsDeleted } = await this.documents.sweep(now);
     const result: RetentionScanResultDto = {
       noticed,
       reminded,
@@ -153,10 +157,12 @@ export class RetentionService implements OnModuleInit, OnModuleDestroy {
       applicationsDeleted,
       importBatchesDeleted,
       suppliersErased,
+      documentsDeleted,
+      proofsDeleted,
     };
     if (Object.values(result).some((count) => count > 0)) {
       this.logger.log(
-        `Retention scan: ${noticed} notice(s) sent, ${reminded} reminder(s) sent, ${purged} record(s) anonymized, ${affidavitsDeleted} affidavit(s) past retention deleted, ${invitesDeleted} closed invitation(s) deleted, ${eventRequestsDeleted} closed event request(s) deleted, ${applicationsDeleted} supplier application(s) deleted, ${importBatchesDeleted} import batch(es) deleted, ${suppliersErased} supplier(s) erased`,
+        `Retention scan: ${noticed} notice(s) sent, ${reminded} reminder(s) sent, ${purged} record(s) anonymized, ${affidavitsDeleted} affidavit(s) past retention deleted, ${invitesDeleted} closed invitation(s) deleted, ${eventRequestsDeleted} closed event request(s) deleted, ${applicationsDeleted} supplier application(s) deleted, ${importBatchesDeleted} import batch(es) deleted, ${suppliersErased} supplier(s) erased, ${documentsDeleted} document(s) and ${proofsDeleted} proof(s) of transfer deleted`,
       );
     }
     return result;

@@ -1,4 +1,6 @@
 import { randomUUID } from 'node:crypto';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 
 import type { TenantConfig } from '@ota/config';
 import { PrismaClient } from '@ota/db';
@@ -6,7 +8,9 @@ import type { Mailer } from '@ota/email';
 import { createObjectStorage } from '@ota/storage';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
+import { LocalDocumentStorage } from '../src/documents/document-storage';
 import type { PrismaService } from '../src/prisma/prisma.service';
+import { DocumentRetentionService } from '../src/retention/document-retention.service';
 import { NoopRetentionScheduler } from '../src/retention/retention.scheduler';
 import { RetentionService } from '../src/retention/retention.service';
 import { SupplierRetentionService } from '../src/retention/supplier-retention.service';
@@ -59,6 +63,13 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
       storage,
       fakeOperatingSettings(),
       new SupplierRetentionService(prisma as unknown as PrismaService, storage),
+      // Its fixtures have no documents; the fiscal age stays unset (PII Tier 2).
+      new DocumentRetentionService(
+        prisma as unknown as PrismaService,
+        new LocalDocumentStorage(join(tmpdir(), 'ota-retention-test-documents')),
+        storage,
+        fakeOperatingSettings(),
+      ),
     );
 
     const user = await prisma.user.create({
@@ -299,6 +310,9 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
       applicationsDeleted: expect.any(Number),
       importBatchesDeleted: expect.any(Number),
       suppliersErased: expect.any(Number),
+      // PII Tier 2 likewise (the fiscal age is unset, so only trip papers).
+      documentsDeleted: expect.any(Number),
+      proofsDeleted: 0,
     });
     expect(
       await prisma.travelerAffidavit.findUnique({ where: { id: expiredAffidavitId } }),
@@ -338,6 +352,8 @@ describe.skipIf(!runIntegration)('RetentionService (live Postgres)', () => {
       applicationsDeleted: 0,
       importBatchesDeleted: 0,
       suppliersErased: 0,
+      documentsDeleted: 0,
+      proofsDeleted: 0,
     });
 
     // M3 D6: the consent log loses who; the affidavit keeps its five years.

@@ -19,6 +19,6 @@ import { DocumentsService } from './documents.service';
       inject: [OBJECT_STORAGE],
     },
   ],
-  exports: [DocumentsService, DOCUMENT_RENDERER],
+  exports: [DocumentsService, DOCUMENT_RENDERER, DOCUMENT_STORAGE],
 })
 export class DocumentsModule {}

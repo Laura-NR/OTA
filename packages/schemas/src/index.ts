@@ -364,7 +364,17 @@ export {
   type PaymentLedgerQuery,
   type PaymentReceiptDto,
 } from './payment';
-export { documentSchema, documentTypeSchema, type DocumentDto } from './document';
+export {
+  documentPurgeReasonSchema,
+  documentPurgeSchema,
+  documentSchema,
+  documentTypeSchema,
+  documentsRetiredSchema,
+  reservationDocumentsRetentionSchema,
+  type DocumentDto,
+  type DocumentPurgeDto,
+  type ReservationDocumentsRetentionDto,
+} from './document';
 export {
   messageSchema,
   messageSenderSchema,

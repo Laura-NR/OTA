@@ -120,6 +120,11 @@ const ROUTES: Route[] = [
     allowed: 'opsWrite',
   },
   { method: 'get', path: `/reservations/${RESERVATION}/documents`, allowed: 'opsRead' },
+  {
+    method: 'get',
+    path: `/reservations/${RESERVATION}/documents/retention`,
+    allowed: 'opsRead',
+  },
   { method: 'post', path: `/reservations/${RESERVATION}/documents`, allowed: 'opsWrite' },
 
   // M2 party, extras, price lines; the passport vault is writers-only.
