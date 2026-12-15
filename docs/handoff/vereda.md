@@ -1,14 +1,23 @@
-# Handoff — vereda — updated 2026-12-15
+# Handoff — vereda — updated 2026-12-15 (PII Tier 2 plan)
 
 ## Goal
 
-The owner's pick (2026-12-14): S4 of `docs/socket-fanout-plan.md`, the desk's socket polling
-with more than one API copy. `docs/socket-polling-plan.md` was approved R1a–R3a as
-recommended (no migration, dependency or app change). Before it, on 2026-12-14, the late yes
-by phone (`docs/late-phone-yes-plan.md`).
+The owner's pick (2026-12-15): PII Tier 2, the retention of generated documents (vouchers,
+work orders, invoices) and proofs of transfer. `docs/pii-tier2-plan.md` (D1–D6) is written and
+awaits the owner's approval; nothing is built. Before it, S4 of `docs/socket-fanout-plan.md`
+(2026-12-15) and the late yes by phone (2026-12-14).
 
 ## State
 
+- **PII Tier 2 plan (2026-12-15):** `docs/pii-tier2-plan.md`, proposed, not approved. It
+  recommends: vouchers and work orders deleted at the traveler's anonymization and at a
+  supplier's erasure (D1a); invoices (D2a) and proofs of transfer (D3a) at a fiscal age that
+  stays "not set" (nothing deleted) until counsel names it, kept as a two-Super-Admin threshold
+  (D4a); regeneration refused after the purge (D5a); a last scan step that deletes files before
+  rows and audits `documents.purged` per booking (D6a). No migration, no dependency. Facts found:
+  regenerating adds `documents` rows and overwrites the files at the same names
+  (`<bookingCode>/<type>-<n>.pdf`), so rows share files and an issued invoice's file is
+  overwritten (flagged for counsel, not changed).
 - **S4, socket polling across API copies (2026-12-15):** `a7dcedd` plan, `aebba49` build,
   `200c3f1` a smoke-script fix. `deploy/caddy/Caddyfile`, the desk's host: `/socket.io/*` is
   a `reverse_proxy` block with `dynamic a api 3001 { refresh 5s }`, `lb_policy cookie ota_lb`
@@ -507,10 +516,10 @@ and the re-dispatch guard were verified on 2026-12-14; see the decision log and 
 
 ## Next
 
-0. Nothing is open from 2026-12-15 (S4 is built): the owner picks the next item (readiness
-   §4, §5; D24 waits for the server, and `API_REPLICAS=2` waits for D24). Candidates:
-   MINTUR's definitions once counsel or the agency answers; telling the worker by SMS once a
-   provider exists; PII Tier 2 (generated PDFs) once counsel names the fiscal retention.
+0. The owner approves `docs/pii-tier2-plan.md` (D1–D6) or changes it; then build it in its §3
+   order (domain, API + live test, desk en/es/fr, docs, e2e) and run Task 3's verify. Other
+   candidates once the outside answers come: MINTUR's definitions; telling the worker by SMS
+   once a provider exists. D24 waits for the server, and `API_REPLICAS=2` waits for D24.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
