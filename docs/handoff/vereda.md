@@ -1,23 +1,34 @@
-# Handoff — vereda — updated 2026-12-15 (PII Tier 2 plan)
+# Handoff — vereda — updated 2026-12-15 (PII Tier 2 built)
 
 ## Goal
 
 The owner's pick (2026-12-15): PII Tier 2, the retention of generated documents (vouchers,
-work orders, invoices) and proofs of transfer. `docs/pii-tier2-plan.md` (D1–D6) is written and
-awaits the owner's approval; nothing is built. Before it, S4 of `docs/socket-fanout-plan.md`
-(2026-12-15) and the late yes by phone (2026-12-14).
+work orders, invoices) and proofs of transfer, `docs/pii-tier2-plan.md` approved D1a–D6a as
+recommended, and built the same day. Before it, S4 of `docs/socket-fanout-plan.md` (2026-12-15)
+and the late yes by phone (2026-12-14).
 
 ## State
 
-- **PII Tier 2 plan (2026-12-15):** `docs/pii-tier2-plan.md`, proposed, not approved. It
-  recommends: vouchers and work orders deleted at the traveler's anonymization and at a
-  supplier's erasure (D1a); invoices (D2a) and proofs of transfer (D3a) at a fiscal age that
-  stays "not set" (nothing deleted) until counsel names it, kept as a two-Super-Admin threshold
-  (D4a); regeneration refused after the purge (D5a); a last scan step that deletes files before
-  rows and audits `documents.purged` per booking (D6a). No migration, no dependency. Facts found:
-  regenerating adds `documents` rows and overwrites the files at the same names
-  (`<bookingCode>/<type>-<n>.pdf`), so rows share files and an issued invoice's file is
-  overwritten (flagged for counsel, not changed).
+- **PII Tier 2 (2026-12-15):** `a3b4e79` plan, `60789d9` domain, `23e3707` schemas + API,
+  `1f59ff4` desk, `70961bf` e2e, `b3d3d30` docs. Rules: `packages/domain/src/retention/tier2.ts`
+  (`planBookingDocumentPurge`, `fiscalAgePassed`, `proofPurgeDue`; trip papers VOUCHER,
+  WORK_ORDER, EMERGENCY_CONTACT; fiscal INVOICE, RECEIPT). The threshold
+  `fiscalDocumentRetentionYears` (3–15, `null` = not set, the default) is in the operating
+  document; the desk's only nullable threshold (`nullable` on its `ThresholdField`).
+  `apps/api/src/retention/document-retention.service.ts` is the scan's last step (after Tier 3's
+  erasure): per booking, delete files (`DocumentStorage.delete`, new; proofs through
+  `ObjectStorage.delete`), then rows and one `documents.purged` audit row
+  (`{reasons, counts}`, `PAYMENT_PROOF` for proofs) in one transaction; a failed file keeps its
+  rows. `DocumentsService.generate` refuses an anonymized traveler's booking (409
+  `DocumentsRetired`); `GET /reservations/:id/documents/retention` (ops read, in the RBAC matrix)
+  feeds the desk. The restore CLI `retention-scan.ts` builds the sweep too. Desk:
+  `components/document-purges.tsx` on the booking page and Bookings › Documents, Regenerate's
+  `refused`, Retention's `data-document-rules` paragraph, Thresholds › Customers' field; words
+  in `backoffice.documents.retention.*`, `backoffice.unavailable.documentsRetired`,
+  `backoffice.retention.{documentRules,fiscalKept,fiscalAge}`, thresholds `labels`/`used`/
+  `units.years`/`units.notSet`/`boundsOrNotSet`. Deviations from the plan's §3 are in its §6
+  (one new route; no scan counts on the desk; erasure removes only papers rendered before it;
+  shared file names).
 - **S4, socket polling across API copies (2026-12-15):** `a7dcedd` plan, `aebba49` build,
   `200c3f1` a smoke-script fix. `deploy/caddy/Caddyfile`, the desk's host: `/socket.io/*` is
   a `reverse_proxy` block with `dynamic a api 3001 { refresh 5s }`, `lb_policy cookie ota_lb`
@@ -147,45 +158,41 @@ awaits the owner's approval; nothing is built. Before it, S4 of `docs/socket-fan
 
 ## Verified
 
-All on 2026-12-15 unless dated. S4: `a7dcedd`, `aebba49`; smoke fix `200c3f1`. (The late yes
-and the re-dispatch guard were verified on 2026-12-14; see the decision log and git.)
+All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7dcedd`,
+`aebba49`, `200c3f1`, were verified earlier the same day; see `f1ed4db` and git.)
 
 - Session start: `pnpm audit --prod` showed the same 7 deferred entries (by GHSA id); nothing new.
-- Caddy 2.11.9 parsed `dynamic a api 3001` + `lb_policy cookie ota_lb` (`caddy adapt`); the final
-  Caddyfile passes `caddy validate` and `caddy fmt` unchanged.
-- Rig `ota-rig-s4` (images from this branch, two copies via `API_REPLICAS=2`, `up --wait`
-  healthy). Before the change: serial pairs 0/20 lost, 8 concurrent desks lost 5, 0, 18 and
-  21 of 40, body `{"code":1,"message":"Session ID unknown"}`. Over 12 runs, the smoke
-  section's concurrent check failed 10 times and its cookie check failed all 12. After:
-  0/200 lost; 12 fresh desks split 7/5 over the two copies; the smoke section passed 6/6 on
-  two copies and 12/13 on one (see Assumptions); the full `deploy/smoke.sh` passed (two
-  copies).
-- Signed-in `socket.io-client` desks on `/ops` (8 polling-only, 1 default that upgraded to
-  WebSocket) on both copies: a mute written inside api-1 and an unmute written inside api-2
-  reached all 9. Stopping api-2 moved its desks to api-1 on the first reconnect, with a new
-  cookie, and they got the next event. `docker kill` on api-2 did the same within ~0.5 s.
-- Chromium through the rig at 390, 1024 and 1280 (a WebSocket context and one with
-  WebSockets blocked): every context showed "Audio muted until…" from api-1's write and lost
-  it after api-2's unmute. No `/socket.io` 4xx, no horizontal overflow; desks pinned to both
-  copies.
-- Cookie: `ota_lb=…; Path=/; HttpOnly; Secure; SameSite=Lax` after the rewrite (Caddy alone
-  gives `SameSite=None`).
-- Smoke fix: a second run within a minute now prints the 429 failures and "2 check(s)
-  failed", exit 1 (before, it stopped silently after the first FAIL).
+- Unit: `packages/domain` `retention-tier2.test.ts` 16/16; the API's
+  `document-retention.service.test.ts` (5), `documents.service.test.ts`, the retention tests
+  and the RBAC matrix (`GET .../documents/retention` as opsRead) pass.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1838 passed, 103 skipped, 0 failed), `… build` 19/19.
-- Full `pnpm e2e` (seven projects, 2.0 h): 235 passed, 3 skipped, 4 failed:
-  `storefront-packages.spec.ts:75` (URL wait while `/book` compiled), `travel-party.spec.ts:62`
-  (saved list not shown in 15 s), and `responsive.spec.ts:142` on `ds07-375`/`ds07-414` (240 s
-  `evaluate` timeouts). The dev servers held 7.9 and 4.8 GB by then. All four passed alone on
-  a fresh stack (8/8 across the projects).
+  31/31 (1861 passed, 107 skipped, 0 failed), `… build` 19/19.
 - Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
-  test/*.integration.test.ts` from apps/api: 24 files, 102/102.
+  test/*.integration.test.ts` from apps/api: 25 files, 106/106 (the new
+  `document-retention.integration.test.ts` 4/4: files deleted from a temporary folder, the
+  regenerated voucher's shared file kept, the invoice and proof gone at fiscal age 3,
+  regeneration refused). Before it, a read-only check: the dev DB had 0 bookings or proofs
+  the scan would touch, and the fiscal age is unset.
+- Full `pnpm e2e` (seven projects, 2.1 h): 234 passed, 3 skipped, 7 failed, all late-run
+  dev-server stalls (`goto`/`evaluate` timeouts, `ERR_ABORTED`): `storefront.spec.ts:6` (URL
+  stayed on `/en/destinations`), and `responsive.spec.ts` on `ds07-414` (Home), `ds07-768`,
+  `ds07-1024`, `ds07-1440` (customer pages), `ds07-1024` (Ops Lite), `ds07-1440` (desk pages).
+  Both Next servers had restarted mid-run (storefront at 2.2 GB). After `kill -9` and deleting
+  `.next`, the two files alone on those five projects: 31 passed, 1 skipped, 0 failed. The new
+  `document-retention.spec.ts` passed 2/2 in the full run.
+- Browser at 390, 1024 and 1280 (a throwaway spec, deleted, fixtures removed): the purge note
+  and the refused Regenerate (aria-disabled plus the reason) on the documents page and the
+  workbench, no horizontal overflow; note 14/20 px secondary, reason 12/16 px muted.
 - The owner's dev stack was restarted with the Task 0 settings, detached (3001 `/health/ready`,
   3000 `/en`, 3002 `/login` answer 200).
 
 ## Assumptions & unknowns
 
+- **PII Tier 2 (2026-12-15):** the fiscal age stays "not set" until counsel answers, so no
+  invoice or proof has been deleted anywhere; counting from the end of the calendar year in UTC
+  is the build's reading of D2a. The sweep never ran on the server or the provider's S3 (live
+  test: Postgres, a folder, in-memory objects). A traveler who never completes a booking never
+  enters the lifecycle, so their documents stay (known limitations).
 - **Not guarded, recorded in known limitations:** a forced scan (`POST`) beside a scheduled one,
   and a copy cut off from Redis for over 30 s in the middle of a scan, can send an email twice;
   a daily scan due while every copy is down is skipped (runbook "Scheduled jobs").
@@ -232,6 +239,22 @@ and the re-dispatch guard were verified on 2026-12-14; see the decision log and 
   check proves slug routes only up to a kept 404; the 500 page is checked by hand only.
 
 ## Traps
+
+- **Regenerated documents share file names** (2026-12-15): `generate` writes
+  `<bookingCode>/<type>-<n>.pdf` and adds rows each time, so older rows point at the newest
+  file. Deleting a file because one row is due can remove a newer row's file: decide per file
+  name (`planBookingDocumentPurge`), never per row. Erasure's "rendered before" rule exists for
+  the same reason: without it, a voucher the desk regenerates after a supplier's erasure would
+  be deleted again every morning.
+- **Playwright will not click an `aria-disabled` button** (2026-12-15): `unavailableReason`
+  buttons fail actionability ("waiting for element to be … enabled") and the test times out.
+  To prove a refused action sends nothing, `click({ force: true })` and watch the requests.
+- **Thresholds live at `/settings?tab=thresholds`**: plain `/settings` opens Users & roles, so
+  a threshold row is not on the page.
+- **`fakeOperatingSettings()` gives the real defaults**: the new fiscal age is `null`, so a
+  hand-built `DocumentRetentionService` in a test deletes nothing fiscal unless the test passes
+  `{ fiscalDocumentRetentionYears }`. `RetentionService` gained an eighth constructor argument;
+  `retention.integration.test.ts` and `src/cli/retention-scan.ts` build it by hand.
 
 - **Polls in series never show the two-copy bug** (2026-12-15): with `reverse_proxy
   api:3001` and two copies, 20 handshake-then-poll pairs in a row all passed, because Caddy
@@ -516,10 +539,11 @@ and the re-dispatch guard were verified on 2026-12-14; see the decision log and 
 
 ## Next
 
-0. The owner approves `docs/pii-tier2-plan.md` (D1–D6) or changes it; then build it in its §3
-   order (domain, API + live test, desk en/es/fr, docs, e2e) and run Task 3's verify. Other
-   candidates once the outside answers come: MINTUR's definitions; telling the worker by SMS
-   once a provider exists. D24 waits for the server, and `API_REPLICAS=2` waits for D24.
+0. Nothing is open from 2026-12-15 (PII Tier 2 is built): the owner picks the next item
+   (readiness §4, §5). Candidates once the outside answers come: the fiscal age (counsel; the
+   owner then sets it on the desk, two Super Admins, no code); MINTUR's definitions; telling
+   the worker by SMS once a provider exists. D24 waits for the server, and `API_REPLICAS=2`
+   waits for D24.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
 2. Push `vereda` when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
@@ -608,6 +632,14 @@ and the re-dispatch guard were verified on 2026-12-14; see the decision log and 
      copies DOCUMENTS_REMOTE (the bucket's documents/ prefix) with rclone. A folder moves with
      dist/cli/documents-to-object-storage.js.>` (and the 2026-09-20 DOCUMENTS_DIR line's "Local
      now, S3/MinIO later" becomes "Local in dev, S3 in production since B12").
+   - `<2026-12-15: generated documents follow PII Tier 2 (docs/pii-tier2-plan.md): the retention
+     scan's last step (DocumentRetentionService) deletes a booking's VOUCHER, WORK_ORDER and
+     EMERGENCY_CONTACT rows once its traveler is anonymized, or once a supplier it names was
+     erased after they were rendered, and INVOICE/RECEIPT rows and payment proofs at the fiscal
+     age (threshold fiscalDocumentRetentionYears; null, the default, keeps them all). A file
+     goes only when every documents row naming it is due (regeneration reuses names), files
+     before rows, one documents.purged audit row per booking. Regenerating an anonymized
+     traveler's documents is 409 DocumentsRetired.>`
    Earlier proposals:
    - `<2026-11-20: PII Tier 3 (docs/schema-pii-tier3.md) has no migration: off-boarding is the
      worker user's deactivatedAt (POST/DELETE /suppliers/:id/offboard, refused by
@@ -839,3 +871,9 @@ and the re-dispatch guard were verified on 2026-12-14; see the decision log and 
   desks once the serial one passed 20/20 against the bug. On the owner's answers: the cookie
   rewritten to `SameSite=Lax`, its value left unkeyed, and the smoke script's silent stop fixed
   in its own commit.
+- 2026-12-15 — PII Tier 2 as the owner's pick, planned in a doc and approved D1a–D6a before any
+  code. Built with one new read route (`/documents/retention`) rather than parsing the audit
+  trail in two desk pages; a supplier's erasure removes only papers rendered before it, and a
+  file only when all its rows are due, both found while writing the rule (regeneration reuses
+  file names). RECEIPT is classed fiscal and EMERGENCY_CONTACT a trip paper though neither is
+  generated today. The fiscal age counts from the end of the calendar year in UTC.
