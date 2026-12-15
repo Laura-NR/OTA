@@ -25,11 +25,14 @@ Last session (2026-12-15) localized the Booking form's refusals (2f21fa3…8e6b7
 names itself in `error` and the storefront says it in es/en/fr. Nothing is in progress: ask the
 owner for the next item (the handoff's Next, item 0).
 
-TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
-RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by
-signalling turbo (`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it
-is not a detached `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18), and
-that no other agent session in this checkout is using it (list them; the handoff's stop trap).
+TASK 0 — The owner restarted the machine after the last session, so the dev stack is probably
+not running: check `ss -ltnp` for 3000–3003 and `docker compose ps` (start Docker's services
+with `docker compose up -d` if they are down). If a dev stack is running (normally started with
+RATE_LIMIT_MAX=100000 RATE_LIMIT_AUTH_MAX=100000
+TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl), stop it by signalling turbo
+(`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it is not a detached
+`pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18), and that no other agent
+session in this checkout is using it (list them; the handoff's stop trap).
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
