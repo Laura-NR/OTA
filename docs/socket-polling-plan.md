@@ -1,7 +1,15 @@
 # The desk's socket polling with more than one API copy (S4): plan for review
 
 - **Date:** 2026-12-14
-- **Status:** Approved 2026-12-14 by the owner: R1a, R2a, R3a as recommended.
+- **Status:** Approved 2026-12-14 by the owner: R1a, R2a, R3a as recommended. Built and proven
+  on 2026-12-15 on a throwaway two-copy rig. The reproduction confirmed §1, with one
+  correction: polls in series never switched copies, because they reuse one upstream
+  connection; only concurrent desks did (up to 21 of 40 polls lost per round). The smoke check is
+  therefore a cookie check plus 16 desks at once. Before the change it missed in 10 of 12
+  runs, and the cookie check failed in all 12. After the change it passed every run. Caddy
+  sets the cookie `SameSite=None`, and on the owner's choice the Caddyfile rewrites it to
+  `Lax`. Its value is an unkeyed hash of the copy's internal address, which the owner
+  chose to leave as it is.
 - **Reader:** the owner. The owner picked S4 of `docs/socket-fanout-plan.md` (deployment plan
   §12.3, the last item before a second API copy) as the next item on 2026-12-14.
 - **Migration:** none. **Data change:** none. **New dependency:** none. **New route, DTO or

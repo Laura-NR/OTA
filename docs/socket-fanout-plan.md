@@ -7,6 +7,7 @@
   `message`), and a remote event is never sent on again. Proven as §4 lists, plus Redis paused
   on the two real APIs (the writes still answered and their own desk got every event; one
   warning; delivery resumed after the unpause) and both bad settings refusing to start.
+  S4 was decided and built on 2026-12-15 (`docs/socket-polling-plan.md`: a Caddy cookie).
 - **Reader:** the owner. The owner picked "the Socket.IO Redis adapter" (deployment plan §12.3)
   as the next item. The usual way to do it is a new dependency, so the plan comes first.
 - **Migration:** none. **New route, DTO or screen:** none. **Data change:** none (Redis

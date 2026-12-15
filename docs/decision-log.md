@@ -1032,3 +1032,15 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   cancelled only after it wins; no migration. (2) The e2e specs that need a deposit make their
   own dates relative to today (`daysFromToday` in `e2e/fixtures.ts`) rather than book the
   seed's departures; the seed and the dev data are unchanged.
+- 2026-12-14 — the owner's next item: S4, the desk's socket polling with more than one API copy
+  (`docs/socket-polling-plan.md`). R1a: Caddy pins each desk's `/socket.io/*` requests to one
+  copy with the `ota_lb` cookie (`dynamic a api 3001`, `lb_policy cookie`, passive health), so
+  the desk keeps its polling fallback and does not change; not WebSocket only, not by address.
+  R2a: the Caddyfile changes now (with one copy nothing changes). R3a: `API_REPLICAS` in
+  `deploy/.env` (default 1) drives `deploy.replicas`; raised only after D24 and only with the
+  memory for it. No migration, dependency or app change.
+- 2026-12-15 — the owner's answers on the cookie, from the rig: Caddy sets `ota_lb`
+  `SameSite=None`, which the Caddyfile rewrites to `Lax` like the desk's own cookies (a deferred
+  `header` on `/socket.io/*`; Caddy has no option for it). Its value stays an unkeyed hash of
+  the copy's internal address: no secret to generate on the server. The cookie goes on
+  counsel's cookie list (readiness §4).

@@ -102,6 +102,39 @@ expect 'socket handshake from the desk' 200 "${auth_opts[@]}" -H "Origin: $desk"
 expect 'socket handshake from another origin is refused' 403 "${auth_opts[@]}" \
   -H 'Origin: https://smoke.invalid' "$desk/socket.io/?EIO=4&transport=polling"
 
+# A polling socket's next request must reach the API copy that issued its
+# session id, or it is refused "Session ID unknown" (docs/socket-polling-plan.md
+# R1a). Caddy pins each desk to a copy with the ota_lb cookie; its absence means
+# the routing is not in force, whatever the next check finds. Caddy sets it
+# SameSite=None; the Caddyfile makes it Lax, like the desk's own cookies.
+header 'the desk socket is pinned to one API copy (ota_lb cookie, SameSite=Lax)' \
+  "$desk/socket.io/?EIO=4&transport=polling" '^set-cookie: ota_lb=.*samesite=lax'
+# Sixteen new desks at once, each with its own cookie jar: a handshake, then a
+# close packet ("1") on its session id, which only the issuing copy answers
+# "ok". Requests in series reuse one upstream connection and never switch
+# copies, so only concurrent desks can show a miss. With two copies and no
+# pinning (2026-12-15, a local rig), it missed in 10 of 12 runs; the cookie
+# check above failed in all 12.
+sticky_dir=$(mktemp -d)
+sticky_try() {
+  local jar=$sticky_dir/$1.jar sid answer
+  sid=$(curl "${curl_opts[@]}" "${auth_opts[@]}" -c "$jar" -b "$jar" -H "Origin: $desk" \
+    "$desk/socket.io/?EIO=4&transport=polling" | grep -o '"sid":"[^"]*"' | cut -d'"' -f4 || true)
+  answer=$(curl "${curl_opts[@]}" "${auth_opts[@]}" -c "$jar" -b "$jar" -H "Origin: $desk" \
+    -H 'Content-Type: text/plain;charset=UTF-8' --data-raw 1 \
+    "$desk/socket.io/?EIO=4&transport=polling&sid=$sid" || true)
+  if [ -z "$sid" ] || [ "$answer" != ok ]; then : >"$sticky_dir/$1.miss"; fi
+}
+for i in $(seq 1 16); do sticky_try "$i" & done
+wait
+sticky_misses=$(find "$sticky_dir" -name '*.miss' | wc -l)
+rm -rf "$sticky_dir"
+if [ "$sticky_misses" -eq 0 ]; then
+  pass 'polling sockets stay on the API copy that opened them (16 at once)'
+else
+  fail "$sticky_misses of 16 polling sockets lost their API copy (Session ID unknown)"
+fi
+
 # The API sees the caller's address, not one a client made up (F4, D8).
 marker=smoke$RANDOM$RANDOM
 curl "${curl_opts[@]}" "${auth_opts[@]}" -o /dev/null -H 'X-Forwarded-For: 203.0.113.99' \

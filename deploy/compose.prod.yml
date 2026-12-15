@@ -139,6 +139,11 @@ services:
       # Scheduled jobs run on Cuban time (D19); timestamps stay UTC in the database.
       TZ: America/Havana
       TRUST_PROXY: '1'
+    # API_REPLICAS in deploy/.env (default 1) runs more copies: they share the
+    # rate limits, live updates and scheduled jobs through Redis, and Caddy keeps
+    # each desk's socket on one copy (docs/socket-polling-plan.md).
+    deploy:
+      replicas: ${API_REPLICAS:-1}
     volumes:
       - ./worker-app:/srv/worker-app:ro
     # Chromium renders PDFs; the default 64 MB /dev/shm is too small for it.

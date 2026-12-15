@@ -20,7 +20,9 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   `SOCKET_FANOUT=redis`, events raised while a copy's Redis connection is down are lost to the
   other copies (pub/sub keeps nothing); their desks catch up on the next event or a reload. The
   desk does not re-read its board when its own socket reconnects (unchanged, also true with one
-  copy). Never run with two copies: the polling routing (deployment plan §12.3) is undecided.
+  copy). Two copies have run only on a local rig (2026-12-15, `docs/socket-polling-plan.md`),
+  never on the server: when the copy a desk is pinned to goes away, the desk reconnects to
+  another, so events raised in that gap reach it only through the next event or a reload.
 - **Generated PDFs in the bucket (2026-11-30, `docs/document-storage-plan.md`):** proved on a
   throwaway stack with MinIO standing in for the provider, never against the provider's own S3.
   `/health/ready` does not check the bucket, so an unreachable bucket shows only as failed

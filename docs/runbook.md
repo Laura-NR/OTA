@@ -281,8 +281,21 @@ desks get them too:
   desks miss them, and the API logs "Live updates between API processes failed … this
   process's own sockets still get them" at most once a minute. Events sent while Redis was
   away are not replayed: a desk catches up on the next event or a reload.
-- A second API copy also needs the desk's socket polling routed to one copy (deployment plan
-  §12.3).
+- A desk's socket stays on one copy (`docs/socket-polling-plan.md`): Caddy finds the API
+  copies itself (`dynamic a api 3001`, every 5 s) and pins each desk's `/socket.io/*` requests
+  to one of them with the `ota_lb` cookie. A polling request that reached another copy would
+  be refused ("Session ID unknown"). When the pinned copy goes away (a deploy, a crash), Caddy
+  picks another and resets the cookie, and the desk reconnects by itself.
+
+## More than one API copy
+
+`API_REPLICAS` in `deploy/.env` (default 1) sets how many API containers run;
+`deploy/deploy.sh` starts them all and waits for each to be healthy. The copies share the rate
+limits, the live updates and the scheduled jobs through Redis, and Caddy keeps each desk's
+socket on one copy (above). Raise it only after the load test on the server (deployment plan
+D24), and only if the VM has the memory: each copy may use up to 1.5 GiB. After a change, run
+`deploy/smoke.sh`: its "polling socket stays on the API copy" check fails if the routing does
+not hold.
 
 ## Rate limiting
 

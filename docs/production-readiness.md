@@ -39,7 +39,9 @@
   ("Record late yes…" on the red row; your choices L1a–L5a, `docs/late-phone-yes-plan.md`),
   if the service has not started and the worker can still take it. Their record keeps the
   missed timer. A re-dispatch sent from a page that went stale no longer takes a service away
-  from a worker who accepted it: it is refused and the page says so.
+  from a worker who accepted it: it is refused and the page says so. Since 2026-12-15 a
+  second API copy is one setting (`API_REPLICAS`): Caddy keeps each desk's live updates on
+  the copy that opened them (your choices R1a–R3a, `docs/socket-polling-plan.md`).
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -216,10 +218,12 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - the load test (plan D24);
 - more than one API instance (the shared rate-limit store is built, 2026-12-02,
   `docs/rate-limit-store-plan.md`; live desk updates reach every copy since 2026-12-09,
-  `docs/socket-fanout-plan.md`, with no new dependency; still needed: routing the desk's
-  socket polling to one copy (sticky routing or WebSocket only, decided with the second
-  copy's deploy). The scheduled jobs and the dispatch timeouts are safe with several copies
-  since 2026-12-11.
+  `docs/socket-fanout-plan.md`, with no new dependency). The scheduled jobs and the dispatch
+  timeouts are safe with several copies since 2026-12-11, and since 2026-12-15 Caddy keeps
+  each desk's live socket on one copy (your choices R1a–R3a, `docs/socket-polling-plan.md`).
+  A second copy is now one setting, `API_REPLICAS=2` in `deploy/.env`, to raise after the
+  D24 load test if the server has the memory. The `ota_lb` cookie this adds on the desk's
+  site (staff only, no personal data) goes in the cookie list for counsel.
 
 **Measured 2026-11-22 (`docs/production-memory-check.md`):** production `next start` does not
 grow like the dev server (the storefront crept 15 MiB in a 10-minute soak). One storefront

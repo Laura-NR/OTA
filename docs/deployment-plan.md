@@ -842,11 +842,11 @@ In order of likely need:
    - a shared rate-limit store (F7; built 2026-12-02, `docs/rate-limit-store-plan.md`);
    - live desk updates across copies (built 2026-12-09 without a new dependency,
      `docs/socket-fanout-plan.md`; `SOCKET_FANOUT=redis`);
-   - the desk's socket polling routed to one copy (S4 of that plan): Caddy's
-     `reverse_proxy /socket.io/* api:3001` can send one connection's polling requests to
-     different copies, which Socket.IO refuses ("Session ID unknown"). Sticky routing
-     (`lb_policy cookie`) keeps the polling fallback; a WebSocket-only desk client drops it.
-     Decided with the second copy's deploy;
+   - the desk's socket polling routed to one copy (S4 of that plan; built 2026-12-15,
+     `docs/socket-polling-plan.md` R1a–R3a): Caddy finds the copies itself and pins each
+     desk's `/socket.io/*` requests to one with the `ota_lb` cookie, so Socket.IO never
+     refuses a poll that reached another copy ("Session ID unknown"); `API_REPLICAS` in
+     `deploy/.env` (default 1) sets how many copies run;
    - PDFs on S3 (B12; built 2026-11-30);
    - a check that every BullMQ scheduler is safe with several workers (done 2026-12-11: one
      scan at a time across copies, and an offer's timeout handled once; proven with two real

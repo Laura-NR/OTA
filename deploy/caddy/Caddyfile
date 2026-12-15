@@ -84,8 +84,22 @@ www.{$SITE_DOMAIN} {
 	header X-Frame-Options "SAMEORIGIN"
 	encode zstd gzip
 	# Live updates reach the API through the desk's own host, so they carry the
-	# desk's cookie (D7a, D8a).
-	reverse_proxy /socket.io/* api:3001
+	# desk's cookie (D7a, D8a). A connection that polls must stay on the API
+	# copy that issued its session id, or the next one answers "Session ID
+	# unknown" (docs/socket-polling-plan.md R1a): Caddy finds the copies itself
+	# and keeps each desk on one with the ota_lb cookie. If that copy has gone
+	# (a dial refused marks it down for fail_duration), it picks another and
+	# resets the cookie, and the client reconnects. Caddy sets that cookie
+	# SameSite=None; it only picks a copy, but it is made Lax like the desk's
+	# own cookies (the socket is same-site).
+	header /socket.io/* >Set-Cookie "^(ota_lb=[^;]*;.*)SameSite=None" "${1}SameSite=Lax"
+	reverse_proxy /socket.io/* {
+		dynamic a api 3001 {
+			refresh 5s
+		}
+		lb_policy cookie ota_lb
+		fail_duration 10s
+	}
 	reverse_proxy desk:3002
 	# Only the desk's own pages get the page; the socket's 502 stays empty,
 	# since only the desk's script reads it, and it retries.
