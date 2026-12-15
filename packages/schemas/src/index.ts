@@ -594,8 +594,11 @@ export {
   bookingAffidavitSchema,
   bookingConsentSchema,
   bookingExtraSchema,
+  bookingRefusalSchema,
+  bookingRefusedSchema,
   bookingTravelerSchema,
   type BookPackageRequest,
+  type BookingRefusal,
   type BookingTravelerInput,
 } from './booking';
 export {

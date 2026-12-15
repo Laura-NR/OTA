@@ -105,9 +105,10 @@ export class ConsentsService {
       );
     }
     if (text.version !== textVersion) {
-      throw new ConflictException(
-        'These words changed since they were shown; reload and choose again',
-      );
+      throw new ConflictException({
+        error: 'ConsentChanged',
+        message: 'These words changed since they were shown; reload and choose again',
+      });
     }
     return text;
   }

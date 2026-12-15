@@ -399,7 +399,9 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
 
       expect(results.filter((result) => result.status === 'fulfilled')).toHaveLength(1);
       const refused = results.find((result) => result.status === 'rejected');
-      expect(refused).toMatchObject({ reason: expect.any(ConflictException) });
+      expect(refused).toMatchObject({
+        reason: { status: 409, response: { error: 'DepartureFull' } },
+      });
       expect(await seatsOn(last.id)).toBe(2);
     });
 
@@ -422,7 +424,7 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
 
       await expect(
         me.bookPackage(actor, request({ departureId: departure.id }), client),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toMatchObject({ status: 409, response: { error: 'DepartureClosed' } });
 
       expect(await prisma.reservation.count({ where: { userId: actor.id } })).toBe(
         before,
@@ -498,7 +500,7 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
 
       await expect(
         me.bookPackage(actor, request({ tierId: tier.id }), client),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toMatchObject({ status: 409, response: { error: 'TierWithdrawn' } });
       expect(await bookingCount()).toBe(before);
     });
 
@@ -522,7 +524,7 @@ describe.skipIf(!runIntegration)('Booking form write (live Postgres)', () => {
           request({ extras: [{ packageExtraId: extra.id }] }),
           client,
         ),
-      ).rejects.toBeInstanceOf(ConflictException);
+      ).rejects.toMatchObject({ status: 409, response: { error: 'ExtraWithdrawn' } });
       expect(await bookingCount()).toBe(before);
       await prisma.packageExtra.deleteMany({ where: { id: extra.id } });
     });

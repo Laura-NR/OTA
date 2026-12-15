@@ -160,3 +160,30 @@ export const bookPackageSchema = z
   });
 
 export type BookPackageRequest = z.infer<typeof bookPackageSchema>;
+
+/**
+ * Why the Booking form's request was refused (409), so the storefront can say
+ * it in the traveler's language: the price moved (`total` is the new one), the
+ * departure closed or filled, the tier or an extra was withdrawn, or the legal
+ * words changed since they were shown. Nothing was written.
+ */
+export const bookingRefusalSchema = z.enum([
+  'PriceChanged',
+  'DepartureClosed',
+  'DepartureFull',
+  'TierWithdrawn',
+  'ExtraWithdrawn',
+  'StatementChanged',
+  'ConsentChanged',
+]);
+
+export type BookingRefusal = z.infer<typeof bookingRefusalSchema>;
+
+/** The 409 body of a refused booking; `message` is the API's English text. */
+export const bookingRefusedSchema = z.object({
+  error: bookingRefusalSchema,
+  message: z.string(),
+  /** With `PriceChanged`: the new total and its currency. */
+  total: z.string().optional(),
+  currency: z.string().optional(),
+});

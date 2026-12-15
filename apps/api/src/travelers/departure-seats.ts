@@ -1,6 +1,15 @@
 import { ConflictException } from '@nestjs/common';
 import type { Prisma } from '@ota/db';
 import { departurePlacesLeft } from '@ota/domain';
+import type { BookingRefusal } from '@ota/schemas';
+
+/** A 409 the storefront reads by its code (`bookingRefusedSchema`). */
+export function bookingRefused(
+  error: BookingRefusal,
+  message: string,
+): ConflictException {
+  return new ConflictException({ error, message });
+}
 
 export interface SeatClaim {
   departureId: string;
@@ -30,7 +39,7 @@ export async function claimDepartureSeats(
     SELECT capacity, status FROM package_departures
     WHERE id = ${claim.departureId}::uuid FOR UPDATE`;
   if (!departure || (claim.mustBeOpen && departure.status !== 'OPEN')) {
-    throw new ConflictException('That departure is not open for booking');
+    throw bookingRefused('DepartureClosed', 'That departure is not open for booking');
   }
 
   const booked = await tx.reservation.aggregate({
@@ -44,7 +53,10 @@ export async function claimDepartureSeats(
   if (
     claim.partySize > departurePlacesLeft(departure.capacity, booked._sum.partySize ?? 0)
   ) {
-    throw new ConflictException('The departure does not have enough places left');
+    throw bookingRefused(
+      'DepartureFull',
+      'The departure does not have enough places left',
+    );
   }
 }
 
@@ -69,7 +81,10 @@ export async function claimPackageChoices(
     const [tier] = await tx.$queryRaw<{ id: string }[]>`
       SELECT id FROM package_tiers WHERE id = ${claim.tierId}::uuid FOR SHARE`;
     if (!tier) {
-      throw new ConflictException('That tier is no longer offered on this package');
+      throw bookingRefused(
+        'TierWithdrawn',
+        'That tier is no longer offered on this package',
+      );
     }
   }
 
@@ -81,7 +96,10 @@ export async function claimPackageChoices(
       extras.filter((extra) => extra.active).map((extra) => extra.id),
     );
     if (claim.packageExtraIds.some((id) => !offered.has(id))) {
-      throw new ConflictException('An extra is no longer offered on this package');
+      throw bookingRefused(
+        'ExtraWithdrawn',
+        'An extra is no longer offered on this package',
+      );
     }
   }
 }

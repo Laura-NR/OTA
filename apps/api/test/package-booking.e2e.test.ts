@@ -578,7 +578,11 @@ describe('Booking form API (POST /me/reservations/package-booking)', () => {
   it('refuses a price that moved since it was shown, and accepts the same one', async () => {
     const moved = await book({ ...family, expectedTotal: 3000 });
     expect(moved.status).toBe(409);
-    expect(moved.body).toMatchObject({ error: 'PriceChanged', total: '3192.00' });
+    expect(moved.body).toMatchObject({
+      error: 'PriceChanged',
+      total: '3192.00',
+      currency: 'EUR',
+    });
     expect(state.reservations).toHaveLength(0);
 
     const same = await book({ ...family, expectedTotal: 3192 });
@@ -615,7 +619,11 @@ describe('Booking form API (POST /me/reservations/package-booking)', () => {
       const response = await book({ ...family, expectedTotal: 3192 });
 
       expect(response.status, change).toBe(409);
-      expect(response.body, change).toMatchObject({ error: 'PriceChanged' });
+      expect(response.body, change).toMatchObject({
+        error: 'PriceChanged',
+        // The new total is in the package's currency as it is now.
+        currency: change === 'currency' ? 'USD' : 'EUR',
+      });
     }
     expect(state.reservations).toHaveLength(0);
     expect(state.lines).toHaveLength(0);
@@ -642,9 +650,11 @@ describe('Booking form API (POST /me/reservations/package-booking)', () => {
       consents: [{ purpose: 'TERMS', textVersion: 'terms@0' }, ...CONSENTS.slice(1)],
     });
     expect(consents.status).toBe(409);
+    expect(consents.body).toMatchObject({ error: 'ConsentChanged' });
 
     const statement = await book({ ...family, statementVersion: 'ofac@0' });
     expect(statement.status).toBe(409);
+    expect(statement.body).toMatchObject({ error: 'StatementChanged' });
     expect(state.reservations).toHaveLength(0);
     expect(state.consents).toHaveLength(0);
   });
@@ -667,11 +677,15 @@ describe('Booking form API (POST /me/reservations/package-booking)', () => {
   it('refuses a departure that is closed or without enough places', async () => {
     const closed = await book({ ...family, departureId: CLOSED_DEPARTURE });
     expect(closed.status).toBe(409);
+    expect(closed.body).toMatchObject({ error: 'DepartureClosed' });
 
     state.booked = 6;
     const full = await book(family);
     expect(full.status).toBe(409);
-    expect(full.body.message).toContain('places');
+    expect(full.body).toMatchObject({
+      error: 'DepartureFull',
+      message: 'The departure does not have enough places left',
+    });
   });
 
   it('refuses a lead under 18 and an extra the package does not offer', async () => {

@@ -31,6 +31,7 @@ import { ConsentsService } from '../compliance/consents.service';
 import type { ResolvedText } from '../compliance/legal-texts.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TENANT_CONFIG } from '../tenant/tenant.tokens';
+import { bookingRefused } from '../travelers/departure-seats';
 import { pricePackageChoice, priceLineRows } from '../travelers/package-pricing';
 import { PASSPORT_KEY } from '../travelers/travelers.tokens';
 import { OperatingSettingsService } from '../settings/operating-settings.service';
@@ -84,6 +85,7 @@ function priceChanged(total: number, currency: string): ConflictException {
     error: 'PriceChanged',
     message: `The price changed since it was shown; it is now ${total.toFixed(2)} ${currency}`,
     total: total.toFixed(2),
+    currency,
   });
 }
 
@@ -178,7 +180,8 @@ export class PackageBookingService {
     if (input.affidavits.length > 0) {
       statement = this.affidavits.requireStatement(input.locale);
       if (statement.version !== input.statementVersion) {
-        throw new ConflictException(
+        throw bookingRefused(
+          'StatementChanged',
           'The certification statement changed since it was shown; read it again and sign',
         );
       }
@@ -351,7 +354,7 @@ export class PackageBookingService {
       (candidate) => candidate.id === plan.departureId,
     );
     if (!pkg || !departure) {
-      throw new ConflictException('That departure is not open for booking');
+      throw bookingRefused('DepartureClosed', 'That departure is not open for booking');
     }
     const tier =
       plan.tierId === null

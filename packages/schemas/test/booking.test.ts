@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { bookPackageSchema } from '../src';
+import { bookPackageSchema, bookingRefusedSchema } from '../src';
 
 const PACKAGE = '0b8f3c2e-6a1d-4f5e-9c7b-2d4e6f8a0b1c';
 const DEPARTURE = '1c9a4d3f-7b2e-4a6f-8d8c-3e5f7a9b1c2d';
@@ -129,5 +129,29 @@ describe('bookPackageSchema', () => {
     expect(bookPackageSchema.safeParse(booking({ displayCurrency: 'JPY' })).success).toBe(
       false,
     );
+  });
+
+  it('reads a refused booking by its code, and nothing else as one', () => {
+    expect(
+      bookingRefusedSchema.parse({
+        error: 'PriceChanged',
+        message: 'The price changed since it was shown; it is now 3192.00 EUR',
+        total: '3192.00',
+      }),
+    ).toMatchObject({ error: 'PriceChanged', total: '3192.00' });
+    expect(
+      bookingRefusedSchema.safeParse({
+        error: 'DepartureFull',
+        message: 'The departure does not have enough places left',
+      }).success,
+    ).toBe(true);
+    // Nest's default 409 body is not a booking refusal: the form keeps its fallback.
+    expect(
+      bookingRefusedSchema.safeParse({
+        error: 'Conflict',
+        message: 'Something else',
+        statusCode: 409,
+      }).success,
+    ).toBe(false);
   });
 });
