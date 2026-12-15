@@ -255,7 +255,10 @@ export function ThresholdsProposal({
                     field.unit === 'switch' ||
                     field.unit === 'lockPoint'
                       ? undefined
-                      : t('bounds', { min: field.min ?? 0, max: field.max ?? 0 })
+                      : t(field.nullable ? 'boundsOrNotSet' : 'bounds', {
+                          min: field.min ?? 0,
+                          max: field.max ?? 0,
+                        })
                   }
                 >
                   {(control) =>
@@ -310,12 +313,16 @@ export function ThresholdsProposal({
                         max={field.max}
                         step={String(field.step ?? 1)}
                         className="font-mono"
-                        value={String(values[field.key])}
+                        value={String(values[field.key] ?? '')}
                         onChange={(event) =>
                           setValues({
                             ...values,
                             [field.key]:
-                              event.target.value === '' ? 0 : Number(event.target.value),
+                              event.target.value === ''
+                                ? field.nullable
+                                  ? null
+                                  : 0
+                                : Number(event.target.value),
                           })
                         }
                       />

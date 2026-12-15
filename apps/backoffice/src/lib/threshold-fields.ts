@@ -1,6 +1,7 @@
 import {
   DISPLAY_CURRENCIES,
   FEATURE_FLAGS,
+  FISCAL_DOCUMENT_YEARS,
   FX_SPREAD_PERCENT,
   displayCurrencySwitchKey,
   type IpAllowlistEntry,
@@ -17,6 +18,7 @@ export type ThresholdUnit =
   | 'eur'
   | 'days'
   | 'months'
+  | 'years'
   | 'count'
   | 'level'
   | 'switch'
@@ -30,6 +32,8 @@ export interface ThresholdField {
   max?: number;
   /** The input's step; whole numbers when omitted. */
   step?: number;
+  /** An empty input is "not set" (null) rather than 0. */
+  nullable?: boolean;
 }
 
 /** The thresholds in the board's groups, then the flags; bounds match the API's schema. */
@@ -95,6 +99,14 @@ export const THRESHOLD_GROUPS: readonly {
     fields: [
       { key: 'retentionTriggerMonths', unit: 'months', min: 1, max: 24 },
       { key: 'retentionGraceDays', unit: 'days', min: 14, max: 90 },
+      // docs/pii-tier2-plan.md D4a: invoices and proofs of transfer.
+      {
+        key: 'fiscalDocumentRetentionYears',
+        unit: 'years',
+        min: FISCAL_DOCUMENT_YEARS.min,
+        max: FISCAL_DOCUMENT_YEARS.max,
+        nullable: true,
+      },
     ],
   },
   {
@@ -120,7 +132,7 @@ type Translate = (key: string, values?: Record<string, string | number>) => stri
 
 /**
  * A threshold as the desk reads it ("120 min", "€ 500", "CRITICAL", "On",
- * "Deposit payment", "Havana office · 203.0.113.0/24"). `units` reads
+ * "Deposit payment", "Havana office · 203.0.113.0/24", "Not set"). `units` reads
  * `backoffice.settings.thresholds.units`; `level` names a severity.
  */
 export function thresholdText(
@@ -130,6 +142,7 @@ export function thresholdText(
   units: Translate,
   level: Translate,
 ): string {
+  if (value === null) return units('notSet');
   if (Array.isArray(value)) return ipListText(value, units);
   if (field.unit === 'level') return level(String(value));
   if (field.unit === 'switch') return units(value ? 'on' : 'off');

@@ -72,6 +72,12 @@ export default async function RetentionPage() {
           importDays: IMPORT_BATCH_RETENTION_DAYS,
         })}
       </p>
+      <p className="text-body-sm text-secondary" data-document-rules>
+        {t('documentRules')}{' '}
+        {thresholds.fiscalDocumentRetentionYears === null
+          ? t('fiscalKept')
+          : t('fiscalAge', { years: thresholds.fiscalDocumentRetentionYears })}
+      </p>
 
       <Card>
         <CardHeader>

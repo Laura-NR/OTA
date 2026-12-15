@@ -15,6 +15,7 @@ import type {
   PackageDto,
   PaymentScheduleDto,
   ReservationDetailDto,
+  ReservationDocumentsRetentionDto,
   ReservationOfacDto,
   ReservationPartyDto,
   ReservationPriceLinesDto,
@@ -30,6 +31,7 @@ import { OverrideNotice } from '@/components/override-notice';
 import { deskAccess } from '@/lib/overrides';
 import { BookingServices, type ItemOffer } from '@/components/booking-services';
 import { BookingWorkerThreads } from '@/components/booking-worker-threads';
+import { DocumentPurgeNotes } from '@/components/document-purges';
 import { IncidentLogForm } from '@/components/incident-log-form';
 import { IncidentResolveButton } from '@/components/incident-resolve-button';
 import { KpiCard } from '@/components/kpi-card';
@@ -113,6 +115,7 @@ export default async function BookingPage({
   const [
     audit,
     documents,
+    documentPurges,
     schedule,
     incidents,
     dispatch,
@@ -126,6 +129,9 @@ export default async function BookingPage({
   ] = await Promise.all([
     apiFetch<AuditLogEntryDto[]>(`/reservations/${id}/audit`).catch(() => []),
     apiFetch<DocumentDto[]>(`/reservations/${id}/documents`).catch(() => []),
+    apiFetch<ReservationDocumentsRetentionDto>(`/reservations/${id}/documents/retention`)
+      .then((state) => state.purges)
+      .catch(() => []),
     apiFetch<PaymentScheduleDto>(`/reservations/${id}/schedule`).catch(() => null),
     apiFetch<IncidentDto[]>(`/incidents?reservationId=${id}`).catch(() => []),
     apiFetch<DispatchViewDto>(`/reservations/${id}/dispatch`).catch(() => null),
@@ -557,7 +563,8 @@ export default async function BookingPage({
         title={t('documents')}
         description={t('documentsDescription')}
       >
-        <div className="px-5">
+        <div className="space-y-3 px-5">
+          <DocumentPurgeNotes purges={documentPurges} />
           {documents.length === 0 ? (
             <p className="text-body-sm text-muted">{t('noDocuments')}</p>
           ) : (

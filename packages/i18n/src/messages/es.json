@@ -1498,10 +1498,12 @@
           "pct": "{value} %",
           "days": "{value, plural, one {# día} other {# días}}",
           "months": "{value, plural, one {# mes} other {# meses}}",
+          "years": "{value, plural, one {# año} other {# años}}",
           "count": "{value}",
           "on": "Sí",
           "off": "No",
           "none": "Ninguna",
+          "notSet": "Sin definir",
           "DEPOSIT": "Pago del depósito",
           "INVOICE": "Factura"
         },
@@ -1521,6 +1523,7 @@
           "CRITICAL": "Solo crítico"
         },
         "bounds": "{min}–{max}",
+        "boundsOrNotSet": "{min}–{max}, o vacío: sin definir",
         "reason": "Motivo",
         "reasonHint": "El segundo Super Admin lo lee antes de aplicar.",
         "noChanges": "Aún no hay cambios.",
@@ -1548,6 +1551,7 @@
           "advisoryDualApprovalFrom": "Aviso que requiere dos aprobaciones",
           "retentionTriggerMonths": "Aviso de retención tras",
           "retentionGraceDays": "Gracia de retención",
+          "fiscalDocumentRetentionYears": "Conservación de documentos fiscales",
           "resourcesStaleDays": "Recursos desactualizados tras",
           "reliabilityFloorPercent": "Umbral de fiabilidad del auto-despacho",
           "reliabilityMinAnswered": "Ofertas respondidas antes del umbral",
@@ -1586,6 +1590,7 @@
           "advisoryDualApprovalFrom": "Contenido › Avisos",
           "retentionTriggerMonths": "Clientes, control de retención",
           "retentionGraceDays": "Clientes, control de retención",
+          "fiscalDocumentRetentionYears": "Facturas y justificantes de transferencia, control de retención",
           "resourcesStaleDays": "Proveedores, Incidencias, Paquetes del sitio",
           "reliabilityFloorPercent": "Despacho, Proveedores, lista de reasignación",
           "reliabilityMinAnswered": "Despacho, Proveedores, lista de reasignación",
@@ -2640,7 +2645,23 @@
       "generatedAt": "Generado",
       "download": "Descargar",
       "downloadPdf": "Descargar PDF",
-      "loadError": "No se pudieron cargar los documentos."
+      "loadError": "No se pudieron cargar los documentos.",
+      "retention": {
+        "removed": "Eliminados por el control de retención el {date}: {list} ({reasons}).",
+        "kinds": {
+          "VOUCHER": "{count, plural, one {# bono} other {# bonos}}",
+          "WORK_ORDER": "{count, plural, one {# orden de trabajo} other {# órdenes de trabajo}}",
+          "INVOICE": "{count, plural, one {# factura} other {# facturas}}",
+          "RECEIPT": "{count, plural, one {# recibo} other {# recibos}}",
+          "EMERGENCY_CONTACT": "{count, plural, one {# hoja de emergencia} other {# hojas de emergencia}}",
+          "PAYMENT_PROOF": "{count, plural, one {# justificante de transferencia} other {# justificantes de transferencia}}"
+        },
+        "reasons": {
+          "traveler_anonymized": "se borraron los datos del viajero",
+          "supplier_erased": "se borraron los datos de un proveedor",
+          "fiscal_age": "pasó la conservación fiscal"
+        }
+      }
     },
     "messageThread": {
       "live": "en vivo",
@@ -3112,6 +3133,9 @@
       "consent": "Consentimiento",
       "anonymizes": "Anonimiza",
       "otherRules": "El mismo análisis diario borra también las solicitudes de proveedores {reviewedDays} días después de su revisión ({unreviewedMonths} meses si nadie las revisó) y los lotes de importación {importDays} días después de su último cambio.",
+      "documentRules": "Documentos generados: los bonos y las órdenes de trabajo se borran cuando se anonimiza a su viajero o se borra a un proveedor que nombran.",
+      "fiscalKept": "Las facturas y los justificantes de transferencia se conservan: la conservación fiscal está sin definir (Ajustes › Umbrales).",
+      "fiscalAge": "Las facturas y los justificantes de transferencia se borran {years, plural, one {# año} other {# años}} después del fin del año en que se emitieron (Ajustes › Umbrales).",
       "suppliers": {
         "title": "Proveedores por borrar",
         "description": "Proveedores dados de baja por la central. Cada uno se borra {days} días después de la baja, salvo que alguien la cancele en su página.",
@@ -3609,7 +3633,8 @@
       "disruptionOptions": "Añade al menos una opción primero.",
       "limit": "Puedes añadir hasta {max}.",
       "termsInvalid": "Corrige primero los campos marcados en {section}.",
-      "termsChange": "Cambia al menos una sección primero."
+      "termsChange": "Cambia al menos una sección primero.",
+      "documentsRetired": "Se borraron los datos del viajero, así que los documentos de esta reserva no se vuelven a emitir."
     },
     "featureOff": {
       "recruitmentPortal": {

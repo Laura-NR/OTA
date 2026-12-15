@@ -1498,10 +1498,12 @@
           "pct": "{value} %",
           "days": "{value, plural, one {# day} other {# days}}",
           "months": "{value, plural, one {# month} other {# months}}",
+          "years": "{value, plural, one {# year} other {# years}}",
           "count": "{value}",
           "on": "On",
           "off": "Off",
           "none": "None",
+          "notSet": "Not set",
           "DEPOSIT": "Deposit payment",
           "INVOICE": "Invoice"
         },
@@ -1521,6 +1523,7 @@
           "CRITICAL": "Critical only"
         },
         "bounds": "{min}–{max}",
+        "boundsOrNotSet": "{min}–{max}, or empty: not set",
         "reason": "Why",
         "reasonHint": "The second Super Admin reads it before applying.",
         "noChanges": "Nothing changed yet.",
@@ -1548,6 +1551,7 @@
           "advisoryDualApprovalFrom": "Advisory needing two approvals",
           "retentionTriggerMonths": "Retention notice after",
           "retentionGraceDays": "Retention grace",
+          "fiscalDocumentRetentionYears": "Fiscal documents kept",
           "resourcesStaleDays": "Resources stale after",
           "reliabilityFloorPercent": "Reliability floor for auto-dispatch",
           "reliabilityMinAnswered": "Answered offers before the floor applies",
@@ -1586,6 +1590,7 @@
           "advisoryDualApprovalFrom": "Content › Advisories",
           "retentionTriggerMonths": "Customers, retention scan",
           "retentionGraceDays": "Customers, retention scan",
+          "fiscalDocumentRetentionYears": "Invoices and proofs of transfer, retention scan",
           "resourcesStaleDays": "Suppliers, Disruptions, storefront Packages",
           "reliabilityFloorPercent": "Dispatch, Suppliers, re-dispatch list",
           "reliabilityMinAnswered": "Dispatch, Suppliers, re-dispatch list",
@@ -2640,7 +2645,23 @@
       "generatedAt": "Generated",
       "download": "Download",
       "downloadPdf": "Download PDF",
-      "loadError": "Could not load documents."
+      "loadError": "Could not load documents.",
+      "retention": {
+        "removed": "Removed by the retention scan on {date}: {list} ({reasons}).",
+        "kinds": {
+          "VOUCHER": "{count, plural, one {# voucher} other {# vouchers}}",
+          "WORK_ORDER": "{count, plural, one {# work order} other {# work orders}}",
+          "INVOICE": "{count, plural, one {# invoice} other {# invoices}}",
+          "RECEIPT": "{count, plural, one {# receipt} other {# receipts}}",
+          "EMERGENCY_CONTACT": "{count, plural, one {# emergency sheet} other {# emergency sheets}}",
+          "PAYMENT_PROOF": "{count, plural, one {# proof of transfer} other {# proofs of transfer}}"
+        },
+        "reasons": {
+          "traveler_anonymized": "the traveler's data was erased",
+          "supplier_erased": "a supplier's data was erased",
+          "fiscal_age": "past the fiscal age"
+        }
+      }
     },
     "messageThread": {
       "live": "live",
@@ -3112,6 +3133,9 @@
       "consent": "Consent",
       "anonymizes": "Anonymizes",
       "otherRules": "The same daily scan also deletes supplier applications {reviewedDays} days after their review ({unreviewedMonths} months if nobody reviewed them) and import batches {importDays} days after their last change.",
+      "documentRules": "Generated documents: vouchers and work orders are deleted once their traveler is anonymized, or once a supplier they name is erased.",
+      "fiscalKept": "Invoices and proofs of transfer are kept: the fiscal age is not set (Settings › Thresholds).",
+      "fiscalAge": "Invoices and proofs of transfer are deleted {years, plural, one {# year} other {# years}} after the end of the year they were issued (Settings › Thresholds).",
       "suppliers": {
         "title": "Suppliers to erase",
         "description": "Suppliers the desk off-boarded. Each is erased {days} days after off-boarding unless someone cancels it on the supplier’s page.",
@@ -3609,7 +3633,8 @@
       "disruptionOptions": "Add at least one option first.",
       "limit": "You can add up to {max}.",
       "termsInvalid": "Fix the marked fields in {section} first.",
-      "termsChange": "Change at least one section first."
+      "termsChange": "Change at least one section first.",
+      "documentsRetired": "The traveler's data was erased, so this booking's documents are not issued again."
     },
     "featureOff": {
       "recruitmentPortal": {

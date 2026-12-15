@@ -12,13 +12,17 @@ export function RegenerateDocumentsButton({
   reservationId,
   bookingCode,
   canManage,
+  refused = false,
 }: {
   reservationId: string;
   /** For T-Events; null when the picked booking is not in the list. */
   bookingCode: string | null;
   canManage: boolean;
+  /** The traveler is anonymized, so the API refuses (PII Tier 2 D5a). */
+  refused?: boolean;
 }) {
   const t = useTranslations('backoffice.documentsControls');
+  const why = useTranslations('backoffice.unavailable');
   const track = useDeskTelemetry();
   const router = useRouter();
   const [busy, setBusy] = useState(false);
@@ -34,6 +38,7 @@ export function RegenerateDocumentsButton({
       <Button
         variant="secondary"
         disabled={busy}
+        unavailableReason={refused ? why('documentsRetired') : undefined}
         onClick={async () => {
           setBusy(true);
           setError(null);

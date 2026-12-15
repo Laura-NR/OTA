@@ -1498,10 +1498,12 @@
           "pct": "{value} %",
           "days": "{value, plural, one {# jour} other {# jours}}",
           "months": "{value, plural, one {# mois} other {# mois}}",
+          "years": "{value, plural, one {# an} other {# ans}}",
           "count": "{value}",
           "on": "Oui",
           "off": "Non",
           "none": "Aucune",
+          "notSet": "Non défini",
           "DEPOSIT": "Paiement de l'acompte",
           "INVOICE": "Facture"
         },
@@ -1521,6 +1523,7 @@
           "CRITICAL": "Critique uniquement"
         },
         "bounds": "{min}–{max}",
+        "boundsOrNotSet": "{min}–{max}, ou vide : non défini",
         "reason": "Motif",
         "reasonHint": "Le second Super Admin le lit avant d'appliquer.",
         "noChanges": "Aucun changement pour le moment.",
@@ -1548,6 +1551,7 @@
           "advisoryDualApprovalFrom": "Alerte nécessitant deux approbations",
           "retentionTriggerMonths": "Avis de conservation après",
           "retentionGraceDays": "Délai de grâce de conservation",
+          "fiscalDocumentRetentionYears": "Conservation des documents fiscaux",
           "resourcesStaleDays": "Ressources périmées après",
           "reliabilityFloorPercent": "Seuil de fiabilité de la répartition auto",
           "reliabilityMinAnswered": "Offres répondues avant le seuil",
@@ -1586,6 +1590,7 @@
           "advisoryDualApprovalFrom": "Contenu › Alertes",
           "retentionTriggerMonths": "Clients, contrôle de conservation",
           "retentionGraceDays": "Clients, contrôle de conservation",
+          "fiscalDocumentRetentionYears": "Factures et preuves de virement, contrôle de conservation",
           "resourcesStaleDays": "Fournisseurs, Perturbations, Forfaits du site",
           "reliabilityFloorPercent": "Dispatch, Fournisseurs, liste de réaffectation",
           "reliabilityMinAnswered": "Dispatch, Fournisseurs, liste de réaffectation",
@@ -2640,7 +2645,23 @@
       "generatedAt": "Généré",
       "download": "Télécharger",
       "downloadPdf": "Télécharger le PDF",
-      "loadError": "Impossible de charger les documents."
+      "loadError": "Impossible de charger les documents.",
+      "retention": {
+        "removed": "Supprimés par le contrôle de conservation le {date} : {list} ({reasons}).",
+        "kinds": {
+          "VOUCHER": "{count, plural, one {# bon d'échange} other {# bons d'échange}}",
+          "WORK_ORDER": "{count, plural, one {# ordre de travail} other {# ordres de travail}}",
+          "INVOICE": "{count, plural, one {# facture} other {# factures}}",
+          "RECEIPT": "{count, plural, one {# reçu} other {# reçus}}",
+          "EMERGENCY_CONTACT": "{count, plural, one {# fiche d'urgence} other {# fiches d'urgence}}",
+          "PAYMENT_PROOF": "{count, plural, one {# preuve de virement} other {# preuves de virement}}"
+        },
+        "reasons": {
+          "traveler_anonymized": "les données du voyageur ont été effacées",
+          "supplier_erased": "les données d'un prestataire ont été effacées",
+          "fiscal_age": "durée fiscale dépassée"
+        }
+      }
     },
     "messageThread": {
       "live": "en direct",
@@ -3112,6 +3133,9 @@
       "consent": "Consentement",
       "anonymizes": "Anonymise",
       "otherRules": "La même analyse quotidienne supprime aussi les candidatures de prestataires {reviewedDays} jours après leur examen ({unreviewedMonths} mois si personne ne les a examinées) et les lots d’import {importDays} jours après leur dernière modification.",
+      "documentRules": "Documents générés : les bons d'échange et les ordres de travail sont supprimés dès que leur voyageur est anonymisé, ou dès qu'un prestataire qu'ils nomment est effacé.",
+      "fiscalKept": "Les factures et les preuves de virement sont conservées : la durée fiscale n’est pas définie (Paramètres › Seuils).",
+      "fiscalAge": "Les factures et les preuves de virement sont supprimées {years, plural, one {# an} other {# ans}} après la fin de l’année de leur émission (Paramètres › Seuils).",
       "suppliers": {
         "title": "Prestataires à effacer",
         "description": "Prestataires retirés du réseau par le bureau. Chacun est effacé {days} jours après son retrait, sauf si quelqu’un l’annule sur sa page.",
@@ -3609,7 +3633,8 @@
       "disruptionOptions": "Ajoutez d'abord au moins une option.",
       "limit": "Vous pouvez en ajouter jusqu'à {max}.",
       "termsInvalid": "Corrigez d'abord les champs signalés dans {section}.",
-      "termsChange": "Modifiez d'abord au moins une section."
+      "termsChange": "Modifiez d'abord au moins une section.",
+      "documentsRetired": "Les données du voyageur ont été effacées : les documents de cette réservation ne sont plus émis."
     },
     "featureOff": {
       "recruitmentPortal": {

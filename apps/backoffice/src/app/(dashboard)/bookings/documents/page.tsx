@@ -1,4 +1,8 @@
-import type { DocumentDto, ReservationDto } from '@ota/schemas';
+import type {
+  DocumentDto,
+  ReservationDocumentsRetentionDto,
+  ReservationDto,
+} from '@ota/schemas';
 import {
   Alert,
   Badge,
@@ -18,6 +22,7 @@ import { getTranslations } from 'next-intl/server';
 
 import { OverrideNotice } from '@/components/override-notice';
 import { deskAccess } from '@/lib/overrides';
+import { DocumentPurgeNotes } from '@/components/document-purges';
 import { RegenerateDocumentsButton } from '@/components/documents-controls';
 import { PageHeader } from '@/components/page-header';
 import { ReservationPicker } from '@/components/reservation-picker';
@@ -36,12 +41,18 @@ export default async function DocumentsPage({
 
   let reservations: ReservationDto[] = [];
   let documents: DocumentDto[] = [];
+  let retention: ReservationDocumentsRetentionDto | null = null;
   let loadError: string | null = null;
 
   try {
     reservations = await apiFetch<ReservationDto[]>('/reservations');
     if (reservation) {
-      documents = await apiFetch<DocumentDto[]>(`/reservations/${reservation}/documents`);
+      [documents, retention] = await Promise.all([
+        apiFetch<DocumentDto[]>(`/reservations/${reservation}/documents`),
+        apiFetch<ReservationDocumentsRetentionDto>(
+          `/reservations/${reservation}/documents/retention`,
+        ).catch(() => null),
+      ]);
     }
   } catch (error) {
     loadError = error instanceof Error ? error.message : t('loadError');
@@ -77,7 +88,9 @@ export default async function DocumentsPage({
                   ?.bookingCode ?? null
               }
               canManage={canManage}
+              refused={retention?.regenerateRefused ?? false}
             />
+            <DocumentPurgeNotes purges={retention?.purges ?? []} />
 
             {documents.length === 0 ? (
               <Alert>{t('empty')}</Alert>
