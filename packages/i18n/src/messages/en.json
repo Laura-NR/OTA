@@ -417,7 +417,16 @@
       "tickAll": "Tick the boxes to continue.",
       "submit": "Send request · nothing charged now",
       "submitting": "Sending…",
-      "failed": "The request could not be sent. Try again, or ask us."
+      "failed": "The request could not be sent. Try again, or ask us.",
+      "refused": {
+        "PriceChanged": "The price changed while you were booking: it is now {total}. Reload the page to see the new price, then send again.",
+        "DepartureClosed": "This departure is no longer open for booking. Reload the page and choose another date.",
+        "DepartureFull": "This departure no longer has enough places for your group. Reload the page and choose another date.",
+        "TierWithdrawn": "The stay you chose is no longer offered. Reload the page and choose another one.",
+        "ExtraWithdrawn": "One of your extras is no longer offered. Reload the page and choose your extras again.",
+        "StatementChanged": "The certification statement changed while you were booking. Reload the page, read it again and sign.",
+        "ConsentChanged": "The terms you accepted changed while you were booking. Reload the page, read them again and tick the boxes."
+      }
     },
     "sent": {
       "title": "Request received",

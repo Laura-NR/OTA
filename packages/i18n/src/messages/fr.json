@@ -417,7 +417,16 @@
       "tickAll": "Cochez les cases pour continuer.",
       "submit": "Envoyer la demande · rien n'est débité",
       "submitting": "Envoi…",
-      "failed": "La demande n'a pas pu être envoyée. Réessayez ou contactez-nous."
+      "failed": "La demande n'a pas pu être envoyée. Réessayez ou contactez-nous.",
+      "refused": {
+        "PriceChanged": "Le prix a changé pendant votre réservation : il est maintenant de {total}. Rechargez la page pour voir le nouveau prix, puis envoyez à nouveau.",
+        "DepartureClosed": "Ce départ n'est plus ouvert à la réservation. Rechargez la page et choisissez une autre date.",
+        "DepartureFull": "Ce départ n'a plus assez de places pour votre groupe. Rechargez la page et choisissez une autre date.",
+        "TierWithdrawn": "L'hébergement choisi n'est plus proposé. Rechargez la page et choisissez-en un autre.",
+        "ExtraWithdrawn": "L'un de vos extras n'est plus proposé. Rechargez la page et choisissez à nouveau vos extras.",
+        "StatementChanged": "La déclaration de certification a changé pendant votre réservation. Rechargez la page, relisez-la et signez.",
+        "ConsentChanged": "Les conditions acceptées ont changé pendant votre réservation. Rechargez la page, relisez-les et cochez les cases."
+      }
     },
     "sent": {
       "title": "Demande reçue",

@@ -16,7 +16,7 @@ import {
   type Rooming,
   type TravelerKind,
 } from '@ota/domain';
-import type { LegalText, PackageDto } from '@ota/schemas';
+import { bookingRefusedSchema, type LegalText, type PackageDto } from '@ota/schemas';
 import {
   Alert,
   Badge,
@@ -462,6 +462,18 @@ export function BookingFlow({
         const body = (await response.json().catch(() => null)) as {
           message?: unknown;
         } | null;
+        // A refusal the API names is said in the traveler's language.
+        const refused = bookingRefusedSchema.safeParse(body);
+        if (refused.success) {
+          const { error: refusal, total, currency } = refused.data;
+          throw new Error(
+            t(`review.refused.${refusal}`, {
+              total: total
+                ? plainSpaces(formatMoney(total, currency ?? pkg.currency, locale))
+                : '',
+            }),
+          );
+        }
         throw new Error(
           typeof body?.message === 'string' ? body.message : t('review.failed'),
         );

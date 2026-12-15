@@ -417,7 +417,16 @@
       "tickAll": "Marca las casillas para continuar.",
       "submit": "Enviar solicitud · hoy no se cobra nada",
       "submitting": "Enviando…",
-      "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo o pregúntanos."
+      "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo o pregúntanos.",
+      "refused": {
+        "PriceChanged": "El precio cambió mientras reservabas: ahora es {total}. Recarga la página para ver el precio nuevo y vuelve a enviar.",
+        "DepartureClosed": "Esta salida ya no admite reservas. Recarga la página y elige otra fecha.",
+        "DepartureFull": "Esta salida ya no tiene plazas suficientes para tu grupo. Recarga la página y elige otra fecha.",
+        "TierWithdrawn": "El alojamiento que elegiste ya no se ofrece. Recarga la página y elige otro.",
+        "ExtraWithdrawn": "Uno de tus extras ya no se ofrece. Recarga la página y vuelve a elegir los extras.",
+        "StatementChanged": "La declaración de certificación cambió mientras reservabas. Recarga la página, léela de nuevo y firma.",
+        "ConsentChanged": "Los términos que aceptaste cambiaron mientras reservabas. Recarga la página, léelos de nuevo y marca las casillas."
+      }
     },
     "sent": {
       "title": "Solicitud recibida",
