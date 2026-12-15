@@ -1055,3 +1055,10 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   documents is refused once its traveler is anonymized. D6a: the scan's last step deletes files
   before rows, keeps a row whose file it could not delete for the next day, and audits
   `documents.purged` per booking. No migration or dependency.
+- 2026-12-15 — the owner's next item: localize the Booking form's refusals (known limitation
+  "Price under the locks"). Each 409 of `POST /me/reservations/package-booking` keeps its own
+  `error` name, the shape `DocumentsRetired` and `PackageRowsInUse` use, rather than one
+  `BookingRefused` with a `refusal` field as the dispatch refusals have, so `PriceChanged` and
+  everything reading it stay as they were. The English `message` is unchanged; `PriceChanged`
+  gained `currency`, because a package whose currency changed is refused with a total in the
+  new one. The words tell the traveler to reload; no new dependency, migration or route.

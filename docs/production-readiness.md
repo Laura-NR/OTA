@@ -46,6 +46,9 @@ day (your choices D1a–D6a, `docs/pii-tier2-plan.md`), the daily retention scan
 vouchers and work orders of anonymized travelers and erased suppliers; invoices and proofs of
 transfer stay until you set the fiscal age counsel names (Settings › Thresholds, "Fiscal
 documents kept", two Super Admins), and nothing fiscal is deleted while it is not set.
+Also that day, when a booking request is refused because the price moved, the departure closed
+or filled, or a stay, an extra or the legal words changed meanwhile, the traveler reads why in
+their own language (es/en/fr), with the new total when the price moved.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).

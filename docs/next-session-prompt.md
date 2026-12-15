@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-15, after the desk's socket routing across API copies (S4) was built on `vereda`.
+Prepared 2026-12-15, after the Booking form's refusals were localized on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,10 +21,9 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-15) built PII Tier 2 (docs/pii-tier2-plan.md, a3b4e79…b3d3d30): the
-retention scan deletes generated documents and transfer proofs past retention, and the desk
-says what it removed. Nothing is in progress: ask the owner for the next item (the handoff's
-Next, item 0).
+Last session (2026-12-15) localized the Booking form's refusals (2f21fa3…8e6b7a6): each 409
+names itself in `error` and the storefront says it in es/en/fr. Nothing is in progress: ask the
+owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner's dev stack is running (started with RATE_LIMIT_MAX=100000
 RATE_LIMIT_AUTH_MAX=100000 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). Stop it by

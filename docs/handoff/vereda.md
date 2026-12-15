@@ -1,14 +1,27 @@
-# Handoff — vereda — updated 2026-12-15 (PII Tier 2 built)
+# Handoff — vereda — updated 2026-12-15 (booking refusals localized)
 
 ## Goal
 
-The owner's pick (2026-12-15): PII Tier 2, the retention of generated documents (vouchers,
+The owner's latest pick (2026-12-15, evening): say the Booking form's 409s in the traveler's
+language (known limitation "Price under the locks"). Built the same day. Before it, PII Tier 2:
+the owner's pick (2026-12-15): the retention of generated documents (vouchers,
 work orders, invoices) and proofs of transfer, `docs/pii-tier2-plan.md` approved D1a–D6a as
 recommended, and built the same day. Before it, S4 of `docs/socket-fanout-plan.md` (2026-12-15)
 and the late yes by phone (2026-12-14).
 
 ## State
 
+- **Booking refusals localized (2026-12-15):** `2f21fa3` schemas + API + API tests, `9b84db5`
+  storefront + words, `8e6b7a6` e2e. Every 409 of `POST /me/reservations/package-booking` names
+  itself in `error` (`bookingRefusalSchema` in `packages/schemas/src/booking.ts`):
+  `PriceChanged` (as before, plus `currency`), `DepartureClosed`, `DepartureFull`,
+  `TierWithdrawn`, `ExtraWithdrawn` (`bookingRefused` in `apps/api/src/travelers/departure-seats.ts`,
+  shared with the desk's party edit), `StatementChanged` (`plan`), `ConsentChanged`
+  (`ConsentsService.requireText`, shared with the consent route). The English `message` is
+  unchanged. `booking-flow.tsx` parses `bookingRefusedSchema` and shows
+  `booking.review.refused.<code>` (es/en/fr; the new total via `formatMoney` in the refusal's
+  currency); anything else keeps the old fallback. `e2e/storefront-booking-refusals.spec.ts`
+  owns a departure at `daysFromToday(170)`.
 - **PII Tier 2 (2026-12-15):** `a3b4e79` plan, `60789d9` domain, `23e3707` schemas + API,
   `1f59ff4` desk, `70961bf` e2e, `b3d3d30` docs. Rules: `packages/domain/src/retention/tier2.ts`
   (`planBookingDocumentPurge`, `fiscalAgePassed`, `proofPurgeDue`; trip papers VOUCHER,
@@ -158,7 +171,31 @@ and the late yes by phone (2026-12-14).
 
 ## Verified
 
-All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7dcedd`,
+Booking refusals (2026-12-15, evening, `2f21fa3`…`8e6b7a6`):
+
+- Session start: `pnpm audit --prod` showed the same 7 deferred GHSA ids; nothing new.
+- Scoped: `@ota/schemas` `test/booking.test.ts` 8/8, `@ota/i18n` 4/4 (key parity),
+  `package-booking.e2e.test.ts` 17/17 (codes, `currency: 'USD'` on a currency change), live
+  `package-booking.integration.test.ts` 18/18 (DepartureClosed/Full, TierWithdrawn,
+  ExtraWithdrawn against Postgres).
+- `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
+  31/31 (1862 passed, 0 failed), `… build` 19/19.
+- Live: the 25 `test/*.integration.test.ts` files from apps/api, 106/106.
+- `pnpm exec playwright test --project=default e2e/storefront-booking-refusals.spec.ts`
+  against the owner's stack: 1/1. In `/fr`, a price raised to €260 after the form priced it is
+  refused with "… il est maintenant de 670 € …", then a closed departure with the French
+  words; the alert fits at 390, 1024 and 1280 px (screenshots looked at: wraps above the phone
+  bar at 390, one line at 1280); no booking on the departure.
+- Full `pnpm e2e` (seven projects, 245 tests, 2.1 h): 234 passed, 3 skipped, 8 failed, all
+  late-run dev-server stalls of the same shape as the PII Tier 2 run below:
+  `storefront.spec.ts:6` (URL stayed on `/en/destinations`) and `responsive.spec.ts`
+  `goto`/`evaluate` timeouts on `ds07-375`, `ds07-414`, `ds07-1024` and `ds07-1440` (customer
+  pages, plus desk pages at 1440); the storefront server was at 2.8 GB at the end. The new
+  refusals spec passed in the run. After killing by port PID and deleting `.next`, alone on a
+  fresh stack: `storefront.spec.ts` 4/4; `responsive.spec.ts` on those four projects 26
+  passed, 2 skipped, 0 failed.
+
+PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7dcedd`,
 `aebba49`, `200c3f1`, were verified earlier the same day; see `f1ed4db` and git.)
 
 - Session start: `pnpm audit --prod` showed the same 7 deferred entries (by GHSA id); nothing new.
@@ -539,8 +576,10 @@ All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7
 
 ## Next
 
-0. Nothing is open from 2026-12-15 (PII Tier 2 is built): the owner picks the next item
-   (readiness §4, §5). Candidates once the outside answers come: the fiscal age (counsel; the
+0. Nothing is open from 2026-12-15 (PII Tier 2 and the booking refusals are built): the owner
+   picks the next item. A small follow-up the owner may want: a "refresh prices" action on the
+   refusal that keeps what the form holds (perhaps `router.refresh()`; not tried), instead of asking for a reload
+   that loses it. Otherwise see readiness §4 and §5. Candidates once the outside answers come: the fiscal age (counsel; the
    owner then sets it on the desk, two Super Admins, no code); MINTUR's definitions; telling
    the worker by SMS once a provider exists. D24 waits for the server, and `API_REPLICAS=2`
    waits for D24.
@@ -549,6 +588,11 @@ All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-15: every 409 of POST /me/reservations/package-booking names itself in error
+     (bookingRefusalSchema: PriceChanged, DepartureClosed, DepartureFull, TierWithdrawn,
+     ExtraWithdrawn, StatementChanged, ConsentChanged) and the storefront shows
+     booking.review.refused.<error> (es/en/fr), never the English message. A new refusal on that
+     path needs a code there and its words in all three catalogs.>`
    - `<2026-12-15: API_REPLICAS in deploy/.env (default 1) runs more API copies
      (docs/socket-polling-plan.md); raise it only after D24. Caddy pins each desk's
      /socket.io/* requests to one copy with the ota_lb cookie (dynamic a api 3001, lb_policy
@@ -877,3 +921,7 @@ All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7
   file only when all its rows are due, both found while writing the rule (regeneration reuses
   file names). RECEIPT is classed fiscal and EMERGENCY_CONTACT a trip paper though neither is
   generated today. The fiscal age counts from the end of the calendar year in UTC.
+- 2026-12-15 — booking refusals: one `error` name per refusal (the `DocumentsRetired`
+  shape), not a `BookingRefused` + `refusal` pair (the dispatch shape), so `PriceChanged`'s
+  readers stay unchanged; `currency` added to `PriceChanged` for a package whose currency moved.
+  Words ask for a reload; a state-keeping refresh is left as a follow-up.

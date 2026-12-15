@@ -322,9 +322,11 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   `confirmPrice` prices again once the claim holds the departure (`FOR UPDATE`), tier and
   extras (`FOR SHARE`) and then the package row (`FOR SHARE`). Keep the package lock after the
   others: `PackagesService.update` locks departures → tiers → extras in `planCollections` and
-  updates the package row last, so taking the package first deadlocks against a save. The
-  storefront shows the 409's `message`, which is the API's English text in every locale (as
-  for a stale `expectedTotal` before); localizing it is not built.
+  updates the package row last, so taking the package first deadlocks against a save. Since
+  2026-12-15 the storefront says the Booking form's 409s in the traveler's language from their
+  `error` code (`bookingRefusedSchema`); the words ask the traveler to reload the page, which
+  loses what the form held (a refresh that keeps it is not built). The form's other failures
+  (400s it checks itself first) still show the API's English `message`.
 - `PASSPORT_ENCRYPTION_KEY` is set in `apps/api/.env` (dev); back it up. A production key differs.
 - **Deploys:** keep the orchestrator's kill grace period above `SHUTDOWN_TIMEOUT_MS`. Env from M9:
   `STAFF_SESSION_HOURS` (12), `MAGIC_LINK_EXPIRES_MINUTES` (10), `BACKOFFICE_PUBLIC_URL`;
