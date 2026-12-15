@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-12
+- **Updated:** 2026-12-15
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -41,7 +41,11 @@
   missed timer. A re-dispatch sent from a page that went stale no longer takes a service away
   from a worker who accepted it: it is refused and the page says so. Since 2026-12-15 a
   second API copy is one setting (`API_REPLICAS`): Caddy keeps each desk's live updates on
-  the copy that opened them (your choices R1a–R3a, `docs/socket-polling-plan.md`).
+  the copy that opened them (your choices R1a–R3a, `docs/socket-polling-plan.md`). The same
+day (your choices D1a–D6a, `docs/pii-tier2-plan.md`), the daily retention scan deletes the
+vouchers and work orders of anonymized travelers and erased suppliers; invoices and proofs of
+transfer stay until you set the fiscal age counsel names (Settings › Thresholds, "Fiscal
+documents kept", two Super Admins), and nothing fiscal is deleted while it is not set.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -169,7 +173,8 @@
 - the M10 supplementary-invoice question;
 - the legal basis for desk and server telemetry;
 - Plausible data retention;
-- fiscal retention of PDFs;
+- fiscal retention of invoices and proofs of transfer: how many years, and from when they
+  count (built as "not set", `docs/pii-tier2-plan.md` §5); whether an invoice may be reissued;
 - the PII Tier 3 ages (`docs/schema-pii-tier3.md` T6a): supplier applications deleted 90 days
   after review (12 months if never reviewed), import batches after 30 days, a supplier erased
   30 days after off-boarding;
@@ -214,7 +219,6 @@ The domain answers the staff email domain and `PASSKEY_RP_ID` (A6).
 - the TropiPay card rail (needs the agency's legal documents);
 - SMS and push;
 - the traveler and admin mobile apps;
-- PII purge Tier 2 (generated PDFs; Tier 3 was built 2026-11-20);
 - the load test (plan D24);
 - more than one API instance (the shared rate-limit store is built, 2026-12-02,
   `docs/rate-limit-store-plan.md`; live desk updates reach every copy since 2026-12-09,

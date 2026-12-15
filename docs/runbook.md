@@ -49,7 +49,7 @@ these stop; synchronous API traffic continues but readiness fails.
 
 | Queue | Schedule | Job |
 |---|---|---|
-| `retention-lifecycle` | daily 05:00 | send keep-alive notices (6 months after completion), their one reminder at day 23, and anonymize past the 30-day grace; then delete supplier applications and import batches past their ages and erase suppliers off-boarded 30 days ago (PII Tier 3) |
+| `retention-lifecycle` | daily 05:00 | send keep-alive notices (6 months after completion), their one reminder at day 23, and anonymize past the 30-day grace; then delete supplier applications and import batches past their ages and erase suppliers off-boarded 30 days ago (PII Tier 3); last, delete the vouchers and work orders of anonymized travelers and erased suppliers, and invoices and proofs of transfer past the fiscal age once it is set (PII Tier 2) |
 | `compliance-expiry` | daily 06:00 | flag supplier credentials expiring within 30 days (also pauses auto-dispatch) |
 | `payment-reminders` | daily 07:00 | email balance reminders 7, 3 and 1 days before a BALANCE instalment is due (`POST /payments/reminders/scan`) |
 | `payment-window-reminders` | every 15 min | email 24 h and 2 h before a deposit or full payment window closes (`POST /payments/reminders/window-scan`) |
@@ -209,6 +209,18 @@ the same keys and deletes nothing, so it can be run again; then set
 - Erasure is irreversible too: the profile keeps its jobs, offers and payouts
   without a name. After a restore, `retention-scan.js` erases again any
   supplier off-boarded more than 30 days before.
+- Generated documents (PII Tier 2, `docs/pii-tier2-plan.md`): the scan deletes
+  a booking's vouchers and work orders once its traveler is anonymized, or once
+  a supplier they name is erased (a paper regenerated after the erasure stays).
+  Invoices and proofs of transfer stay until the fiscal age in Settings ›
+  Thresholds ("Fiscal documents kept", two Super Admins); while it is not set,
+  none is deleted. Setting it deletes, on the next scan, every invoice and proof
+  past it, and that cannot be undone outside the backups. Each booking's
+  booking page and Bookings › Documents say what was removed and why (the
+  `documents.purged` audit row). A file the scan could not delete keeps its row
+  and is retried the next day (logged as "Retention kept the …"). Regenerating
+  an anonymized traveler's documents is refused (409). After a restore,
+  `retention-scan.js` deletes again the documents the restore brought back.
 
 ## Payments
 

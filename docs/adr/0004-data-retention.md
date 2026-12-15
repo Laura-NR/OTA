@@ -86,8 +86,11 @@ stateless tokenized confirmation, and anonymizes in place.**
   inventories it and **Tier 1 (2026-09-26)** now redacts reservation-scoped free
   text (messages, reviews, incidents, decline reasons, `customItineraryPayload`
   notes, PII keys in audit metadata) and deletes Better Auth `Verification` rows
-  during anonymization. Tier 2 (generated PDFs) is still open: it needs legal
-  input on fiscal-retention requirements. **Tier 3 (2026-11-20,
+  during anonymization. **Tier 2 (2026-12-15, `docs/pii-tier2-plan.md`)**: the
+  same scan's last step deletes vouchers and work orders once their traveler is
+  anonymized or a supplier they name is erased, and invoices and proofs of
+  transfer at the fiscal age (Settings › Thresholds), which stays "not set" —
+  nothing fiscal deleted — until counsel names it. **Tier 3 (2026-11-20,
   `docs/schema-pii-tier3.md`)**: the same daily scan deletes supplier
   applications and import batches past their ages, and erases a supplier 30 days
   after the desk off-boards them (their account deactivated at once; the

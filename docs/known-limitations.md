@@ -9,6 +9,15 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **Generated documents' retention (2026-12-15, `docs/pii-tier2-plan.md`):** the fiscal age
+  is "not set", so no invoice or proof of transfer is deleted until counsel names it and two
+  Super Admins set it; counting from the end of the calendar year (UTC) is the build's reading
+  of D2a. A traveler who never completes a booking (confirmed, then cancelled) never enters the
+  retention lifecycle, so their documents stay, as their account does. Regenerating still
+  overwrites an issued invoice's file and adds rows (whether an invoice may be reissued is
+  counsel's). The scan never ran on the server or against the provider's S3: the live test
+  uses a folder and in-memory object storage, and the e2e shows a fixture's result. Emails
+  already sent with PDFs and the backups keep copies until they age out.
 - **Answers taken by phone (2026-12-13, `docs/phone-answers-plan.md`):** an open offer takes
   a yes or a no; a timed-out one takes only a late yes (2026-12-14,
   `docs/late-phone-yes-plan.md`), while nothing has happened to the service since. Once the
@@ -108,8 +117,9 @@ wins. The owner's checklist is `docs/production-readiness.md`.
   the scan (it would notify and anonymize the shared dev travelers); erasure is proven by
   `apps/api/test/supplier-erasure.integration.test.ts`. Erasure keeps the supplier's
   incidents' descriptions (a trip's duty-of-care record, scrubbed with the traveler) and
-  their `supplier_resources` row (equipment). Generated PDFs that name the supplier are
-  Tier 2.
+  their `supplier_resources` row (equipment). Since 2026-12-15 (Tier 2) the scan deletes the
+  vouchers and work orders rendered before the erasure; invoices, which name the provider,
+  follow the fiscal age.
 - **Release v0.1.0 (2026-11-20):** the storefront image's first push was refused by the
   registry (`denied`) after every layer uploaded; re-running the failed jobs (attempt 2,
   2026-11-21) published all four images. The cause on GHCR's side is unproven (a first-time

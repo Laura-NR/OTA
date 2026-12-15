@@ -125,3 +125,24 @@
 
 - How long invoices and proofs of transfer must be kept, and from when the time counts (D2, D3).
 - Whether the invoice PDF itself must be kept, or the ledger in the database is enough (D2b).
+
+## 6. As built (2026-12-15)
+
+- `a3b4e79` plan, `60789d9` domain (`packages/domain/src/retention/tier2.ts`, the nullable
+  threshold `fiscalDocumentRetentionYears`), `23e3707` schemas + API
+  (`DocumentRetentionService`, the scan's last step; the 409 `DocumentsRetired`; the restore CLI
+  runs the same sweep; unit tests and the live test `document-retention.integration.test.ts`),
+  `1f59ff4` desk in en/es/fr, `70961bf` e2e (`e2e/document-retention.spec.ts`).
+- Differences from §3:
+  - **One new route**, `GET /reservations/:id/documents/retention` (operations roles, in the
+    authorization matrix): whether Regenerate is refused and the scan's passes, read by
+    Bookings › Documents and the booking page. §3 said no new route.
+  - **The Retention page shows no scan counts**: the desk has never shown them (there is no
+    scan button). It states the document rules and the fiscal age in force instead.
+  - **A supplier's erasure only removes papers rendered before it**: a paper the desk
+    regenerates afterwards prints the placeholder, so the scan keeps it instead of deleting it
+    every morning.
+  - **Shared file names**: a file goes only when every row naming it is due; a regenerated row
+    keeps the newer file and only the older rows are deleted.
+  - **The two kinds never generated today** are classed now: `RECEIPT` with the fiscal records,
+    `EMERGENCY_CONTACT` with the trip papers.

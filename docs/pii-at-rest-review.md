@@ -3,8 +3,8 @@
 - **Date:** 2026-09-25
 - **Status:** Analysis, with **Tier 1 implemented** (2026-09-26) in
   `RetentionService.anonymize`: reservation-scoped free text is redacted and
-  Better Auth `Verification` rows are deleted on anonymization. Tiers 2–3 remain
-  open.
+  Better Auth `Verification` rows are deleted on anonymization. Tier 3 was
+  implemented on 2026-11-20 and Tier 2 on 2026-12-15 (`docs/pii-tier2-plan.md`).
 - **Scope:** where personal data lives across the OTA stack, what the current
   retention purge covers, what it does not, and recommended next controls.
 - **Sources:** `packages/db/prisma/schema.prisma`,
@@ -35,7 +35,7 @@ supplier legal documents. Booking codes, UUIDs, and amounts are pseudonymous.
 | `Incident.description` | free text (often medical/emergency) | Untouched | **G1** |
 | `ServiceItem.declineReason`, `DispatchOffer.declineReason` | supplier free text | Untouched | **G1** |
 | `AuditLog.metadata` | applicant `email`, decline/rejection `reason`/`note` free text | Untouched | **G1/G3** |
-| `Document` + PDFs (`documents/<bookingCode>/*.pdf` in the bucket; `DOCUMENTS_DIR` in dev) | traveler name + email, supplier name + phone (`packages/documents/src/data.ts`) | Untouched | **G2** |
+| `Document` + PDFs (`documents/<bookingCode>/*.pdf` in the bucket; `DOCUMENTS_DIR` in dev) | traveler name + email, supplier name + phone (`packages/documents/src/data.ts`) | Vouchers and work orders **deleted** by the retention scan once the traveler is anonymized or a supplier they name is erased; invoices **deleted** at the fiscal age (Tier 2, `docs/pii-tier2-plan.md`) | The fiscal age is "not set" until counsel names it, so invoices are kept until then |
 | `SupplierProfile` | `primaryPhone`, `rtnLicenseNumber`, `vehicleDetails` | **Erased** 30 days after the desk off-boards the supplier (placeholders, vehicle null; Tier 3, `docs/schema-pii-tier3.md`) | None |
 | `SupplierCredential` + its object (`credentials/<supplierId>/…`) | licence, inspection and insurance photos with their numbers; no identity-card photo is kept (W-Credentials V5a) | Private, API-gated, every desk read audited; a superseded or rejected version's file is deleted (V7a); expiry-scanned; **deleted** with their files when the supplier is erased (Tier 3) | None |
 | `SupplierApplication` | `fullName`, `email`, `phone`, `rtnLicenseNumber`, `message` | **Deleted** by the retention scan 90 days after review, 12 months after arrival if never reviewed, or when the supplier is erased; its audit rows lose the email and reason (Tier 3) | None |
@@ -48,7 +48,7 @@ supplier legal documents. Booking codes, UUIDs, and amounts are pseudonymous.
 | `TravelerAffidavit` (M3) | signer name and nationality, typed signature, IP address and user agent (online), scanned paper form (`affidavits/<reservationId>/…` in object storage) | **Kept outside the traveler purge** for 5 years after the trip (OFAC record keeping, M3 D6), append-only by trigger; the daily retention scan deletes the row and its scan at `retainUntil`. Full record, scan and export are audited reads (ops+super; export Super Admin) | None (by design) |
 | `ConsentRecord` (M3) | user (or visitor) id, purpose, granted, text version, locale | On anonymization the user and visitor ids and the IP country are nulled; the versioned counts stay | None |
 | `ReservationExtra.label` / `ReservationPriceLine.label` (M2) | a manual extra's label is desk free text, copied onto its price line | Untouched (fiscal invoice line); desk guidance: no personal data in a manual extra | **G1** (residual) |
-| `PaymentProof` + its file (M4, `payment-proofs/<reservationId>/…` in object storage) | the payer's name, bank and part of an IBAN on the scanned receipt; who uploaded and reviewed it; the desk's review note | Private, read only through the audited `GET /payments/proofs/:id/file` (ops roles, no-store); untouched by the traveler purge, as payment evidence | **G2** (kept with the fiscal records; how long is a counsel question) |
+| `PaymentProof` + its file (M4, `payment-proofs/<reservationId>/…` in object storage) | the payer's name, bank and part of an IBAN on the scanned receipt; who uploaded and reviewed it; the desk's review note | Private, read only through the audited `GET /payments/proofs/:id/file` (ops roles, no-store); untouched by the traveler purge, as payment evidence; **deleted** with its file at the fiscal age (Tier 2 D3a) | Kept until counsel names the fiscal age |
 | `Refund.note`, `RefundApproval.note` (M4) | desk free text giving the reason for a refund or a vote | Untouched (financial record); desk guidance: the reason, not personal details | **G1** (residual) |
 
 Encryption at rest: the passport number is the one field-level-encrypted
@@ -78,7 +78,8 @@ provider's disk encryption; no billing-address field exists yet (G8).
 attached to reservations, which anonymization keeps for fiscal aggregates. This
 is the largest residual.
 
-**G2 — Generated PDFs contain name + email.** The voucher, invoice, and work
+**G2 — Generated PDFs contain name + email.** *Closed 2026-12-15 (Tier 2), except the fiscal
+age, which waits on counsel.* The voucher, invoice, and work
 order embed `travelerName`, `travelerEmail`, `supplierName`, `supplierPhone`
 (`packages/documents/src/data.ts`), stored at `<bookingCode>/*.pdf`
 (`documents.service.ts`) under `documents/` in the bucket (`DOCUMENT_STORAGE=s3`,
@@ -119,7 +120,7 @@ not enforce it (Caddy/proxy config does). Document it in the runbook.
 
 ## 5. Recommended purge scope
 
-Ordered by risk; Tiers 1 and 3 are implemented, Tier 2 is a recommendation.
+Ordered by risk; all three tiers are implemented (Tier 2 on 2026-12-15).
 
 **Tier 1 — reservation-scoped free text (implemented 2026-09-26).** During
 anonymization, for every reservation owned by the traveler, overwrite free text
@@ -135,10 +136,11 @@ that is not a fiscal record:
 - delete `Verification` rows whose `identifier` equals the old email,
 - overwrite or delete audit metadata that embeds an email (`supplier_application.*`).
 
-**Tier 2 — generated documents.** Delete the PDF objects and `Document` rows on
-anonymization, or keep them if fiscal law requires the invoice. Recommended:
-keep the invoice only, delete voucher/work order (they carry supplier PII the
-supplier did not consent to retain indefinitely). **Requires legal input.**
+**Tier 2 — generated documents (implemented 2026-12-15, `docs/pii-tier2-plan.md`
+D1a–D6a).** Vouchers and work orders are deleted once the traveler is anonymized,
+or once a supplier they name is erased; invoices and proofs of transfer are kept
+through the purge and deleted at the fiscal age, a two-Super-Admin threshold that
+stays "not set" (nothing fiscal deleted) until counsel names it.
 
 **Tier 3 — separate retention policies (not the traveler lifecycle; implemented 2026-11-20 as `docs/schema-pii-tier3.md` T1a–T6a: applications 90 days after review or 12 months unreviewed, import batches after 30 days, a supplier erased 30 days after the desk off-boards them):**
 - `SupplierApplication`: purge rejected/inactive applications after N months.

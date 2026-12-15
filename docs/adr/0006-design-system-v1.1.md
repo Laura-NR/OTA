@@ -2464,3 +2464,26 @@ existing tokens; no migration or dependency was added.
     border (DS 06).
   - The box is 320 px wide on Ops Lite at 390 and 352 px in the drawer.
   - The service stayed ACCEPTED, and no page scrolls sideways.
+
+## Amendment, 2026-12-15: document retention on the desk
+
+The owner approved `docs/pii-tier2-plan.md` (PII Tier 2) as recommended. No board covers it,
+so the build placed it with existing tokens and components; no token, migration or dependency
+was added.
+
+- **The fiscal age** is a number field in Thresholds › Customers, after the two traveler ages,
+  "Fiscal documents kept". Its hint is "3–15, or empty: not set": the only threshold that may
+  be empty, read as "Not set" in the values table and the pending proposal, and changed by two
+  Super Admins like the rest.
+- **Retention** states the rule in one `text-body-sm text-secondary` paragraph under the Tier 3
+  one: what happens to vouchers and work orders, then the fiscal age in force or that invoices
+  and proofs are kept while it is not set.
+- **What the scan removed** is one line per pass above the documents list, on the booking page's
+  Documents section and on Bookings › Documents, in the same 14 px secondary text: "Removed by
+  the retention scan on {date}: 1 voucher, 2 work orders (the traveler's data was erased)."
+  Kinds and reasons are words in the operator's language, never the raw codes.
+- **Regenerate** for an anonymized traveler is the existing `unavailableReason` pattern:
+  `aria-disabled`, and the reason beside the button in 12 px muted caption text.
+- **Checked** at 390, 1024 and 1280 (screenshots and computed styles): the note is 14 px / 20 px
+  in the secondary text colour; the reason 12 px / 16 px muted; no page scrolls sideways. At
+  390 the reason wraps under the button.
