@@ -25,11 +25,11 @@ Last session (2026-12-18) patched two new advisories (a2bda9c) and built "Load t
 the Booking form's refusals (79d8b5b, f922a61): the form refreshes and keeps its answers.
 Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
 
-TASK 0 — The owner restarted the machine after the last session, so the dev stack is probably
-not running: check `ss -ltnp` for 3000–3003 and `docker compose ps` (start Docker's services
-with `docker compose up -d` if they are down). If a dev stack is running (normally started with
+TASK 0 — The last session left the owner's dev stack running (started detached with
 RATE_LIMIT_MAX=100000 RATE_LIMIT_AUTH_MAX=100000
-TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl), stop it by signalling turbo
+TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). A machine restart since then stops it
+and Docker's services: check `ss -ltnp` for 3000–3003 and `docker compose ps` (start Docker's
+services with `docker compose up -d` if they are down). If the stack is running, stop it by signalling turbo
 (`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it is not a detached
 `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18), and that no other agent
 session in this checkout is using it (list them; the handoff's stop trap).
@@ -51,7 +51,7 @@ build`; kill any listener on 3000–3003 by PID and confirm the ports are free (
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
 REDIS_URL=redis://localhost:6379 on the 25 `test/*.integration.test.ts` files (106/106 on
-2026-12-15). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
+2026-12-18). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
 
