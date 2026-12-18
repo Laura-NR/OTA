@@ -1,9 +1,11 @@
-# Handoff — vereda — updated 2026-12-15 (booking refusals localized)
+# Handoff — vereda — updated 2026-12-18 (load the changes after a booking refusal)
 
 ## Goal
 
-The owner's latest pick (2026-12-15, evening): say the Booking form's 409s in the traveler's
-language (known limitation "Price under the locks"). Built the same day. Before it, PII Tier 2:
+The owner's latest pick (2026-12-18): a "refresh prices" action on the Booking form's
+refusals that keeps what the form holds. Built the same day as "Load the changes", after
+patching two new audit advisories (the owner's choice). Before it (2026-12-15, evening): say
+the Booking form's 409s in the traveler's language (known limitation "Price under the locks"). Before it, PII Tier 2:
 the owner's pick (2026-12-15): the retention of generated documents (vouchers,
 work orders, invoices) and proofs of transfer, `docs/pii-tier2-plan.md` approved D1a–D6a as
 recommended, and built the same day. Before it, S4 of `docs/socket-fanout-plan.md` (2026-12-15)
@@ -11,6 +13,24 @@ and the late yes by phone (2026-12-14).
 
 ## State
 
+- **Load the changes (2026-12-18):** `79d8b5b` storefront + words, `f922a61` e2e. In
+  `apps/storefront/src/components/booking/booking-flow.tsx` a parsed refusal sets `refusal`
+  beside `error`; the review shows a `secondary` "Load the changes" Button under the Alert
+  (`loadChanges`: `startTransition(() => router.refresh())`, `useRouter` from
+  `@/i18n/navigation`). An effect on the transition's end drops what the refusal withdrew
+  (departure → `''`, tier → `null`, signatures → `''` on `StatementChanged`; a changed consent
+  text is a new group key and an inactive extra leaves `offeredExtras` by itself), calls
+  `go(REFUSAL_STEP[code])` and sets `notice`, an `info` Alert in `stepHead`
+  (`booking.review.loaded.<code>`). Step 1's select shows a disabled `departure.placeholder`
+  option when none is chosen; step 2's Continue needs a stay when the package has tiers
+  (`stay.pick`). The page reads the terms with `getFreshTerms()` (`lib/features.ts`, apiFetch
+  `/tenant/config`, no cache), like `getPackage(…, { fresh: true })`. The seven
+  `booking.review.refused.*` texts now say "Load the changes" instead of "Reload the page".
+  `e2e/storefront-booking-refusals.spec.ts` owns departures at `daysFromToday(170)` and `(172)`.
+- **Advisories patched (2026-12-18):** `a2bda9c`: vite 8.3.6 → 8.3.8 (GHSA-p4f5-76q4-ffq7;
+  8.4.x was under two weeks old), semver 7.8.5 → 7.8.6 (GHSA-rfgr-cjwv-66j6) with a
+  `bullmq>semver: 7.8.6` override in `pnpm-workspace.yaml` (bullmq 6.3.8 pins it exactly).
+  `pnpm audit --prod` is back to the 7 deferred entries.
 - **Booking refusals localized (2026-12-15):** `2f21fa3` schemas + API + API tests, `9b84db5`
   storefront + words, `8e6b7a6` e2e. Every 409 of `POST /me/reservations/package-booking` names
   itself in `error` (`bookingRefusalSchema` in `packages/schemas/src/booking.ts`):
@@ -96,8 +116,8 @@ and the late yes by phone (2026-12-14).
   `backoffice.reservation.services.phone*`.
 - **Dev Redis cleaned (2026-12-13, the owner's yes):** the 97 `dispatch-test-*` queues and the
   `probe-skip-*` key (389 keys) were deleted; `dbsize` went 449 → 60.
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`): everything from
-  `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`, 57 commits with
+  the docs commit of 2026-12-18): everything from `ccf18b5` on. `origin/vereda` is `9f63cb1`.
 - **Test hardening (2026-12-13):** `75dbcc1` `e2e/payments.spec.ts` awaits Mark paid's
   confirm answer and reads E2E0001 (CONFIRMED, one PAID receipt) instead of the page's
   "CONFIRMED" text, which the desk shows as a transition button from PENDING_PAYMENT.
@@ -171,29 +191,29 @@ and the late yes by phone (2026-12-14).
 
 ## Verified
 
-Booking refusals (2026-12-15, evening, `2f21fa3`…`8e6b7a6`):
+Load the changes (2026-12-18, `a2bda9c`…`f922a61`):
 
-- Session start: `pnpm audit --prod` showed the same 7 deferred GHSA ids; nothing new.
-- Scoped: `@ota/schemas` `test/booking.test.ts` 8/8, `@ota/i18n` 4/4 (key parity),
-  `package-booking.e2e.test.ts` 17/17 (codes, `currency: 'USD'` on a currency change), live
-  `package-booking.integration.test.ts` 18/18 (DepartureClosed/Full, TierWithdrawn,
-  ExtraWithdrawn against Postgres).
+- Session start: `pnpm audit --prod` listed 9: the 7 deferred plus vite GHSA-p4f5-76q4-ffq7
+  and semver GHSA-rfgr-cjwv-66j6. After `a2bda9c`: the 7 deferred only.
 - `pnpm lint`, `pnpm format:check` exit 0; `TURBO_FORCE=true pnpm typecheck` 34/34, `… test`
-  31/31 (1862 passed, 0 failed), `… build` 19/19.
-- Live: the 25 `test/*.integration.test.ts` files from apps/api, 106/106.
-- `pnpm exec playwright test --project=default e2e/storefront-booking-refusals.spec.ts`
-  against the owner's stack: 1/1. In `/fr`, a price raised to €260 after the form priced it is
-  refused with "… il est maintenant de 670 € …", then a closed departure with the French
-  words; the alert fits at 390, 1024 and 1280 px (screenshots looked at: wraps above the phone
-  bar at 390, one line at 1280); no booking on the departure.
-- Full `pnpm e2e` (seven projects, 245 tests, 2.1 h): 234 passed, 3 skipped, 8 failed, all
-  late-run dev-server stalls of the same shape as the PII Tier 2 run below:
-  `storefront.spec.ts:6` (URL stayed on `/en/destinations`) and `responsive.spec.ts`
-  `goto`/`evaluate` timeouts on `ds07-375`, `ds07-414`, `ds07-1024` and `ds07-1440` (customer
-  pages, plus desk pages at 1440); the storefront server was at 2.8 GB at the end. The new
-  refusals spec passed in the run. After killing by port PID and deleting `.next`, alone on a
-  fresh stack: `storefront.spec.ts` 4/4; `responsive.spec.ts` on those four projects 26
-  passed, 2 skipped, 0 failed.
+  31/31 (1862 passed, 0 failed), `… build` 19/19 (with the cached-pages check).
+- `pnpm e2e --project=default e2e/storefront-booking-refusals.spec.ts` on a fresh stack: 1/1
+  (the French price refusal, "Charger les modifications", the review with 670 € and the boxes
+  ticked; the closed departure back to step 1 with "Choisissez une date", then the spare date
+  and the travelers kept to step 4; 650 € on review; no booking).
+- Full `pnpm e2e` (seven projects, 245 tests, 1.8 h): 241 passed, 3 skipped, 1 failed:
+  `storefront.spec.ts:6` (URL stayed on `/en/destinations`, the same late-run stall as the
+  last two runs). At the end the desk's `next-server` held about 10 GB and the storefront's
+  had restarted. After killing by port PID and deleting `.next`, `storefront.spec.ts` alone:
+  4/4.
+- Live: `RUN_DB_INTEGRATION=1 REDIS_URL=redis://localhost:6379 pnpm exec vitest run
+  test/*.integration.test.ts` from apps/api: 25 files, 106/106.
+- Browser at 390, 1024 and 1280 (a throwaway spec against the owner's restarted stack,
+  deleted; its departures removed, 0 left): no sideways scroll; refusal 14/20 px error-700;
+  the action 16/24 px, 40 px tall with a mouse; the notice 14/20 px info; screenshots of the
+  refusal and the notice looked at (390 and 1024 / 390 and 1280).
+- The owner's dev stack was restarted with the Task 0 settings (`setsid nohup … & `):
+  `/health/ready`, `/en`, `/login` answer 200.
 
 PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3d3d30`. (S4 and its smoke fix, `a7dcedd`,
 `aebba49`, `200c3f1`, were verified earlier the same day; see `f1ed4db` and git.)
@@ -277,6 +297,16 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
 
 ## Traps
 
+- **`pnpm update <name>@<range>` ignores the range for a transitive-only package**
+  (2026-12-18): `pnpm update -r 'vite@~8.3.8'` still took vite to the newest 8.x (8.4.4, three
+  days old, with a new rolldown). Pin by adding a temporary `overrides` entry, `pnpm install`,
+  then remove it and `pnpm install` again: the lockfile keeps the pinned version while it
+  satisfies every range. A package that pins its dependency exactly (bullmq → semver 7.8.5)
+  needs a lasting `<parent>>dep` override.
+- **Next's route announcer speaks after `router.refresh()`** (2026-12-18): it is a
+  `role="alert"` outside `<main>` that takes the page's h1 as text after a refresh, so
+  `page.getByRole('alert').filter({ hasText: /\S/ })` matches it once a spec refreshes. Scope
+  e2e alert and status locators to `page.locator('main')`.
 - **Regenerated documents share file names** (2026-12-15): `generate` writes
   `<bookingCode>/<type>-<n>.pdf` and adds rows each time, so older rows point at the newest
   file. Deleting a file because one row is due can remove a newer row's file: decide per file
@@ -576,10 +606,8 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
 
 ## Next
 
-0. Nothing is open from 2026-12-15 (PII Tier 2 and the booking refusals are built): the owner
-   picks the next item. A small follow-up the owner may want: a "refresh prices" action on the
-   refusal that keeps what the form holds (perhaps `router.refresh()`; not tried), instead of asking for a reload
-   that loses it. Otherwise see readiness §4 and §5. Candidates once the outside answers come: the fiscal age (counsel; the
+0. Nothing is open from 2026-12-18 ("Load the changes" is built): the owner picks the next
+   item; see readiness §4 and §5. Candidates once the outside answers come: the fiscal age (counsel; the
    owner then sets it on the desk, two Super Admins, no code); MINTUR's definitions; telling
    the worker by SMS once a provider exists. D24 waits for the server, and `API_REPLICAS=2`
    waits for D24.
@@ -588,6 +616,12 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:
+   - `<2026-12-18: after a Booking form refusal, "Load the changes" (booking-flow.tsx) runs
+     router.refresh() in a transition, so the form keeps its state, then drops what the refusal
+     withdrew and goes to REFUSAL_STEP[code]. The Booking page reads the package and the terms
+     uncached (getPackage fresh, getFreshTerms): a cached copy would price a total the API
+     refuses again. A new refusal code needs a REFUSAL_STEP entry and booking.review.loaded
+     words in all three catalogs.>`
    - `<2026-12-15: every 409 of POST /me/reservations/package-booking names itself in error
      (bookingRefusalSchema: PriceChanged, DepartureClosed, DepartureFull, TierWithdrawn,
      ExtraWithdrawn, StatementChanged, ConsentChanged) and the storefront shows
@@ -925,3 +959,9 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
   shape), not a `BookingRefused` + `refusal` pair (the dispatch shape), so `PriceChanged`'s
   readers stay unchanged; `currency` added to `PriceChanged` for a package whose currency moved.
   Words ask for a reload; a state-keeping refresh is left as a follow-up.
+- 2026-12-18 — advisories: vite kept on the 8.3 line (8.3.8) rather than 8.4.4, which was three
+  days old; semver lifted with a `bullmq>semver` override rather than bullmq 6.3 → 6.7.
+- 2026-12-18 — "Load the changes" is one action for all seven refusals (each said "reload"),
+  not only `PriceChanged`; the form clears a withdrawn departure or stay instead of choosing a
+  replacement, clears signatures under a changed statement, and the page reads the terms
+  uncached so the first load already prices with the terms the API charges.

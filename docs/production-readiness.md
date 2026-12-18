@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-15
+- **Updated:** 2026-12-18
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -48,7 +48,9 @@ transfer stay until you set the fiscal age counsel names (Settings › Threshold
 documents kept", two Super Admins), and nothing fiscal is deleted while it is not set.
 Also that day, when a booking request is refused because the price moved, the departure closed
 or filled, or a stay, an extra or the legal words changed meanwhile, the traveler reads why in
-their own language (es/en/fr), with the new total when the price moved.
+their own language (es/en/fr), with the new total when the price moved. Since 2026-12-18 a
+"Load the changes" button under that message brings the form up to date without losing what
+the traveler typed, and takes them to the step to fix (your pick).
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
@@ -109,7 +111,9 @@ their own language (es/en/fr), with the new total when the price moved.
         (GHSA-2756-j7rr-9464, Zip Slip in its `Extract`), fixed only in 0.12.4, outside the
         spreadsheet library's range. The library calls only unzipper's `Parse`, and our code
         calls neither (imports read with JSZip, reports only write). You chose to leave it
-        like the others.*
+        like the others.* *2026-12-18: two new ones, vite (critical, only a network-exposed
+        dev server; vite runs here only inside the unit tests) and semver (moderate), were
+        patched inside their majors, your choice; the 7 deferred remain.*
 - [ ] **A2. Deployment build B1–B13** (`docs/deployment-plan.md` §6), all approved, rehearsed
       as a production-like stack on the dev machine before any server exists. *2026-11-08:
       B1–B11 and B13 are built and rehearsed on `*.localhost` (B3's workflow first runs on

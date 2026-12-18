@@ -1062,3 +1062,18 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   everything reading it stay as they were. The English `message` is unchanged; `PriceChanged`
   gained `currency`, because a package whose currency changed is refused with a total in the
   new one. The words tell the traveler to reload; no new dependency, migration or route.
+- 2026-12-18 — two new `pnpm audit --prod` advisories, both patched inside their majors (the
+  owner's choice): vite GHSA-p4f5-76q4-ffq7 (critical, a network-exposed dev server; vite runs
+  here only inside vitest) to 8.3.8, kept on the 8.3 line because 8.4.x was under two weeks
+  old; semver GHSA-rfgr-cjwv-66j6 (moderate, ReDoS in range parsing) to 7.8.6, with a
+  `bullmq>semver: 7.8.6` override because bullmq 6.3.8 pins exactly 7.8.5, rather than taking
+  bullmq four minors forward. The 7 deferred entries remain.
+- 2026-12-18 — the owner's next item: a "refresh prices" action on the Booking form's refusals.
+  Built as one "Load the changes" action for all seven refusals, since each said "reload the
+  page": `router.refresh()` in a transition, so the form's state survives and the page's
+  package (already uncached), terms and texts are read again. The terms are now read uncached
+  on that page (`getFreshTerms`), or a fee change would be refused a second time for up to
+  60 s. After the load the form drops only what the refusal withdrew (the departure, the stay,
+  the signatures under a changed statement; a changed consent text is a new box by itself) and
+  goes to the step that asks for it, with a notice; it never picks a replacement departure or
+  stay for the traveler. No API change, migration or dependency.

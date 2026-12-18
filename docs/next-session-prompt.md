@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-15, after the Booking form's refusals were localized on `vereda`.
+Prepared 2026-12-18, after "Load the changes" on the Booking form's refusals on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,9 +21,9 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-15) localized the Booking form's refusals (2f21fa3…8e6b7a6): each 409
-names itself in `error` and the storefront says it in es/en/fr. Nothing is in progress: ask the
-owner for the next item (the handoff's Next, item 0).
+Last session (2026-12-18) patched two new advisories (a2bda9c) and built "Load the changes" on
+the Booking form's refusals (79d8b5b, f922a61): the form refreshes and keeps its answers.
+Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The owner restarted the machine after the last session, so the dev stack is probably
 not running: check `ss -ltnp` for 3000–3003 and `docker compose ps` (start Docker's services
@@ -36,7 +36,7 @@ session in this checkout is using it (list them; the handoff's stop trap).
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
-tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-15) stay deferred
+tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-18) stay deferred
 (settled); re-run `pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the

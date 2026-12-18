@@ -2487,3 +2487,25 @@ was added.
 - **Checked** at 390, 1024 and 1280 (screenshots and computed styles): the note is 14 px / 20 px
   in the secondary text colour; the reason 12 px / 16 px muted; no page scrolls sideways. At
   390 the reason wraps under the button.
+
+## Amendment, 2026-12-18: loading the changes after a Booking form refusal
+
+The owner's pick: the Booking form's refusals (2026-12-15) asked the traveler to reload the
+page. No board covers the follow-up, so the build placed it with existing components and
+tokens; no token, icon or dependency was added.
+
+- **The action** is a `secondary` Button, "Load the changes" (es "Cargar los cambios", fr
+  "Charger les modifications"), under the destructive Alert and left-aligned with it, 12 px
+  below (`gap-3`). It shows the Button's own `loading` spinner while the page reloads. No
+  refresh icon: the sprite has none, and the label says it.
+- **After the load** the form moves to the step that answers the refusal and puts an `info`
+  Alert (a polite status) under that step's heading and lede, 12 px down (`mt-3`): what was
+  brought up to date and that the other answers are kept. Focus goes to the heading, as on
+  every step change.
+- **A dropped departure** shows a disabled placeholder option, "Choose a date", in the
+  departure select, so the select never shows a date that is not chosen; Continue is
+  `unavailableReason` ("Choose a departure first.") until one is. A dropped stay leaves no
+  tier card selected and Step 2's Continue is unavailable with "Choose a stay first."
+- **Checked** at 390, 1024 and 1280 (screenshots and computed styles; see the handoff): the
+  refusal, its action and the notice stay inside the form with no sideways scroll.
+
