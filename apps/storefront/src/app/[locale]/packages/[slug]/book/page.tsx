@@ -7,7 +7,7 @@ import type { Metadata } from 'next';
 import { getLocale, getTranslations } from 'next-intl/server';
 import { notFound, redirect } from 'next/navigation';
 
-import { getTerms } from '@/lib/features';
+import { getFreshTerms } from '@/lib/features';
 import { AdvisoryNotice } from '@/components/advisory-notice';
 import { Breadcrumb } from '@/components/breadcrumb';
 import { BookingFlow, type BookingLegal } from '@/components/booking/booking-flow';
@@ -66,7 +66,8 @@ export default async function BookPackagePage({
     redirect(`${prefix}/packages/${pkg.slug}/book`);
   }
 
-  const terms = await getTerms();
+  // Fresh, like the package: the form's total must be the one the API charges.
+  const terms = await getFreshTerms();
   const advisories = advisoriesForProvinces(
     await getActiveAdvisories(locale),
     packageProvinces(pkg),

@@ -299,7 +299,8 @@
       "none": "Ahora mismo no hay salidas abiertas. Pregúntanos por otras fechas.",
       "capacity": "Esta salida admite hasta {count, plural, one {# viajero} other {# viajeros}}.",
       "continue": "Continuar al alojamiento",
-      "pick": "Elige primero una salida."
+      "pick": "Elige primero una salida.",
+      "placeholder": "Elige una fecha"
     },
     "party": {
       "legend": "Viajeros",
@@ -336,7 +337,8 @@
       "none": "Este viaje tiene un único nivel de alojamiento, incluido en el precio.",
       "requests": "Peticiones para la habitación",
       "requestsHint": "Solo las verán tus anfitriones. Confirmamos lo que sea posible antes de que pagues.",
-      "continue": "Continuar a los extras"
+      "continue": "Continuar a los extras",
+      "pick": "Elige primero un alojamiento."
     },
     "extras": {
       "title": "Seguro y extras",
@@ -419,13 +421,23 @@
       "submitting": "Enviando…",
       "failed": "No se pudo enviar la solicitud. Inténtalo de nuevo o pregúntanos.",
       "refused": {
-        "PriceChanged": "El precio cambió mientras reservabas: ahora es {total}. Recarga la página para ver el precio nuevo y vuelve a enviar.",
-        "DepartureClosed": "Esta salida ya no admite reservas. Recarga la página y elige otra fecha.",
-        "DepartureFull": "Esta salida ya no tiene plazas suficientes para tu grupo. Recarga la página y elige otra fecha.",
-        "TierWithdrawn": "El alojamiento que elegiste ya no se ofrece. Recarga la página y elige otro.",
-        "ExtraWithdrawn": "Uno de tus extras ya no se ofrece. Recarga la página y vuelve a elegir los extras.",
-        "StatementChanged": "La declaración de certificación cambió mientras reservabas. Recarga la página, léela de nuevo y firma.",
-        "ConsentChanged": "Los términos que aceptaste cambiaron mientras reservabas. Recarga la página, léelos de nuevo y marca las casillas."
+        "PriceChanged": "El precio cambió mientras reservabas: ahora es {total}. Carga los cambios para ver el precio nuevo y vuelve a enviar.",
+        "DepartureClosed": "Esta salida ya no admite reservas. Carga los cambios y elige otra fecha.",
+        "DepartureFull": "Esta salida ya no tiene plazas suficientes para tu grupo. Carga los cambios y elige otra fecha.",
+        "TierWithdrawn": "El alojamiento que elegiste ya no se ofrece. Carga los cambios y elige otro.",
+        "ExtraWithdrawn": "Uno de tus extras ya no se ofrece. Carga los cambios y vuelve a elegir los extras.",
+        "StatementChanged": "La declaración de certificación cambió mientras reservabas. Carga los cambios, léela de nuevo y firma.",
+        "ConsentChanged": "Los términos que aceptaste cambiaron mientras reservabas. Carga los cambios, léelos de nuevo y marca las casillas."
+      },
+      "loadChanges": "Cargar los cambios",
+      "loaded": {
+        "PriceChanged": "Los precios están al día y tus respuestas se conservan. Revisa el total y vuelve a enviar.",
+        "DepartureClosed": "Las fechas están al día y tus demás respuestas se conservan. Elige otra salida.",
+        "DepartureFull": "Las fechas están al día y tus demás respuestas se conservan. Elige otra salida.",
+        "TierWithdrawn": "Los alojamientos están al día y tus demás respuestas se conservan. Elige otro alojamiento.",
+        "ExtraWithdrawn": "Los extras están al día y tus demás respuestas se conservan. Vuelve a elegir los extras.",
+        "StatementChanged": "La declaración está al día y tus demás respuestas se conservan. Léela de nuevo y firma.",
+        "ConsentChanged": "Los términos están al día y tus demás respuestas se conservan. Léelos de nuevo y marca las casillas."
       }
     },
     "sent": {

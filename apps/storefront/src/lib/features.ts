@@ -8,7 +8,7 @@ import {
 } from '@ota/config';
 import { cache } from 'react';
 
-import { sharedRead } from './api';
+import { apiFetch, sharedRead } from './api';
 import { getTenantConfig } from './tenant';
 
 /**
@@ -60,3 +60,17 @@ export const getTerms = cache(async (): Promise<PublicBusinessTerms> => {
     ? parsed.data
     : publicBusinessTerms(businessTermsOf(getTenantConfig()));
 });
+
+/**
+ * The business terms in force read past the 60 s cache, for the Booking form:
+ * the API prices a booking with the terms in force, so a form priced from a
+ * cached copy would be refused again after "Load the changes" (`PriceChanged`).
+ * A failed read throws, like `getTerms`.
+ */
+export async function getFreshTerms(): Promise<PublicBusinessTerms> {
+  const tenant = await apiFetch<Record<string, unknown>>('/tenant/config');
+  const parsed = publicBusinessTermsSchema.safeParse(tenant.terms);
+  return parsed.success
+    ? parsed.data
+    : publicBusinessTerms(businessTermsOf(getTenantConfig()));
+}

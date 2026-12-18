@@ -299,7 +299,8 @@
       "none": "Aucun départ n'est ouvert à la réservation pour le moment. Demandez-nous d'autres dates.",
       "capacity": "Ce départ accueille jusqu'à {count, plural, one {# voyageur} other {# voyageurs}}.",
       "continue": "Continuer vers l'hébergement",
-      "pick": "Choisissez d'abord un départ."
+      "pick": "Choisissez d'abord un départ.",
+      "placeholder": "Choisissez une date"
     },
     "party": {
       "legend": "Voyageurs",
@@ -336,7 +337,8 @@
       "none": "Ce voyage propose un seul niveau d'hébergement, compris dans le prix.",
       "requests": "Demandes pour la chambre",
       "requestsHint": "Partagées avec vos hôtes uniquement. Nous confirmons ce qui est possible avant le paiement.",
-      "continue": "Continuer vers les extras"
+      "continue": "Continuer vers les extras",
+      "pick": "Choisissez d'abord un hébergement."
     },
     "extras": {
       "title": "Assurance et extras",
@@ -419,13 +421,23 @@
       "submitting": "Envoi…",
       "failed": "La demande n'a pas pu être envoyée. Réessayez ou contactez-nous.",
       "refused": {
-        "PriceChanged": "Le prix a changé pendant votre réservation : il est maintenant de {total}. Rechargez la page pour voir le nouveau prix, puis envoyez à nouveau.",
-        "DepartureClosed": "Ce départ n'est plus ouvert à la réservation. Rechargez la page et choisissez une autre date.",
-        "DepartureFull": "Ce départ n'a plus assez de places pour votre groupe. Rechargez la page et choisissez une autre date.",
-        "TierWithdrawn": "L'hébergement choisi n'est plus proposé. Rechargez la page et choisissez-en un autre.",
-        "ExtraWithdrawn": "L'un de vos extras n'est plus proposé. Rechargez la page et choisissez à nouveau vos extras.",
-        "StatementChanged": "La déclaration de certification a changé pendant votre réservation. Rechargez la page, relisez-la et signez.",
-        "ConsentChanged": "Les conditions acceptées ont changé pendant votre réservation. Rechargez la page, relisez-les et cochez les cases."
+        "PriceChanged": "Le prix a changé pendant votre réservation : il est maintenant de {total}. Chargez les modifications pour voir le nouveau prix, puis envoyez à nouveau.",
+        "DepartureClosed": "Ce départ n'est plus ouvert à la réservation. Chargez les modifications et choisissez une autre date.",
+        "DepartureFull": "Ce départ n'a plus assez de places pour votre groupe. Chargez les modifications et choisissez une autre date.",
+        "TierWithdrawn": "L'hébergement choisi n'est plus proposé. Chargez les modifications et choisissez-en un autre.",
+        "ExtraWithdrawn": "L'un de vos extras n'est plus proposé. Chargez les modifications et choisissez à nouveau vos extras.",
+        "StatementChanged": "La déclaration de certification a changé pendant votre réservation. Chargez les modifications, relisez-la et signez.",
+        "ConsentChanged": "Les conditions acceptées ont changé pendant votre réservation. Chargez les modifications, relisez-les et cochez les cases."
+      },
+      "loadChanges": "Charger les modifications",
+      "loaded": {
+        "PriceChanged": "Les prix sont à jour et vos réponses sont conservées. Vérifiez le total, puis envoyez à nouveau.",
+        "DepartureClosed": "Les dates sont à jour et vos autres réponses sont conservées. Choisissez un autre départ.",
+        "DepartureFull": "Les dates sont à jour et vos autres réponses sont conservées. Choisissez un autre départ.",
+        "TierWithdrawn": "Les hébergements sont à jour et vos autres réponses sont conservées. Choisissez un autre hébergement.",
+        "ExtraWithdrawn": "Les extras sont à jour et vos autres réponses sont conservées. Choisissez à nouveau vos extras.",
+        "StatementChanged": "La déclaration est à jour et vos autres réponses sont conservées. Relisez-la et signez.",
+        "ConsentChanged": "Les conditions sont à jour et vos autres réponses sont conservées. Relisez-les et cochez les cases."
       }
     },
     "sent": {

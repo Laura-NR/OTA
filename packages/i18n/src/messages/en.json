@@ -299,7 +299,8 @@
       "none": "No departure is open for booking right now. Ask us about other dates.",
       "capacity": "This departure takes up to {count, plural, one {# traveler} other {# travelers}}.",
       "continue": "Continue to stay",
-      "pick": "Choose a departure first."
+      "pick": "Choose a departure first.",
+      "placeholder": "Choose a date"
     },
     "party": {
       "legend": "Travelers",
@@ -336,7 +337,8 @@
       "none": "This trip has one standard of stay, included in the price.",
       "requests": "Room requests",
       "requestsHint": "Shared with your hosts only. We confirm what's possible before you pay.",
-      "continue": "Continue to extras"
+      "continue": "Continue to extras",
+      "pick": "Choose a stay first."
     },
     "extras": {
       "title": "Insurance and extras",
@@ -419,13 +421,23 @@
       "submitting": "Sending…",
       "failed": "The request could not be sent. Try again, or ask us.",
       "refused": {
-        "PriceChanged": "The price changed while you were booking: it is now {total}. Reload the page to see the new price, then send again.",
-        "DepartureClosed": "This departure is no longer open for booking. Reload the page and choose another date.",
-        "DepartureFull": "This departure no longer has enough places for your group. Reload the page and choose another date.",
-        "TierWithdrawn": "The stay you chose is no longer offered. Reload the page and choose another one.",
-        "ExtraWithdrawn": "One of your extras is no longer offered. Reload the page and choose your extras again.",
-        "StatementChanged": "The certification statement changed while you were booking. Reload the page, read it again and sign.",
-        "ConsentChanged": "The terms you accepted changed while you were booking. Reload the page, read them again and tick the boxes."
+        "PriceChanged": "The price changed while you were booking: it is now {total}. Load the changes to see the new price, then send again.",
+        "DepartureClosed": "This departure is no longer open for booking. Load the changes and choose another date.",
+        "DepartureFull": "This departure no longer has enough places for your group. Load the changes and choose another date.",
+        "TierWithdrawn": "The stay you chose is no longer offered. Load the changes and choose another one.",
+        "ExtraWithdrawn": "One of your extras is no longer offered. Load the changes and choose your extras again.",
+        "StatementChanged": "The certification statement changed while you were booking. Load the changes, read it again and sign.",
+        "ConsentChanged": "The terms you accepted changed while you were booking. Load the changes, read them again and tick the boxes."
+      },
+      "loadChanges": "Load the changes",
+      "loaded": {
+        "PriceChanged": "The prices are up to date and your answers are kept. Check the total, then send again.",
+        "DepartureClosed": "The dates are up to date and your other answers are kept. Choose another departure.",
+        "DepartureFull": "The dates are up to date and your other answers are kept. Choose another departure.",
+        "TierWithdrawn": "The stays are up to date and your other answers are kept. Choose another stay.",
+        "ExtraWithdrawn": "The extras are up to date and your other answers are kept. Choose your extras again.",
+        "StatementChanged": "The statement is up to date and your other answers are kept. Read it again and sign.",
+        "ConsentChanged": "The terms are up to date and your other answers are kept. Read them again and tick the boxes."
       }
     },
     "sent": {

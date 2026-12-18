@@ -16,7 +16,12 @@ import {
   type Rooming,
   type TravelerKind,
 } from '@ota/domain';
-import { bookingRefusedSchema, type LegalText, type PackageDto } from '@ota/schemas';
+import {
+  bookingRefusedSchema,
+  type BookingRefusal,
+  type LegalText,
+  type PackageDto,
+} from '@ota/schemas';
 import {
   Alert,
   Badge,
@@ -35,12 +40,12 @@ import {
   cn,
 } from '@ota/ui';
 import { useLocale, useTranslations } from 'next-intl';
-import { useEffect, useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react';
 
 import { useDisplayMoney } from '@/components/currency/currency-provider';
 import { ApproxPrice } from '@/components/currency/price';
 import { useTelemetry } from '@/components/telemetry/telemetry-provider';
-import { Link } from '@/i18n/navigation';
+import { Link, useRouter } from '@/i18n/navigation';
 import type { CountryOption } from '@/lib/countries';
 import { formatMoney, plainSpaces } from '@/lib/format';
 
@@ -80,6 +85,17 @@ export interface BookingFlowProps {
 type Step = 1 | 2 | 3 | 4 | 5;
 
 const STEP_IDS = ['dates', 'stay', 'extras', 'travelers', 'review'] as const;
+
+/** The step on which a traveler answers a refusal, once the changes are loaded. */
+const REFUSAL_STEP: Record<BookingRefusal, Step> = {
+  PriceChanged: 5,
+  DepartureClosed: 1,
+  DepartureFull: 1,
+  TierWithdrawn: 2,
+  ExtraWithdrawn: 3,
+  StatementChanged: 4,
+  ConsentChanged: 5,
+};
 
 const KINDS: readonly TravelerKind[] = ['ADULT', 'CHILD', 'INFANT'];
 
@@ -219,6 +235,12 @@ export function BookingFlow({
   const [showErrors, setShowErrors] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // The refusal behind `error`, and the one whose changes were just loaded.
+  const [refusal, setRefusal] = useState<BookingRefusal | null>(null);
+  const [notice, setNotice] = useState<BookingRefusal | null>(null);
+  const router = useRouter();
+  const [loading, startLoading] = useTransition();
+  const loaded = useRef<BookingRefusal | null>(null);
   const [sent, setSent] = useState<{ id: string; bookingCode: string } | null>(null);
 
   const money = (value: number | string) =>
@@ -321,10 +343,54 @@ export function BookingFlow({
     setStep(next);
     setShowErrors(false);
     setError(null);
+    setRefusal(null);
+    setNotice(null);
     window.scrollTo({ top: 0 });
     // Move focus to the step's heading so a screen reader hears where it is.
     requestAnimationFrame(() => heading.current?.focus());
   }
+
+  /**
+   * Loads the package, terms and texts again (the page reads them uncached)
+   * while the form keeps every answer, instead of a reload that loses them.
+   */
+  function loadChanges() {
+    if (!refusal) {
+      return;
+    }
+    loaded.current = refusal;
+    startLoading(() => router.refresh());
+  }
+
+  // Once the reloaded page is in, drop the choice the refusal withdrew and go
+  // to the step that asks for it again. A changed consent text is a new group
+  // key, so its box is unticked already; a withdrawn extra leaves
+  // `offeredExtras` by itself.
+  useEffect(() => {
+    const code = loaded.current;
+    if (loading || !code) {
+      return;
+    }
+    loaded.current = null;
+    if (code === 'DepartureClosed' || code === 'DepartureFull') {
+      setDepartureId('');
+    } else if (code === 'TierWithdrawn') {
+      setTierId(null);
+    } else if (code === 'StatementChanged') {
+      // A signature certifies the words it was given under.
+      setCertifications((current) =>
+        Object.fromEntries(
+          Object.entries(current).map(([key, draft]) => [
+            key,
+            { ...draft, signature: '' },
+          ]),
+        ),
+      );
+    }
+    go(REFUSAL_STEP[code]);
+    setNotice(code);
+    // Only the end of a load runs this; `go` is a new closure on every render.
+  }, [loading]);
 
   function setCount(kind: TravelerKind, value: number) {
     setDrafts((current) => ({
@@ -405,6 +471,8 @@ export function BookingFlow({
     }
     setBusy(true);
     setError(null);
+    setRefusal(null);
+    setNotice(null);
     try {
       const response = await fetch('/api/ota/me/reservations/package-booking', {
         method: 'POST',
@@ -465,9 +533,10 @@ export function BookingFlow({
         // A refusal the API names is said in the traveler's language.
         const refused = bookingRefusedSchema.safeParse(body);
         if (refused.success) {
-          const { error: refusal, total, currency } = refused.data;
+          const { error: code, total, currency } = refused.data;
+          setRefusal(code);
           throw new Error(
-            t(`review.refused.${refusal}`, {
+            t(`review.refused.${code}`, {
               total: total
                 ? plainSpaces(formatMoney(total, currency ?? pkg.currency, locale))
                 : '',
@@ -595,6 +664,11 @@ export function BookingFlow({
         {title}
       </h1>
       {lede ? <p className="text-body text-secondary">{lede}</p> : null}
+      {notice ? (
+        <Alert variant="info" className="mt-3">
+          {t(`review.loaded.${notice}`)}
+        </Alert>
+      ) : null}
     </div>
   );
 
@@ -636,6 +710,12 @@ export function BookingFlow({
                   }
                 }}
               >
+                {/* A departure dropped by "Load the changes" leaves none chosen. */}
+                {departure ? null : (
+                  <option value="" disabled>
+                    {t('departure.placeholder')}
+                  </option>
+                )}
                 {departures.map((option) => (
                   <option key={option.id} value={option.id}>
                     {t('departure.option', {
@@ -812,7 +892,12 @@ export function BookingFlow({
         </Field>
         <div className={footer}>
           {back(1)}
-          <Button type="button" size="lg" onClick={() => go(3)}>
+          <Button
+            type="button"
+            size="lg"
+            unavailableReason={pkg.tiers.length > 0 && !tier ? t('stay.pick') : undefined}
+            onClick={() => go(3)}
+          >
             {t('stay.continue')}
           </Button>
         </div>
@@ -1359,7 +1444,23 @@ export function BookingFlow({
             {t('review.privacy')}
           </Link>
         </fieldset>
-        {error ? <Alert variant="destructive">{error}</Alert> : null}
+        {error ? (
+          <div className="flex flex-col items-start gap-3">
+            <Alert variant="destructive" className="w-full">
+              {error}
+            </Alert>
+            {refusal ? (
+              <Button
+                type="button"
+                variant="secondary"
+                loading={loading}
+                onClick={loadChanges}
+              >
+                {t('review.loadChanges')}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
         <div className={footer}>
           {back(4)}
           <div className="flex w-full flex-col items-stretch gap-1 sm:w-auto sm:items-end">
