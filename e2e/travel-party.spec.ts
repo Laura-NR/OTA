@@ -1,9 +1,12 @@
 import { PrismaClient } from '@ota/db';
 import { expect, test } from '@playwright/test';
 
+import { daysFromToday } from './fixtures';
 import { signIn } from './helpers';
 
 const BOOKING_CODE = 'E2EPTY01';
+// Its own date, apart from the other specs' departures (150, 170, 172, 180).
+const START_DATE = daysFromToday(185);
 
 process.env.DATABASE_URL ??= 'postgresql://ota:ota@localhost:5432/ota_dev';
 const prisma = new PrismaClient();
@@ -23,10 +26,12 @@ async function cleanup(): Promise<void> {
 /**
  * The A-Booking travel party (M2): enter the travelers and the rooming list on
  * a package booking, see it priced from the package, the tier and the tenant's
- * child band and fees, then add one of the package's extras.
+ * child band and fees, then add one of the package's extras. The booking is on
+ * the spec's own departure, so it does not depend on the seed's dates.
  */
 test.describe('booking travel party', () => {
   let reservationId = '';
+  let departureId = '';
 
   test.beforeAll(async () => {
     await cleanup();
@@ -39,13 +44,19 @@ test.describe('booking travel party', () => {
     if (!traveler || !pkg) {
       throw new Error('E2E fixtures missing — run the seed first.');
     }
+    const departure = await prisma.packageDeparture.upsert({
+      where: { packageId_startDate: { packageId: pkg.id, startDate: START_DATE } },
+      update: { status: 'OPEN', capacity: 8, price: '240' },
+      create: { packageId: pkg.id, startDate: START_DATE, capacity: 8, price: '240' },
+    });
+    departureId = departure.id;
     const reservation = await prisma.reservation.create({
       data: {
         userId: traveler.id,
         packageId: pkg.id,
         bookingCode: BOOKING_CODE,
-        startDate: new Date('2027-02-13T00:00:00Z'),
-        endDate: new Date('2027-02-19T00:00:00Z'),
+        startDate: START_DATE,
+        endDate: daysFromToday(191),
         status: 'ITINERARY_SUBMITTED',
         totalCurrency: 'EUR',
         totalAmount: '240.00',
@@ -56,6 +67,9 @@ test.describe('booking travel party', () => {
 
   test.afterAll(async () => {
     await cleanup();
+    if (departureId) {
+      await prisma.packageDeparture.deleteMany({ where: { id: departureId } });
+    }
     await prisma.$disconnect();
   });
 
@@ -75,7 +89,7 @@ test.describe('booking travel party', () => {
     }).toPass();
 
     await party.getByLabel('Tier').selectOption({ label: 'Comfort' });
-    await party.getByLabel('Departure').selectOption({ index: 1 });
+    await party.getByLabel('Departure').selectOption(departureId);
     await party.getByRole('button', { name: 'Add room' }).click();
     await party.getByLabel('Room 1').fill('Double');
 
@@ -84,7 +98,10 @@ test.describe('booking travel party', () => {
     const second = party.getByRole('group', { name: 'Traveler 2' });
     await second.getByLabel('Full name, as on the passport').fill('Luis Torres');
     await second.getByLabel('Type').selectOption('CHILD');
-    await second.getByLabel('Date of birth').fill('2018-06-01');
+    // Eight on the day the trip starts, whenever the spec runs.
+    const born = new Date(START_DATE);
+    born.setUTCFullYear(born.getUTCFullYear() - 8);
+    await second.getByLabel('Date of birth').fill(born.toISOString().slice(0, 10));
     for (const group of [party.getByRole('group', { name: 'Traveler 1' }), second]) {
       await group.getByLabel('Room', { exact: true }).selectOption({ label: 'Double' });
     }

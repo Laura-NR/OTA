@@ -1,6 +1,7 @@
 import { PrismaClient } from '@ota/db';
 import { expect, test, type Page } from '@playwright/test';
 
+import { daysFromToday } from './fixtures';
 import { signIn } from './helpers';
 import { watchTelemetry } from './telemetry';
 
@@ -30,6 +31,13 @@ async function deleteBooking(bookingCode: string): Promise<void> {
   await prisma.reservation.delete({ where: { id: reservation.id } });
 }
 
+/** The same calendar day `years` earlier, as YYYY-MM-DD. */
+function yearsBefore(date: Date, years: number): string {
+  const earlier = new Date(date);
+  earlier.setUTCFullYear(earlier.getUTCFullYear() - years);
+  return earlier.toISOString().slice(0, 10);
+}
+
 function section(page: Page, name: string) {
   return page.getByRole('region', { name, exact: true });
 }
@@ -39,9 +47,13 @@ function section(page: Page, name: string) {
  * opens a curated package, books two adults and a child on a departure with a
  * tier and an extra, certifies the US lead traveler's travel category, accepts
  * the booking consents and sends the request. The API's frozen price, party,
- * certification and consents are checked in the database.
+ * certification and consents are checked in the database. The spec books its
+ * own departure, so it does not depend on the seed's dates.
  */
 test.describe('storefront curated packages', () => {
+  // Its own date, apart from display-currencies' (150) and the refusals' (170, 172).
+  const startDate = daysFromToday(180);
+  let departureId = '';
   let bookingCode = '';
   let original: {
     nationality: string | null;
@@ -54,6 +66,15 @@ test.describe('storefront curated packages', () => {
       where: { email: TRAVELER_EMAIL },
       select: { nationality: true, phone: true, displayCurrency: true },
     });
+    const pkg = await prisma.package.findUniqueOrThrow({
+      where: { slug: 'trinidad-heritage-trail' },
+    });
+    const departure = await prisma.packageDeparture.upsert({
+      where: { packageId_startDate: { packageId: pkg.id, startDate } },
+      update: { status: 'OPEN', capacity: 8, price: '240' },
+      create: { packageId: pkg.id, startDate, capacity: 8, price: '240' },
+    });
+    departureId = departure.id;
   });
 
   test.afterEach(async () => {
@@ -69,6 +90,9 @@ test.describe('storefront curated packages', () => {
   });
 
   test.afterAll(async () => {
+    if (departureId) {
+      await prisma.packageDeparture.deleteMany({ where: { id: departureId } });
+    }
     await prisma.$disconnect();
   });
 
@@ -89,7 +113,7 @@ test.describe('storefront curated packages', () => {
     await page.getByRole('link', { name: 'Check availability & request' }).click();
     await expect(page).toHaveURL(/\/en\/packages\/trinidad-heritage-trail\/book$/);
 
-    // Step 1: the first open departure, two adults (the default) and a child.
+    // Step 1: the spec's departure, two adults (the default) and a child.
     await expect(
       page.getByRole('heading', { level: 1, name: "When, and who's coming?" }),
     ).toBeVisible();
@@ -101,6 +125,8 @@ test.describe('storefront curated packages', () => {
         page.getByRole('complementary', { name: 'Booking summary' }),
       ).toContainText('2 adults, 1 child', { timeout: 2_000 });
     }).toPass();
+    await page.getByLabel('Departure').selectOption(departureId);
+    await expect(page.getByLabel('Departure')).toHaveValue(departureId);
     await page.getByRole('button', { name: 'Continue to stay' }).click();
 
     // Step 2: the Comfort tier.
@@ -140,7 +166,8 @@ test.describe('storefront curated packages', () => {
     const child = section(page, 'Traveler 3 · child');
     await child.getByLabel('First and middle names').fill('Emma');
     await child.getByLabel('Last name').fill('Chen');
-    await child.getByLabel('Date of birth').fill('2018-06-01');
+    // Eight on the day the trip starts, whenever the spec runs.
+    await child.getByLabel('Date of birth').fill(yearsBefore(startDate, 8));
     await child.getByLabel('Nationality (passport)').selectOption('CA');
 
     // A signature that is not the traveler's name holds the step.
@@ -217,7 +244,6 @@ test.describe('storefront curated packages', () => {
       where: { bookingCode },
       include: {
         tier: true,
-        departure: true,
         travelers: { orderBy: { position: 'asc' } },
         extras: true,
         priceLines: true,
@@ -227,7 +253,7 @@ test.describe('storefront curated packages', () => {
     });
     expect(booking).toMatchObject({ status: 'ITINERARY_SUBMITTED', partySize: 3 });
     expect(booking.tier?.code).toBe('comfort');
-    expect(booking.departure?.startDate.toISOString()).toBe('2027-02-13T00:00:00.000Z');
+    expect(booking.departureId).toBe(departureId);
     // The frozen lines add up to the total the form showed and the API accepted.
     const sum = booking.priceLines.reduce(
       (total, line) => total + Number(line.amount),

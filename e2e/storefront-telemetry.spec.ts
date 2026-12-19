@@ -2,6 +2,7 @@ import { PrismaClient } from '@ota/db';
 import { expect, test } from '@playwright/test';
 
 import { ANALYTICS_WORDS_VERSION, consentCookieValue } from './consent';
+import { daysFromToday } from './fixtures';
 import { signIn } from './helpers';
 import { watchTelemetry } from './telemetry';
 
@@ -225,6 +226,33 @@ test.describe('cookie choice and T-Events', () => {
 });
 
 test.describe('T-Events follow-ups, with analytics allowed', () => {
+  // The Booking form test's own departures, apart from the other specs' (150–185).
+  // The form opens on the earliest open departure, so picking the later of the
+  // two is always a change, whatever the seed's dates.
+  const startDates = [daysFromToday(190), daysFromToday(192)];
+  let departureIds: string[] = [];
+
+  test.beforeAll(async () => {
+    const pkg = await prisma.package.findUniqueOrThrow({
+      where: { slug: 'trinidad-heritage-trail' },
+    });
+    departureIds = [];
+    for (const startDate of startDates) {
+      const departure = await prisma.packageDeparture.upsert({
+        where: { packageId_startDate: { packageId: pkg.id, startDate } },
+        update: { status: 'OPEN', capacity: 8 },
+        create: { packageId: pkg.id, startDate, capacity: 8 },
+      });
+      departureIds.push(departure.id);
+    }
+  });
+
+  test.afterAll(async () => {
+    if (departureIds.length > 0) {
+      await prisma.packageDeparture.deleteMany({ where: { id: { in: departureIds } } });
+    }
+  });
+
   test.beforeEach(async ({ context }) => {
     await context.addCookies([
       {
@@ -284,16 +312,15 @@ test.describe('T-Events follow-ups, with analytics allowed', () => {
       page.getByRole('heading', { level: 1, name: "When, and who's coming?" }),
     ).toBeVisible();
 
-    // Step 1: the second open departure (retried until the form hydrates).
+    // Step 1: the later of the spec's departures (retried until the form hydrates).
     const departure = page.getByLabel('Departure');
-    const second = await departure.locator('option').nth(1).getAttribute('value');
     await expect(async () => {
-      await departure.selectOption(second!);
+      await departure.selectOption(departureIds[1]!);
       expect(sent.named('departure_selected').length).toBeGreaterThan(0);
     }).toPass();
     expect(sent.named('departure_selected')[0]!.params).toMatchObject({
       package_id: 'trinidad-heritage-trail',
-      departure_date: expect.stringMatching(/^\d{4}-\d{2}-\d{2}$/) as unknown,
+      departure_date: startDates[1]!.toISOString().slice(0, 10),
     });
     await page.getByRole('button', { name: 'Continue to stay' }).click();
 
