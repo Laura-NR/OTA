@@ -1,4 +1,4 @@
-# Handoff — vereda — updated 2026-12-18 (load the changes after a booking refusal)
+# Handoff — vereda — updated 2026-12-19 (status review; no code change)
 
 ## Goal
 
@@ -116,8 +116,11 @@ and the late yes by phone (2026-12-14).
   `backoffice.reservation.services.phone*`.
 - **Dev Redis cleaned (2026-12-13, the owner's yes):** the 97 `dispatch-test-*` queues and the
   `probe-skip-*` key (389 keys) were deleted; `dbsize` went 449 → 60.
-- **Committed, not pushed** (`git log --oneline origin/vereda..vereda`, 57 commits with
-  the docs commit of 2026-12-18): everything from `ccf18b5` on. `origin/vereda` is `9f63cb1`.
+- **Pushed, not merged:** the owner pushed `vereda` on 2026-12-19 (`origin/vereda` is
+  `1f38b25`); its 180 commits since the 2026-11-20 merge are not in `main`.
+- **Status review (2026-12-19):** `docs/status-report-2026-12-19.md`, read-only, no code
+  change. It recommends a feature freeze in favour of launch readiness and, in its §4, agent
+  tasks the owner may pick.
 - **Test hardening (2026-12-13):** `75dbcc1` `e2e/payments.spec.ts` awaits Mark paid's
   confirm answer and reads E2E0001 (CONFIRMED, one PAID receipt) instead of the page's
   "CONFIRMED" text, which the desk shows as a transition button from PENDING_PAYMENT.
@@ -606,13 +609,17 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
 
 ## Next
 
-0. Nothing is open from 2026-12-18 ("Load the changes" is built): the owner picks the next
-   item; see readiness §4 and §5. Candidates once the outside answers come: the fiscal age (counsel; the
+0. Nothing is open since 2026-12-18 ("Load the changes" is built): the owner picks the next
+   item; see readiness §4 and §5, and the status report's §4 (2026-12-19): condense this
+   handoff and readiness §1, re-date the e2e specs that name the seed's 2027-02-13 departure,
+   the approved traveler email code (Q5, never built), Core Web Vitals on a production build.
+   Candidates once the outside answers come: the fiscal age (counsel; the
    owner then sets it on the desk, two Super Admins, no code); MINTUR's definitions; telling
    the worker by SMS once a provider exists. D24 waits for the server, and `API_REPLICAS=2`
    waits for D24.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
-2. Push `vereda` when the owner can (no GitHub credentials here); check
+2. The owner reviews and merges `vereda` into `main` (pull request, merge commit). Later
+   commits: push when the owner can (no GitHub credentials here); check
    `git log --oneline origin/vereda..vereda`.
 3. Proposed AGENTS.md §C lines for the owner (not added; agents never edit AGENTS.md): the
    ones from earlier sessions below stay proposed, plus:

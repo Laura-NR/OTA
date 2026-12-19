@@ -61,9 +61,8 @@ the traveler typed, and takes them to the step to fix (your pick).
   and memory-tested locally (§4, "Measured"), with two fixes you approved.
 - **Not built:** the traveler and admin mobile apps, real legal texts and real data.
 - **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
-  new commits since, pushed up to the rate-limit store's docs (2026-12-02); the later ones are
-  committed but not pushed, because the agent's shell has no GitHub credentials. None are
-  merged into `main`.
+  180 commits since, all pushed (the owner, 2026-12-19); none are merged into `main` yet.
+  A status review of 2026-12-19 is in `docs/status-report-2026-12-19.md`.
 
 ## 2. What the owner decided on 2026-11-08
 

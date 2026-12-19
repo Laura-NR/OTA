@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-18, after "Load the changes" on the Booking form's refusals on `vereda`.
+Prepared 2026-12-19, after a status review on `vereda` (`docs/status-report-2026-12-19.md`).
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -21,9 +21,10 @@ Article 8) as soon as the session leaves state worth inheriting. Before e2e, the
 raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are in
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
-Last session (2026-12-18) patched two new advisories (a2bda9c) and built "Load the changes" on
-the Booking form's refusals (79d8b5b, f922a61): the form refreshes and keeps its answers.
-Nothing is in progress: ask the owner for the next item (the handoff's Next, item 0).
+Last code session (2026-12-18) built "Load the changes" on the Booking form's refusals (79d8b5b,
+f922a61). On 2026-12-19 a read-only review wrote docs/status-report-2026-12-19.md: it
+recommends a feature freeze in favour of launch readiness. Nothing is in progress: ask the owner
+for the next item (the handoff's Next, item 0, which lists the report's candidates).
 
 TASK 0 — The last session left the owner's dev stack running (started detached with
 RATE_LIMIT_MAX=100000 RATE_LIMIT_AUTH_MAX=100000
