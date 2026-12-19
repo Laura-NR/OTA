@@ -1,8 +1,9 @@
-# Handoff — vereda — updated 2026-12-19 (status review; no code change)
+# Handoff — vereda — updated 2026-12-19 (e2e specs book their own departures)
 
 ## Goal
 
-The owner's latest pick (2026-12-18): a "refresh prices" action on the Booking form's
+The owner's latest pick (2026-12-19, from the status report's candidates): stop the e2e specs
+depending on the seed's 2027-02-13 departure. Before it (2026-12-18): a "refresh prices" action on the Booking form's
 refusals that keeps what the form holds. Built the same day as "Load the changes", after
 patching two new audit advisories (the owner's choice). Before it (2026-12-15, evening): say
 the Booking form's 409s in the traveler's language (known limitation "Price under the locks"). Before it, PII Tier 2:
@@ -13,6 +14,15 @@ and the late yes by phone (2026-12-14).
 
 ## State
 
+- **Specs on their own departures (2026-12-19):** `4beb5d4`. `storefront-packages`,
+  `storefront-telemetry` and `travel-party` no longer use the seed's departures: each upserts
+  its own on trinidad-heritage-trail at `daysFromToday` (180; 190 and 192; 185), selects it
+  by id, deletes it in `afterAll`, and dates the child's birth from the trip (eight on the
+  start day), so the desk's "Child · 8" and the €726/€796 totals hold on any date. The
+  telemetry spec picks the later of its two, so the pick is always a change from the form's
+  default (the earliest open departure). Taken offsets: 150 (display-currencies,
+  payment-schedule), 170/172 (refusals), 180, 185, 190/192. The status review's docs were
+  committed as `e542ba6`.
 - **Load the changes (2026-12-18):** `79d8b5b` storefront + words, `f922a61` e2e. In
   `apps/storefront/src/components/booking/booking-flow.tsx` a parsed refusal sets `refusal`
   beside `error`; the review shows a `secondary` "Load the changes" Button under the Alert
@@ -194,6 +204,25 @@ and the late yes by phone (2026-12-14).
 
 ## Verified
 
+Specs on their own departures (2026-12-19, `4beb5d4`):
+
+- Session start: `pnpm audit --prod` showed the same 7 deferred entries; nothing new.
+- `pnpm lint`, `pnpm format:check` exit 0; a strict `tsc --noEmit` over the three specs exit 0;
+  `TURBO_FORCE=true pnpm typecheck` 34/34, `… test` 31/31 (1862 passed, 107 skipped, 0
+  failed), `… build` 19/19.
+- The old specs with trinidad-heritage-trail's `leadTimeDays` at 100 (the seed's departures
+  past the lead time, as from 2027-02-12): `storefront-packages` failed (no Departure select)
+  and `storefront-telemetry`'s Booking form test timed out on option `nth(1)`. The new specs:
+  9/9 on a fresh stack with the lead time at 2, and 9/9 again at 100; it is back to 2.
+- The three with `storefront-booking-refusals`, `display-currencies` and `payment-schedule`
+  (`--project=default`, fresh stack): 14/14; afterwards the package holds only the seed's two
+  departures.
+- Not run: the full `pnpm e2e` (about 2 h; only these three spec files changed) and the live
+  integration tests (no API or package code changed). Nothing visual was built, so no
+  browser check at 390/1024/1280.
+- The owner's dev stack was restarted with the Task 0 settings (`setsid nohup … &`):
+  `/health/ready`, `/en`, `/login` answer 200.
+
 Load the changes (2026-12-18, `a2bda9c`…`f922a61`):
 
 - Session start: `pnpm audit --prod` listed 9: the 7 deferred plus vite GHSA-p4f5-76q4-ffq7
@@ -364,10 +393,14 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
   `depositEligible` needs more than 60 days to departure (`floor`, the manifest's
   `minDaysBeforeDeparture`), and the seed's 2027-02-13 departure crossed it on 2026-12-14, so
   `display-currencies` and `payment-schedule` failed every run. Use `daysFromToday(150)`
-  (`e2e/fixtures.ts`). The seed's departures (2027-02-13, 2027-03-06) are still fixed dates:
-  `storefront-packages.spec.ts:230` and `travel-party.spec.ts:47` name 2027-02-13 and will need
-  the same once that date passes or its lead time closes. If display-currencies is killed
-  before its afterAll, its departure (150 days out) stays on the package: delete it by date.
+  (`e2e/fixtures.ts`). No spec books the seed's departures since `4beb5d4` (2026-12-19): a spec
+  that books owns a departure at its own `daysFromToday` offset and selects it by id. The
+  Booking form offers only departures past the package's `leadTimeDays` (the storefront's
+  `/book` page; the desk lists every departure), so raising trinidad-heritage-trail's lead time
+  to 100 on the dev DB reproduces "the seed's dates have passed" today (put it back to 2). If a
+  spec is killed before its afterAll, its departure stays on the package: delete it by date.
+  Still fixed: `storefront-builder.spec.ts:82` types arrival `2027-03-01` into an input with
+  `min={todayIso}`, so it likely fails from 2027-03-02 (not run in the future; not fixed).
 - **A status write after a read must be guarded** (2026-12-12, `c8fc338`): every reservation
   status write in `dispatch.service.ts` is now an `updateMany` on `{id, status: <read>}` that
   stops when `count` is 0 (`flagReservation`, `advanceIfFullyAccepted`). A plain `update`
@@ -611,8 +644,8 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
 
 0. Nothing is open since 2026-12-18 ("Load the changes" is built): the owner picks the next
    item; see readiness §4 and §5, and the status report's §4 (2026-12-19): condense this
-   handoff and readiness §1, re-date the e2e specs that name the seed's 2027-02-13 departure,
-   the approved traveler email code (Q5, never built), Core Web Vitals on a production build.
+   handoff and readiness §1, the approved traveler email code (Q5, never built), Core Web
+   Vitals on a production build; and the builder spec's fixed 2027-03-01 arrival (Traps).
    Candidates once the outside answers come: the fiscal age (counsel; the
    owner then sets it on the desk, two Super Admins, no code); MINTUR's definitions; telling
    the worker by SMS once a provider exists. D24 waits for the server, and `API_REPLICAS=2`
@@ -972,3 +1005,6 @@ PII Tier 2, earlier the same day. All on 2026-12-15. PII Tier 2: `a3b4e79`…`b3
   not only `PriceChanged`; the form clears a withdrawn departure or stay instead of choosing a
   replacement, clears signatures under a changed statement, and the page reads the terms
   uncached so the first load already prices with the terms the API charges.
+- 2026-12-19 — the seed's fixed dates: each spec owns its departure (the established
+  `daysFromToday` pattern) rather than making the seed's departures relative to today, which
+  would add a new departure row on every re-seed of the dev DB.
