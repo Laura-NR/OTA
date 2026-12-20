@@ -1077,3 +1077,212 @@ amendments) and in each feature's `docs/schema-*.md` §7 or as-built section. Th
   the signatures under a changed statement; a changed consent text is a new box by itself) and
   goes to the step that asks for it, with a notice; it never picks a replacement departure or
   stay for the traveler. No API change, migration or dependency.
+
+The build's own decisions on `vereda` from 2026-11-20 to 2026-12-19 follow, moved verbatim from
+the branch handoff's Decisions section on 2026-12-20, when the handoff was condensed. The
+owner's decisions of the same dates are the entries above. Append new entries after these.
+
+- 2026-11-20 — Tier 3 without a migration: off-boarding and erasure ride on the worker
+  account's `deactivatedAt`/`anonymizedAt`, which the guard and worker codes already honour.
+- 2026-11-20 — the audit-action test checks actions, not keys: extracting metadata keys from
+  the source picked up values (`input`, `null`, constants).
+- 2026-11-20 — the e2e's erased supplier is a fixture rather than a forced scan.
+- 2026-11-21 — no workflow change for the `denied` push (no retry): the cause is on GHCR's
+  side and unproven; a retry would hide it. The owner re-runs the failed jobs.
+- 2026-11-21 — the three picks in the order schedule notes, W-Login's step, business terms
+  (smallest to largest; the last needed a doc first, approved B1a–B6a).
+- 2026-11-21 — business-term section schemas and the merge in `@ota/config`, not the domain
+  (which cannot import them); `terms` in `@ota/schemas` is loose and the API checks it exactly.
+- 2026-11-21 — a `POLICY_IN_USE` guard the doc did not list, so a desk edit cannot strand a
+  package's deposit or cancellation policy.
+- 2026-11-21 — business-term forms validate with the manifest's schemas in the browser
+  (`@ota/config/terms`) rather than desk-side rules; policy keys added/removed, not renamed;
+  builder options only from catalog keys; summaries in a fixed field order.
+- 2026-11-21 — the Thresholds tab's overflowing Spanish button left as is (outside the item),
+  flagged here.
+- 2026-11-22 — the memory check on a throwaway `ota-memcheck` project with the dev data rather
+  than the kept `ota-rehearsal`/`ota-b11` volumes, and without Caddy at first so no host port
+  was needed; Caddy joined (gate opened by a shell variable, `deploy/.env` untouched) only to
+  prove L2a.
+- 2026-11-22 — L1a/L2a as recommended (owner); see `docs/decision-log.md`.
+- 2026-11-22 — the busy page as one static trilingual page, brand-neutral, 503 only, no
+  auto-refresh; see `docs/decision-log.md`. Proven on a stub storefront rather than the full
+  production stack: the shedding itself was proven on the real stack (L2a); what changed is
+  only Caddy's answer.
+- 2026-11-22 — the owner's next pick, the unavailable page: a second static page rather than
+  the busy page's words; styles copied (an error page cannot load a stylesheet from the site
+  that is down); 502 only, main site only; no `lb_try_duration` (it would hold shed requests
+  too). See `docs/decision-log.md`.
+- 2026-11-23 — the owner's pick, the unavailable page on desk and `app.`: one snippet for the
+  three hosts (main site's block moved into it and re-proven); API-bound routes keep the empty
+  502 (only programs read them; the worker app reads only the status; a worker's data costs
+  money); `app.` matches the storefront's routes positively so the APK link gets the page. See
+  `docs/decision-log.md`.
+- 2026-11-27 — the owner's pick: cacheable public pages, a plan first (P1a–P8a approved), and
+  Batch 1 this session. Split so Batch 1 changes no freshness: per-visitor reads to the browser
+  now, the shared reads cached with the pages in Batch 2 (the flags spec expects "at once").
+- 2026-11-27 — `prePaint` lives in the domain beside the rules it mirrors and is inlined from its
+  own source, so there is one copy and tests prove it agrees; the header renders both links
+  and CSS picks, so React never re-renders the label from a mismatch.
+- 2026-11-27 — the session hint is written only after Better Auth's session read answers, and
+  lives 7 days like the session cookie's Cookies-page row; it decides nothing.
+- 2026-11-27 — the Booking form needed no price gate (its amounts are payable EUR); the custom
+  builder and event-request form roots are gated whole, since their prices are computed inline.
+- 2026-11-27 — the departures spec's failure was checked against the pre-Batch-1 code (stash,
+  dev hot reload, rerun: it failed too), rather than assumed unrelated.
+- 2026-11-27 — the full e2e's offline-kit failure was reproduced (1 in 5) and traced before
+  fixing: a read that creates the cache, not a flaky spec. Fixed the reader only; the worker's
+  `refreshKitPage` and `readOfflineKits`' has-then-open are recorded, not changed (an empty
+  cache, and the worker change would need a `SHELL_CACHE` bump).
+- 2026-11-27 — Batch 2 built the same day as Batch 1, as the session brief named it next.
+  Proved on `next build` + `next start` rather than `next dev`, which found the three routing
+  changes (global not-found, the locale not-found's metadata, the default-locale rewrite).
+- 2026-11-27 — the layout's reads fall back while the pages' reads throw (P7a's intent with the
+  layout's limits); Next's plain 500 for a page with no kept copy is flagged, not designed.
+- 2026-11-27 — the late-run `responsive` timeouts and the offline sign-out stall were rerun on a
+  fresh stack / alone and passed, so they were recorded rather than "fixed".
+- 2026-11-27 — the owner chose the branded 500. Built as `pages/500.tsx` because Next never uses
+  `global-error.tsx` for a failed server render (proved on `next start` before and after);
+  reused the reviewed `errors.server` strings rather than new copy.
+- 2026-11-28 — Batch 3 ran this session as the brief named it next. The build check checks a
+  real request, not only the build's listing (the listing missed the regression the plan
+  names); details in `docs/decision-log.md`. The rig used its own throwaway settings via
+  `--project-directory`, so the owner's `deploy/*.env` stayed unread.
+- 2026-11-28 — the owner's pick: bed-nights per traveler, from `Reservation.partySize` rather
+  than counting `ReservationTraveler` rows (a desk booking may have none yet); floored at 1.
+  Which bookings count and per-traveler nationalities flagged, not changed (outside the pick).
+- 2026-11-28 — the e2e fixture is created in 2001 and read with `?year=2001`, so the figure is
+  exact whatever the dev data holds, rather than a before/after delta.
+- 2026-11-29 — the owner's pick: the MINTUR booking scope, planned first
+  (`docs/regulatory-scope-plan.md`), S1a–S4a approved as recommended. The domain decides
+  everything and the API's `where` only narrows, so the fake-Prisma API test proves the rules
+  and a test records the narrowing query. A party list longer than the party is cut at
+  `partySize`, so the nationality counts always add up to Travelers (not in the plan; it
+  only matters for inconsistent data).
+- 2026-11-29 — the XLSX Nationalities sheet's count column relabelled "Travelers" (it would
+  have been wrong otherwise); the plan had said the labels stay.
+- 2026-11-29 — the owner's pick: the two small flagged fixes. Only `ota_currency` added to
+  Cookie settings; the other unlisted storage was flagged rather than added (not in the
+  pick, and its words would be new disclosure copy). The buttons wrap per button, following the
+  Terms tab, rather than changing `Button` for every form; the IP allowlist's button joined
+  because it overflowed the same tab. The e2e proof checks both Settings proposal tabs at
+  every DS 07 width, not only 390.
+- 2026-11-30 — the owner's pick: B12, planned first (`docs/document-storage-plan.md`), P1a–P5a
+  approved as recommended. The factory injects the global `OBJECT_STORAGE` rather than building
+  a second S3 client, and the refusal reuses `@ota/storage`'s own completeness test
+  (`isObjectStorageConfigured`) so the two cannot disagree. The backup copies the prefix to a
+  temporary folder and tars it (rclone cannot stream a tree into tar) and refuses to run without
+  `DOCUMENTS_REMOTE` (a failure must be loud, D17). The API image keeps its `DOCUMENTS_DIR`
+  default for `local` and the copy command. Proven on a throwaway rig and the built image rather
+  than the full production stack: Caddy and the web apps are untouched by B12.
+- 2026-12-02 — the owner chose to patch the six new advisories inside their ranges plus an
+  `engine.io-client>ws` override, ahead of the next item.
+- 2026-12-02 — the owner's pick: the shared rate-limit store, planned first
+  (`docs/rate-limit-store-plan.md`), R1a–R3a approved as recommended. The store sits behind
+  one atomic `hit`/`consume` per request; Better Auth's rule is reproduced in Lua on Redis's
+  clock rather than switched to the fixed window, so moving it to Redis changes no limit. Its
+  Redis client is created in `main.ts` (Better Auth comes before Nest) and closed by a provider
+  that `main.ts` hands it to, as Prisma is. `PEXPIRE … NX` was added beyond the plan so a key
+  can never outlive its window. No e2e: there is no screen; the proof is the live test and two
+  real API processes.
+- 2026-12-06 — the owner deferred the new `glob` advisory after the trace showed exceljs never
+  calls the affected code; the owner's pick was the readiness timeout alone.
+- 2026-12-06 — 1 s command timeout (the rate limiter's is 0.5 s, but a probe can wait longer
+  and still fit the 5 s healthcheck). `close()` catches `QUIT`'s timeout and disconnects, found
+  while proving the fix: without it the timeout would turn a 10 s forced exit into an early
+  exit 1 that skips the HTTP drain. The unit test uses a socket fake rather than the dev Redis,
+  so it runs in the default suite; the dev Redis pause is the live proof.
+- 2026-12-09 — the owner approved `docs/socket-fanout-plan.md` S1c–S4a as recommended and
+  deferred the `unzipper` advisory. The gateways accept only their own rooms/events from
+  other copies (not in the plan; cheap defence against a stray publish). The subscriber
+  uses ioredis's default reconnect and resubscribe, not the publisher's fail-fast options,
+  so it comes back on its own. No e2e: there is no screen, and e2e runs `local`; the proof is
+  the live test and two real APIs.
+- 2026-12-11 — the owner chose the keyboard scrolling. The same box failed the same rule on the
+  desk, so all four threads were fixed (said in the question the owner answered). Attributes in
+  place rather than a shared component; `role="region"` only where the box was not already a list.
+- 2026-12-11 — the job schedulers' check: every fault reproduced on the old code first (live
+  tests, then two real API processes from the previous build). Fixed in place in the five scan
+  schedulers rather than merging them into one class. The accept/decline guard was added
+  because the timeout's guard alone still let an answer overwrite it. Global concurrency over
+  a Postgres lock: the overlap comes only from the queue, and BullMQ frees a dead copy's slot.
+- 2026-12-11 — Cookie settings: the three new rows are essential (each is a function the
+  visitor uses or asks for, and the shell copy is fetched signed out); one shared constant per
+  name over hardcoded strings on the page; for the one name `sw.js` duplicates, an e2e check of
+  the browser's real caches over a unit test (the storefront has no unit tests). The privacy
+  paragraph was not touched (agency copy for counsel).
+- 2026-12-12 — the currency race: await the confirm's own response over polling the row,
+  because the API answers only after the PDFs, so a poll would let the test (and its
+  `afterAll` delete) run while documents are still being written. Reproduced with a
+  temporary `page.route` delay rather than a committed one, to keep the spec plain.
+  `payments.spec.ts:55` was flagged, not changed (outside the pick).
+- 2026-12-12 — the owner picked the guard on the booking's advance (over the two e2e
+  hardenings and S4). Reproduced live first (two `reservation.fully_accepted` rows for one
+  booking). Guarded on the status read, as `flagReservation` does, over a row lock: the write
+  only needs to know it still found DISPATCH_IN_PROGRESS. The desk-move case is a unit test with
+  the fake's read flipping the row, since a live one cannot place the desk's write in the gap.
+- 2026-12-12 — the owner picked the intermittent `scheduler-copies` crash test (over S4 and the
+  two e2e hardenings). It passed all 14 unforced runs this session, so the cause was named from
+  BullMQ 6.3.8's `stalledChecker` and `moveStalledJobsToWait-9.lua`, the skip measured with a
+  short-interval probe, and the failure reproduced by forcing the key before the freeing pass
+  (4 of 4 at 91.1 s, `runs` 0 at 75 s). Raised the test's wait to cover BullMQ's bound over
+  shortening `stalledInterval` through a new scheduler option: production keeps 30 s, and a
+  crashed daily scan taking 90 s instead of 60 s needs no product change.
+- 2026-12-13 — the owner picked the three test hardenings (over S4). Each reproduced first: the
+  payments spec passed with its confirm aborted, the shared-layout spec failed on a cold stack
+  at the package page, the BullMQ test left a queue a run (4 lasting keys). The payments spec reads the rows
+  after the confirm's answer, as `display-currencies` does, but with no `toPass` retry: the
+  Create payment link click already proved the page hydrated. The queue is obliterated from the
+  test (a `Queue` of its own, as `scheduler-copies`) over a new scheduler method, keeping
+  product code out of the pick. Old leftovers in the dev Redis were not deleted (asked).
+- 2026-12-13 — phone answers: one `recordAnswer` for the app's and the desk's answers (over a
+  second copy of the transaction), so the guards cannot drift; the `phoneAnswer` read from the
+  audit rows rather than a column (P2a, no migration); one dialog per surface so a live update
+  cannot close it mid-call; after a 409 the dialog stays and the surface re-reads on close, the
+  submit then an `unavailableReason`, not `disabled` (§C 2026-10-29). Only amber Ops Lite cards
+  get the button: red ones hold no open offer.
+- 2026-12-14 — late yes: kept the `dispatch_offers` row TIMEOUT and put the yes on the item and
+  its audit row (L1a) over rewriting or adding a ledger row, so reliability shows the missed
+  timer and no history is rewritten.
+- 2026-12-14 — late yes: reused the phone-answer route (L4a), so a dialog open across the
+  timer records the yes; the old e2e "times out while open → refused" became two tests (a yes
+  recorded late, a no refused) and the unit test of a yes after the timer became a no.
+- 2026-12-14 — late yes: reported the booking's return to dispatch with the existing T-Event
+  reason `redispatch` over a new taxonomy code; added `latePhoneYesRefusedSchema` so the
+  dialog can name the refusal.
+- 2026-12-14 — left `reassign`'s unguarded item write as it is and asked the owner, since
+  refusing a re-dispatch of an accepted service changes what the desk may do (Traps).
+- 2026-12-14 — left the two deposit specs failing and asked the owner over moving the seed's
+  departure dates, since the seed also feeds two specs that name 2027-02-13 and the dev data
+  (Traps).
+- 2026-12-14 — on the owner's answers: guarded `reassign` (refuse a held service, claim on the
+  state read) over leaving it; the deposit specs make their own dates over moving the seed.
+  The re-dispatch refusal carries a code (`redispatchRefusedSchema`) so the desk words it in
+  en/es/fr; the booking's transition is checked before any write, with the existing
+  transition error.
+- 2026-12-14 — S4 by the plan's R1a–R3a (owner): a Caddy cookie over WebSocket-only or routing
+  by address, the Caddyfile changed now, `API_REPLICAS` default 1.
+- 2026-12-15 — reproduced before building, on a two-copy rig rather than reasoning from
+  Caddy's docs; the plan's serial smoke check was replaced by a cookie check plus concurrent
+  desks once the serial one passed 20/20 against the bug. On the owner's answers: the cookie
+  rewritten to `SameSite=Lax`, its value left unkeyed, and the smoke script's silent stop fixed
+  in its own commit.
+- 2026-12-15 — PII Tier 2 as the owner's pick, planned in a doc and approved D1a–D6a before any
+  code. Built with one new read route (`/documents/retention`) rather than parsing the audit
+  trail in two desk pages; a supplier's erasure removes only papers rendered before it, and a
+  file only when all its rows are due, both found while writing the rule (regeneration reuses
+  file names). RECEIPT is classed fiscal and EMERGENCY_CONTACT a trip paper though neither is
+  generated today. The fiscal age counts from the end of the calendar year in UTC.
+- 2026-12-15 — booking refusals: one `error` name per refusal (the `DocumentsRetired`
+  shape), not a `BookingRefused` + `refusal` pair (the dispatch shape), so `PriceChanged`'s
+  readers stay unchanged; `currency` added to `PriceChanged` for a package whose currency moved.
+  Words ask for a reload; a state-keeping refresh is left as a follow-up.
+- 2026-12-18 — advisories: vite kept on the 8.3 line (8.3.8) rather than 8.4.4, which was three
+  days old; semver lifted with a `bullmq>semver` override rather than bullmq 6.3 → 6.7.
+- 2026-12-18 — "Load the changes" is one action for all seven refusals (each said "reload"),
+  not only `PriceChanged`; the form clears a withdrawn departure or stay instead of choosing a
+  replacement, clears signatures under a changed statement, and the page reads the terms
+  uncached so the first load already prices with the terms the API charges.
+- 2026-12-19 — the seed's fixed dates: each spec owns its departure (the established
+  `daysFromToday` pattern) rather than making the seed's departures relative to today, which
+  would add a new departure row on every re-seed of the dev DB.

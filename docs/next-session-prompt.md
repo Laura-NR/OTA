@@ -1,6 +1,6 @@
 # Next session prompt
 
-Prepared 2026-12-19, after a status review and re-dated e2e specs on `vereda`.
+Prepared 2026-12-20, after the handoff and readiness §1 were condensed on `vereda`.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -22,9 +22,10 @@ raw-SQL test fake or a migration, read docs/dev-traps.md. Open assumptions are i
 docs/known-limitations.md; settled decisions in docs/decision-log.md and the ADRs. If this brief
 asks for work the log already holds, say so and ask before redoing it.
 On 2026-12-19 a read-only review wrote docs/status-report-2026-12-19.md (it recommends a
-feature freeze in favour of launch readiness), and the e2e specs stopped depending on the seed's
-2027-02-13 departure (4beb5d4). Nothing is in progress: ask the owner for the next item (the
-handoff's Next, item 0, which lists the report's remaining candidates).
+feature freeze in favour of launch readiness). On 2026-12-20 the handoff was condensed to a
+snapshot: its traps, assumptions and decisions moved to dev-traps, known-limitations and the
+decision log, and its proposed AGENTS.md §C lines to docs/agents-md-proposals.md. Nothing is
+in progress: ask the owner for the next item (the handoff's Next, item 0).
 
 TASK 0 — The last session left the owner's dev stack running (started detached with
 RATE_LIMIT_MAX=100000 RATE_LIMIT_AUTH_MAX=100000
@@ -58,7 +59,8 @@ Finally, update this prompt only where the next session must act differently.
 
 STANDING RULES: AGENTS.md's Articles apply (converge on evidence and report Converged / Not
 converged; ask before a migration, a new dependency, a data change or spending money; Conventional
-Commits, named paths only; propose AGENTS.md §C lines in the handoff, never edit AGENTS.md).
+Commits, named paths only; propose AGENTS.md §C lines in docs/agents-md-proposals.md, never
+edit AGENTS.md).
 Placeholder/mock data until real data is published; the design team is not asked; the build
 resolves design gaps with existing tokens and records them in the ADRs. Keep dev and e2e on the
 mock analytics sink. Never print, read or rotate PASSPORT_ENCRYPTION_KEY. The owner's open

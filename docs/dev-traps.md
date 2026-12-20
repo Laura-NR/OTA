@@ -5,9 +5,303 @@ dev servers, Prisma, Expo and the deploy scripts. Each entry is dated, roughly n
 first.
 
 These entries come from the `vereda` branch's handoff, copied as they stood on 2026-11-20 when
-the branch was merged into `main`. They are notes, not instructions. If an entry contradicts the
+the branch was merged into `main`; the entries dated 2026-11-21 to 2026-12-18 (down to the
+"Still true from 2026-11-21" line) were moved from it on 2026-12-20, when the handoff was
+condensed. They are notes, not instructions. If an entry contradicts the
 code, the code wins; correct or delete the entry. The short rules every session needs are in
 `AGENTS.md` Section C; this file holds the detail.
+
+- **Killing processes from the agent's shell (2026-11-28 to 2026-12-15):** `pgrep -f` or
+  `pkill -f <pattern>`, a `for p in $(pgrep -f …); do kill $p` loop, or a cleanup script that
+  matches `ps` arguments kills the Bash call that names the pattern (exit 144; seen with
+  `"PORT=30"`, `"next dev"`, `'next/dist/bin/next'` and `next dev|turbo run dev`). List PIDs
+  from `ss -ltnpH` or `ps` in one call and kill them in another. `kill -INT <turbo pid>` stops
+  the dev stack in about 1 s.
+- **`pnpm update <name>@<range>` ignores the range for a transitive-only package**
+  (2026-12-18): `pnpm update -r 'vite@~8.3.8'` still took vite to the newest 8.x (8.4.4, three
+  days old, with a new rolldown). Pin by adding a temporary `overrides` entry, `pnpm install`,
+  then remove it and `pnpm install` again: the lockfile keeps the pinned version while it
+  satisfies every range. A package that pins its dependency exactly (bullmq → semver 7.8.5)
+  needs a lasting `<parent>>dep` override.
+- **Next's route announcer speaks after `router.refresh()`** (2026-12-18): it is a
+  `role="alert"` outside `<main>` that takes the page's h1 as text after a refresh, so
+  `page.getByRole('alert').filter({ hasText: /\S/ })` matches it once a spec refreshes. Scope
+  e2e alert and status locators to `page.locator('main')`.
+- **Regenerated documents share file names** (2026-12-15): `generate` writes
+  `<bookingCode>/<type>-<n>.pdf` and adds rows each time, so older rows point at the newest
+  file. Deleting a file because one row is due can remove a newer row's file: decide per file
+  name (`planBookingDocumentPurge`), never per row. Erasure's "rendered before" rule exists for
+  the same reason: without it, a voucher the desk regenerates after a supplier's erasure would
+  be deleted again every morning.
+- **Playwright will not click an `aria-disabled` button** (2026-12-15): `unavailableReason`
+  buttons fail actionability ("waiting for element to be … enabled") and the test times out.
+  To prove a refused action sends nothing, `click({ force: true })` and watch the requests.
+- **Thresholds live at `/settings?tab=thresholds`**: plain `/settings` opens Users & roles, so
+  a threshold row is not on the page.
+- **`fakeOperatingSettings()` gives the real defaults**: the new fiscal age is `null`, so a
+  hand-built `DocumentRetentionService` in a test deletes nothing fiscal unless the test passes
+  `{ fiscalDocumentRetentionYears }`. `RetentionService` gained an eighth constructor argument;
+  `retention.integration.test.ts` and `src/cli/retention-scan.ts` build it by hand.
+- **Polls in series never show the two-copy bug** (2026-12-15): with `reverse_proxy
+  api:3001` and two copies, 20 handshake-then-poll pairs in a row all passed, because Caddy
+  reuses one keep-alive connection and so one copy. Only concurrent desks open more upstream
+  connections, which Docker DNS spreads; 8 at once lost 0–21 of 40. A routing check must be
+  concurrent, and the cookie check is the deterministic one.
+- **The gateway reads the session from the engine's handshake request**, not from the
+  namespace CONNECT. A Node `socket.io-client` probe must have the cookie in the jar before
+  `io()` sends it: patch `CookieJar.prototype.addCookies` (engine.io-client
+  `build/cjs/globals.node.js`) first. Seeding afterwards gives "io server disconnect".
+- **`deploy/smoke.sh` cannot be re-run within about a minute**: Better Auth answers the second
+  magic-link request 429. Since `200c3f1` the script reports it and exits 1; before that it
+  stopped silently. To repeat one section, cut it out of the script with its helpers (as
+  the S4 proof did) rather than re-running the whole script.
+- **The S4 rig** (`ota-rig-s4`, removed): images `ota-rig/{api,desk,storefront}:s4` from
+  `build-images.sh` (≈20 min cold), a scratch `--project-directory` with its own `.env`/
+  `api.env`, the dev Mailpit and MinIO through `host.docker.internal`, `SITE_GATE=open`,
+  `run --rm migrate`, then a magic link and `bootstrap-super-admins.js` for a desk user. The
+  desk's magic-link verify answers the session JSON in a browser (no redirect): go on to
+  `/dashboard` yourself. `docker exec -e S ota-rig-s4-api-<n> node -e "fetch(…)"` writes
+  through a chosen copy. `down -v` also removes the shared `ota_edge` network.
+- **A re-dispatch used to overwrite an accepted service** (fixed 2026-12-14, `2c37b85`):
+  `reassign` wrote the item with a plain `update` and only then asserted the booking's
+  transition, so a stale re-dispatch cleared the worker and left the booking in assembly.
+  The unit fake's `findUnique` returns the stored object itself, so a field read after a
+  guarded `updateMany` on it shows the new value: snapshot what you read (`const read =
+  { ...item }`) before the write, as `reassign` now does for its timer. In the live race of
+  a late yes against a re-dispatch, the late yes loses a fair start (it reads eligibility and
+  the calendar first): the test holds the re-dispatch back 0–32 ms so both sides win.
+- **The phone-answer e2e codes are E2EPHN01–08** (2026-12-14): 05–08 are the late-yes tests;
+  the browser checks used 09–11 as scratch fixtures, so a new scratch check should use 12 or
+  above. On Ops Lite only the first red card is open; a script must measure that card or open
+  the others' toggles first.
+- **A spec that needs a deposit must date its booking from today** (2026-12-14, `16a5a23`):
+  `depositEligible` needs more than 60 days to departure (`floor`, the manifest's
+  `minDaysBeforeDeparture`), and the seed's 2027-02-13 departure crossed it on 2026-12-14, so
+  `display-currencies` and `payment-schedule` failed every run. Use `daysFromToday(150)`
+  (`e2e/fixtures.ts`). No spec books the seed's departures since `4beb5d4` (2026-12-19): a spec
+  that books owns a departure at its own `daysFromToday` offset and selects it by id. The
+  Booking form offers only departures past the package's `leadTimeDays` (the storefront's
+  `/book` page; the desk lists every departure), so raising trinidad-heritage-trail's lead time
+  to 100 on the dev DB reproduces "the seed's dates have passed" today (put it back to 2). If a
+  spec is killed before its afterAll, its departure stays on the package: delete it by date.
+  Still fixed: `storefront-builder.spec.ts:82` types arrival `2027-03-01` into an input with
+  `min={todayIso}`, so it likely fails from 2027-03-02 (not run in the future; not fixed).
+- **A status write after a read must be guarded** (2026-12-12, `c8fc338`): every reservation
+  status write in `dispatch.service.ts` is now an `updateMany` on `{id, status: <read>}` that
+  stops when `count` is 0 (`flagReservation`, `advanceIfFullyAccepted`). A plain `update`
+  after a `findUnique` races both a second API copy and the desk. The live race needs both
+  accepts to commit before either reads, so one round can miss it; it failed on the first run
+  at 20 rounds.
+- **A desk page's text proves nothing about a commit** (`display-currencies.spec.ts:163`,
+  fixed 2026-12-12, `44d7134`): from PENDING_PAYMENT `ReservationActions` shows a transition
+  button labelled exactly "CONFIRMED" (`reservation-actions.tsx`, `to.replaceAll`), so a
+  `getByText('CONFIRMED', { exact: true })` after Mark paid passes at once. Before a database
+  read, await the action's own response (`waitForRequest` in the retry, then
+  `request.response()`). Reproduce such a race with a `page.route` that holds the request
+  (4 s failed the old spec every time). Same false signal, no read after it:
+  `payments.spec.ts:55` (fixed 2026-12-13, `75dbcc1`: it passed with the confirm aborted)
+  and `payment-schedule.spec.ts:130` (followed by a post-commit wait, so safe). The
+  `docs/dev-traps.md` 2026-11-11 hint about this spec is answered by this line.
+- **A BullMQ worker that starts in its constructor eats jobs** (2026-12-11): Nest registers the
+  handler later, in `onModuleInit`, and the old `if (this.handler)` guard completed the job
+  without running it, so nothing was logged. Keep `autorun: false` plus `startWorker`.
+- **`job.remove()` throws when a worker holds the job; `queue.remove(id)` returns 0** instead
+  (2026-12-11). A re-used job id is also ignored while the old job is still running.
+- **A one-slot queue waits out a dead copy**: BullMQ needs two effective 30 s passes to free an
+  abandoned job, and a pass skips when it finds the previous pass's `stalled-check` key still
+  set: another copy's (the crash test's dead copy, always its first pass) or, by a millisecond,
+  its own (4–12% of passes, 2026-12-12). The crash test takes ~61 s, ~91 s when the freeing pass
+  skips; a shorter wait looks like a stuck queue. To prove such timing, force the key with a
+  `redis.set(... 'PX', ...)` just before the pass (probe kept out of the repo) rather than
+  waiting for the race; a probe that awaits a Redis call inside `moveStalledJobsToWait` delays
+  the next pass and hides the skip.
+- **Chromium hides a missing Tab stop** (2026-12-11): it makes a scrolling box with nothing
+  focusable inside a Tab stop by itself, so a keyboard e2e alone passes without the fix. Assert
+  axe's `scrollable-region-focusable` too, with enough content to overflow the box.
+- **A key press cuts a smooth scroll short** (2026-12-11): the trip page's and the booking
+  messages' threads open with a smooth scroll to the newest message; a probe that pressed
+  Shift+Tab during it saw the oldest ones. Wait for the thread to reach its end first.
+- **A new accessible name can break `getByLabel`** (2026-12-11): it matches substrings, so a region
+  named "Messages" would collide with the reply fields "Message(s)" in two specs.
+- **A desk socket from Node needs `Origin` and the cookie** (2026-12-09): the gateways refuse
+  an `Origin` outside `TRUSTED_ORIGINS`; `socket.io-client` sends both through
+  `extraHeaders` (polling and WebSocket). The magic link's verify answers `Set-Cookie` with
+  `redirect: 'manual'`; a staff session from it passes while the passkey rule is off.
+- **A fake Redis must answer the whole ioredis 6 handshake** (2026-12-06): before the `INFO`
+  ready check it sends `HELLO` and two `CLIENT SETINFO`; leave any unanswered and the client
+  never becomes ready. Parse RESP (`*n`, then the name two lines on) and answer `+OK` by
+  default.
+- **A fake that drops stalled commands desyncs ioredis for good**: replies are matched in
+  order, so after a dropped `PING` every later `PONG` goes to an older, timed-out command and
+  the client looks down forever. Model `docker pause` by holding the bytes and answering them
+  in order on resume (`FakeRedis` in `apps/api/test/redis-health.test.ts`).
+- **The restarted dev stack dies with the agent's session** (2026-12-09): a `nohup pnpm dev &`
+  from the agent's shell was gone by the next session. Start it with `setsid nohup pnpm dev
+  … < /dev/null &`. After a reboot the dev containers stay stopped (2026-12-07): the API then
+  exits on `ECONNREFUSED 6379` while the web apps answer, so run `docker compose up -d` first
+  and check `/health/ready`, not only the ports.
+- **`node --watch` restarts the dev API on a source edit** (2026-12-06): editing
+  `apps/api/src` while the owner's stack ran gave port 3001 a new PID mid-shutdown; check
+  `ps` for the turbo parent, not only `ss`, before calling the stack stopped.
+- **Dev on `DOCUMENT_STORAGE=s3` cannot serve PDFs rendered to the folder** (2026-11-30): the
+  seeded DEMO0001's documents live in `apps/api/.documents`, so its downloads fail and
+  `storefront-offline.spec.ts`'s saved-trip test fails on S3 until the copy tool has run
+  (`S3_*=… node dist/cli/documents-to-object-storage.js` from apps/api). Rows are unchanged
+  either way; this is the plan's "a missing file is a server error".
+- **`ota/backup:local` holds the script of its build** (2026-11-30): the B12 script change only
+  reaches a rehearsal after `docker build -f deploy/docker/backup.Dockerfile`; the rig used its
+  own tag and removed it. The same for `ota/api:local` (built 2026-11-22, before B12).
+- **The rig's `edge` network is named `ota_edge` for every project** (`compose.prod.yml`
+  `name:`), so two rigs, or a rig and a rehearsal, share it; `down` of either removes it.
+- **A `node` probe in the API container resolves from its own folder**: copy it to `/tmp` and
+  load modules with `require('module').createRequire('/app/apps/api/package.json')` and
+  absolute `dist` paths (`/app` is not writable by `node`).
+- **The live tests are 24 files now** (`test/rate-limit.integration.test.ts`, 2026-12-02, needs
+  `REDIS_URL`; `test/document-storage.integration.test.ts` defaults to the dev MinIO
+  (`docker-compose.yml` credentials) unless `S3_*` name another); both need
+  `docker compose up -d`.
+- **`docker pause` on the dev Redis hangs `/health/ready`, and any command waiting on it**
+  (2026-12-02): a probe that pauses Redis must unpause it in a separate call, not after a
+  `curl` to readiness in the same command (that `curl` waited over a minute).
+- **`storefront-shared-layout.spec.ts:57` failed on a cold dev server** (2026-11-29): the first
+  request to a page `next dev` has not compiled streams its metadata (`<!--$?--><template
+  id="B:0">`, the `<title>` sent later), the second has it inline. The test compares the
+  signed-in fetch (first) with the anonymous one (second), so on a fresh stack it fails
+  whoever is signed in (seen on `/en/packages/trinidad-heritage-trail`; three `curl`s without a
+  session: pending 1, 0, 0). Fixed 2026-12-13 (`113532f`): a throwaway GET of each path first;
+  it passed on two cold stacks. A new comparison of two fetches on `next dev` needs the same.
+- **The restarted dev stack was stopped by a SIGINT** (2026-12-13, 17:53): the sender was the
+  phone-answers session (`ota-75`), which took that stack for the webServer its own
+  single-spec e2e had left behind and sent SIGINT to its turbo. Two sessions shared the tree
+  and ports 3000–3003 that afternoon. Start the owner's stack with `setsid nohup pnpm dev >
+  <log> 2>&1 < /dev/null & disown` (with the Task 0 variables) so it has its own session,
+  check the three URLs, and before stopping a stack check who started it (`ps -o etime,ppid`
+  up the chain, `git log` for commits you did not make, `ListAgents`) as well as
+  `git status`.
+- **Phone answers** (2026-12-13): the booking's audit trail (`GET /reservations/:id/audit`)
+  lists only `entityType: 'Reservation'` rows, so a service's `dispatch.*` rows never show
+  there; the plan's "timeline" line was corrected to the Services row. `workerAnswerOutcome`
+  already exists in `@ota/domain` (the app's HTTP classifier, `worker/answers.ts`), hence
+  `offerAnswerDecision`. A dialog rendered inside a board row unmounts when a live update
+  changes the row: keep one dialog per surface with a target (as `RedispatchPanel`). In the
+  live race the timer's path is shorter than the desk's, so the desk never won until the
+  timer started 8 ms late on alternate rounds.
+- **Nothing type-checks `e2e/`** (2026-12-13): `pnpm typecheck` is per workspace and the specs
+  are in none; Playwright only transpiles them and `eslint .` lints them. A wrong Prisma
+  `select` in a spec shows only when it runs. One-off check: `pnpm exec tsc --noEmit --strict
+  --target es2022 --module esnext --moduleResolution bundler --skipLibCheck e2e/<spec>.ts`
+  (the only errors left are `process`, since no Node types are loaded).
+- **The DS 07 spec does not check the desk below 768** (2026-11-29): its desk test skips
+  there, so a desk page that scrolls sideways on a phone passes the suite; only Ops Lite and
+  Settings' two proposal tabs are checked from 320. `@ota/ui`'s `Button` is `whitespace-nowrap`
+  with a fixed `h-10`, so a long es/fr label never wraps by itself: measure a new desk form
+  at 390 in Spanish and French (the scratch probe signed in through Mailpit as the e2e does).
+- **The machine suspends during a long e2e** (2026-11-29): the full run paused for about 13 h
+  between tests (`journalctl -b | grep -i suspend` showed the resume). A paused run looks
+  wedged, but its test durations are normal and the log grows again after the wake. Check
+  `journalctl` before killing a "stalled" run. A test-fixture fake in an API test (for
+  example `reports.e2e.test.ts`) feeds every service that reads the same model, so a new
+  selected field must be added to every fake that serves it, or the route answers 500.
+- **The build's route table is not evidence of caching** (2026-11-28): with a `cookies()` read
+  in the layout, and even with `export const dynamic = 'force-dynamic'`, `next build` still
+  printed the page as ●. `.next/prerender-manifest.json` `dynamicRoutes` dropped the
+  force-dynamic page; only a request to `next start` showed the layout read (500,
+  `DYNAMIC_SERVER_USAGE`). The build check does both.
+- **`next start` writes kept pages into `.next/server/route-cache`** (Next 15.5): a build that is
+  started once and then copied or imaged ships them. The check deletes what it wrote; a manual
+  `next start` probe of a build leaves them, and the next probe then sees `STALE` copies.
+- **Running a rig without the owner's settings:** `docker compose -p <name> --project-directory
+  <scratch> -f deploy/compose.prod.yml -f <scratch>/override.yml` resolves `api.env`, `.env`,
+  `./caddy`, `./postgres` and `./worker-app` against the scratch folder, so `deploy/.env` and
+  `deploy/api.env` are neither read nor used (symlink `caddy` and `postgres`; make
+  `worker-app` a real empty folder, as `deploy/worker-app` does not exist here). Check with
+  `config --format json` listing only key names. Node's loader trusts Caddy's local CA via
+  `docker cp <caddy>:/data/caddy/pki/authorities/local/root.crt` and `NODE_EXTRA_CA_CERTS`.
+- **A `NEXT_LOCALE=en` cookie redirects unprefixed Spanish paths** (307 to `/en/…`), so a
+  same-bytes comparison with that cookie compares a redirect with a page.
+- **`memory.peak` is since the container started**, not per run; read per-run figures from
+  the sampled `docker stats`.
+- **`next dev` cannot show whether a page is cached** (2026-11-27): it renders every request.
+  Prove caching with `next build` (● vs ƒ) *and* `next start` (`x-nextjs-cache: MISS` then
+  `HIT`): all 18 pages built as ● and still failed at runtime until the fixes below.
+- **A build-time prerender names a dynamic read; runtime only says `DYNAMIC_SERVER_USAGE`**:
+  temporarily return `[{ locale: 'en' }]` from one page's `generateStaticParams` and build; the
+  log then has "Static generation failed due to dynamic usage on /en/about, reason: headers"
+  with a stack (here next-intl's `get requestLocale`).
+- **A root `app/not-found.tsx` is rendered into every page** and any next-intl call there
+  without a locale reads headers. Keep the unmatched 404 in `app/global-not-found.tsx`.
+- **A `not-found.tsx` gets no params**: no `generateMetadata` with next-intl there, or a
+  cached page's `notFound()` answers 500 ("Page changed from static to dynamic at runtime").
+- **Next 15.5 matches the pre-rewrite path after a middleware rewrite** (`app-page.js` reads
+  `req.url`; only config rewrites are re-applied in `prepare()`), so a page reached by
+  next-intl's rewrite is never served from the cache. Hence the `next.config.ts` rewrite.
+- **Shared reads now sit in the dev server's data cache for 60 s**: a spec that writes a
+  setting, term, advisory, release or rate and reads the storefront must reload inside
+  `toPass` for up to 90 s and raise its test timeout (see `business-terms`, `feature-flags`,
+  `advisories`, `worker-app-distribution`). A warm-up `curl` of a page counts as a visit.
+- **A failed server render never reaches `app/global-error.tsx`**: Next serves the
+  pages-router `/500` (then its own `_error`). Hence `src/pages/500.tsx`. Its `pages/`
+  directory makes `usePathname`/`useSearchParams` from `next/navigation` nullable in Next's
+  types; `next build` (not `tsc`) is what fails on it.
+- **Reordering keyed sections animates their buttons** (`transition-colors`): the 500 page keys
+  sections by position and language, so a reorder after the path is read does not fade.
+- **A function exported from a `'use client'` module is a client reference on the server**:
+  `bannerAdvisories` lives in `lib/banner-advisories.ts` for that reason.
+- **`page.route` misses what a service worker fetches** (2026-11-27): the storefront registers
+  `public/sw.js`, so in a context that already loaded a page, blocking `_next/static/chunks`
+  did not stop hydration. Create such contexts with `serviceWorkers: 'block'`
+  (`e2e/storefront-shared-layout.spec.ts`).
+- **The suite's default cookies are `domain: 'localhost'`** (`playwright.config.ts`
+  storageState): `addCookies` with `url:` makes a second, host-only cookie of the same name that
+  the browser lists after it, so `ota_currency=USD` lost to the default EUR. Override with
+  `domain: 'localhost', path: '/'`.
+- **`prePaint` is inlined from its source** (`prePaint.toString()`): keep it free of outer
+  references and of syntax a bundler rewrites into helpers (spread, destructuring, `for…of`,
+  `?.`, `??`); vitest's esbuild prints double quotes, so a test on its source must accept both.
+- **A traveler's saved display currency outranks the cookie** (C4a): `traveler@example.test`
+  holds EUR, so a currency spec on that account sees EUR whatever the cookie says.
+- **Two cache-wait specs failed on the 3-day-old dev server, before and after Batch 1**
+  (`storefront-packages.spec.ts:261` departures, `storefront-display.spec.ts:156` photo): the
+  departures one failed with the Batch 1 changes stashed too, so it is the stack, not the
+  change; the fresh-stack rerun is in that day's handoff Verified (git history).
+- **`caches.open` creates the cache it opens** (2026-11-27): `readOfflineKit` used it, so a trip
+  page whose kit card mounted just after sign-out (a click as the page hydrates; likelier now
+  the layout hydrates more) brought back the `ota-kit-v1` sign-out deleted. Read with
+  `caches.match(key, { cacheName })`. `readOfflineKits` still checks `caches.has` then opens (a
+  narrow race; it runs only offline and on the offline page), and `public/sw.js`
+  `refreshKitPage` opens the kit on every controlled HTML navigation, so an empty `ota-kit-v1`
+  can reappear after sign-out on the next full page load (no traveler data in it).
+- **A stub upstream that fails to start looks like a passing test** (2026-11-23): a Caddy stub
+  with `respond */x "body" 502` exits ("wrong argument count"; use `@own path */x` + `respond
+  @own …`), and Caddy then answers its own 502, which an error-page check reads as success.
+  After starting or restarting stubs, `docker ps --filter name=rig-` before probing.
+- **Caddy 2.11 reports a timed-out dial as 502, not 504** (2026-11-22): with `storefront`
+  pinned to an unroutable address, the dial gave up after 3 s and the client got 502. A 504
+  needs a response timeout, which this config does not set.
+- **A single-file bind mount keeps the old inode**: after editing `deploy/caddy/Caddyfile`,
+  recreate the Caddy container (`up -d --force-recreate caddy`, or `docker rm -f` on a rig),
+  then `grep` the file inside it; a reload reads the old file.
+- **Testing Caddy's error routes**: pin an upstream with `--add-host <name>:10.255.255.1` for a
+  dial timeout, run a container under the upstream's alias with `sleep` for "up but not
+  listening"; the trial gate's 401 comes before any error route.
+- **A wedged e2e run never times out** (2026-11-22): with the dev servers out of memory,
+  Playwright sat on one test for 17 h. Check the log's modification time against the clock
+  (`ls -l --time-style=+%H:%M`); if it stalled, Ctrl-C Playwright, kill 3000–3003 by PID and
+  rerun the failed specs and the projects that did not run on a fresh stack.
+- **The API's limiter 429s never reach its request log**: read `X-RateLimit-Remaining`.
+- **One load machine is one visitor** through Caddy: raise `RATE_LIMIT_MAX` for capacity runs,
+  or aim at `storefront:3000` inside the network with `--visitors`.
+- **A background `docker build` skews a load run**: check `uptime` first.
+- **`headers()` from `next/headers` stays outside `try`** in the storefront fetchers.
+- **Caddy's error route drops the site's headers**: each `handle_errors` imports `headers` and
+  sets the site's `X-Frame-Options` again; check a new error route's headers on an error, not
+  a normal request.
+- **Playwright's `request` context ignores `--host-resolver-rules`**; `*.localhost` resolves to
+  127.0.0.1 in Chromium, so a rig on a host port needs no mapping.
+- Still true from 2026-11-21: Playwright's `screenshot()` hydration warning; `jsonb` key
+  order; long e2e runs wedge the dev servers (rerun failures on a fresh stack);
+  `fakeOperatingSettings(overrides, tenant)`; read business terms through `tenantInForce()`/`getTerms()`; a live test's departure date
+  must be its own; Docker here uses the legacy builder.
 
 - **`prisma migrate dev` will not drop data without a terminal (2026-11-20):** in this
   non-interactive shell it stops at "You are about to drop the column … which still contains 1

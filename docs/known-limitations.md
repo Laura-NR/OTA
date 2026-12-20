@@ -9,6 +9,32 @@ the branch was merged into `main`. When an item is settled or built, delete it h
 the decision in `docs/decision-log.md` or an ADR. If an entry contradicts the code, the code
 wins. The owner's checklist is `docs/production-readiness.md`.
 
+- **From the branch handoff (moved 2026-12-20; 2026-11-29 to 2026-12-15):**
+  - **Redis:** anything that can publish on the production Redis can push an event of a
+    gateway's own kinds to desks (the same trust as BullMQ job data); the gateways refuse other
+    rooms and events. A half-open connection (the peer gone without a reset) is untested:
+    readiness answers 503 within about 1 s, but whether it reports up again before the OS gives
+    up on the dead socket depends on ioredis's keep-alive; a paused Redis recovers at once.
+    Shutdown on a stalled Redis still takes the 10 s forced exit (the BullMQ closes wait on
+    Redis); the health client's own close is bounded. Better Auth groups IPv6 addresses by /64
+    in its rate-limit keys (its own behaviour).
+  - **Two API copies (2026-12-15):** one smoke-section run right after the rig's first
+    scale-down to one copy failed once; it was not reproduced in 17 later runs (three
+    scale-downs, a `stop`, two `kill`s), Caddy logged no proxy error, and the cause is unknown.
+  - **Message threads (2026-12-11):** the keyboard scrolling was not tried in Safari or with a
+    screen reader (neither is here); the explicit `role="list"` is for Safari's dropped list
+    semantics, also untested. The proof that the fix matters beyond Chromium is axe's rule.
+  - **Cookie words (2026-11-29, 2026-12-11):** the `ota_currency` row's words are the agent's,
+    in the style of the other rows, and all cookie words are on counsel's list (readiness §4).
+    The tenant's privacy paragraph on cookies (`tenant/messages/en.json`, agency copy for
+    counsel) does not mention the currency cookie, the Compare selection or the offline caches.
+  - **Backups:** the off-site backup needs a second copy of the bucket's keys in `backup.env`;
+    on the server, keys limited to read/write on that bucket are the owner's choice at the
+    provider.
+  - **Tests:** `pnpm e2e` runs on `DOCUMENT_STORAGE=local` (the S3 path has its own live test);
+    the Socket.IO path's engine.io/ws versions are proven by the e2e socket specs only; D24 on
+    the 4 vCPU trial server is the real load test.
+
 - **Generated documents' retention (2026-12-15, `docs/pii-tier2-plan.md`):** the fiscal age
   is "not set", so no invoice or proof of transfer is deleted until counsel names it and two
   Super Admins set it; counting from the end of the calendar year (UTC) is the build's reading
