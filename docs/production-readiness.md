@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-18
+- **Updated:** 2026-12-20
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -10,59 +10,56 @@
 
 ## 1. Where things stand
 
-- **Built and tested:** the storefront (es/en/fr), the desk (back-office) and the API. That
-  covers packages, bookings, wire-transfer payments, documents, email, compliance, retention,
-  staff security, analytics and events (with room holds and photos), plus Ops Lite on the
-  phone. Since 2026-11-20 also the supplier side of retention (PII Tier 3): off-boarding a
-  supplier, their erasure 30 days later, and the deletion of old applications and imports.
-  Since 2026-11-21 the business terms (child bands and fees, deposit and cancellation
-  policies, proposal terms, builder rates, concierge, worker pay office, card surcharge,
-  emergency contacts) can be changed on the desk by two Super Admins, Settings › Business
-  terms, instead of a deploy; each section is a form checked as you type (2026-11-21).
-  Since 2026-11-28 the MINTUR report's bed-nights count every traveler in a booking (nights ×
-  party size), not one per booking. Since 2026-11-29 (your choices S1a–S4a,
-  `docs/regulatory-scope-plan.md`) it counts only confirmed trips, by the period they arrive
-  in and the nights spent in it, with travelers and nationalities per person. Since
-  2026-12-02 production counts the rate limits in Redis, shared by every API copy. Since
-  2026-12-06 the API's readiness check answers "not ready" within about a second when Redis
-  stops answering, instead of hanging. Since 2026-12-11 long message threads (the traveler's
-  trip page, the desk's booking and supplier messages, the Ops Lite inbox) scroll by keyboard;
-  not yet tried in Safari or with a screen reader. The same day, an offer's timeout that falls
-  due while the API restarts is no longer lost (before, the booking was never flagged), and a
-  supplier's answer sent at the moment the timer fires is either recorded or refused, never
-  half of each. Since 2026-12-12, when the last two services of a booking are accepted at
-  the same moment, the booking moves on to assembly once, and a change the desk makes to it at
-  that moment is no longer undone. Since 2026-12-13 the desk can record a worker's yes or no
-  taken on the phone ("Record answer…" beside each Call link; your choices P1a–P5a,
-  `docs/phone-answers-plan.md`), so a booking can reach assembly without the worker app.
-  Since 2026-12-14 it can also record a yes the worker gives after the offer's timer ran out
-  ("Record late yes…" on the red row; your choices L1a–L5a, `docs/late-phone-yes-plan.md`),
-  if the service has not started and the worker can still take it. Their record keeps the
-  missed timer. A re-dispatch sent from a page that went stale no longer takes a service away
-  from a worker who accepted it: it is refused and the page says so. Since 2026-12-15 a
-  second API copy is one setting (`API_REPLICAS`): Caddy keeps each desk's live updates on
-  the copy that opened them (your choices R1a–R3a, `docs/socket-polling-plan.md`). The same
-day (your choices D1a–D6a, `docs/pii-tier2-plan.md`), the daily retention scan deletes the
-vouchers and work orders of anonymized travelers and erased suppliers; invoices and proofs of
-transfer stay until you set the fiscal age counsel names (Settings › Thresholds, "Fiscal
-documents kept", two Super Admins), and nothing fiscal is deleted while it is not set.
-Also that day, when a booking request is refused because the price moved, the departure closed
-or filled, or a stay, an extra or the legal words changed meanwhile, the traveler reads why in
-their own language (es/en/fr), with the new total when the price moved. Since 2026-12-18 a
-"Load the changes" button under that message brings the form up to date without losing what
-the traveler typed, and takes them to the step to fix (your pick).
+- **Built and tested:** the storefront (es/en/fr), the desk (back-office) and the API:
+  packages, bookings, wire-transfer payments, documents, email, compliance, retention, staff
+  security, analytics, events (room holds, photos) and Ops Lite, the desk on a phone (`/lite`,
+  your choice over a separate admin app, 2026-11-14). Added since the 2026-11-20 merge, each
+  with your choices in the plan doc named:
+  - **Retention:** the supplier side (PII Tier 3: off-boarding, erasure 30 days later, old
+    applications and imports deleted), 2026-11-20. Generated documents (PII Tier 2, D1a–D6a,
+    `docs/pii-tier2-plan.md`), 2026-12-15: the daily scan deletes the vouchers and work orders
+    of anonymized travelers and erased suppliers; invoices and proofs of transfer stay until
+    you set the fiscal age counsel names (Settings › Thresholds, "Fiscal documents kept", two
+    Super Admins); nothing fiscal is deleted while it is unset.
+  - **Business terms on the desk** (Settings › Business terms, two Super Admins, checked as
+    you type), 2026-11-21: child bands and fees, deposit and cancellation policies, proposal
+    terms, builder rates, concierge, worker pay office, card surcharge, emergency contacts.
+  - **MINTUR report** (S1a–S4a, `docs/regulatory-scope-plan.md`), 2026-11-28/29: bed-nights
+    count every traveler (nights × party size); only confirmed trips count, by the period they
+    arrive in and the nights spent in it, with travelers and nationalities per person.
+  - **Dispatch without the worker app:** the desk records a worker's yes or no taken by phone
+    (P1a–P5a, `docs/phone-answers-plan.md`, 2026-12-13) and a yes given after the timer ran
+    out, if the service has not started and the worker can still take it (L1a–L5a,
+    `docs/late-phone-yes-plan.md`, 2026-12-14; their record keeps the missed timer).
+  - **Races closed** (2026-12-11 to 2026-12-14): an offer timing out while the API restarts is
+    no longer lost; an answer sent as the timer fires is recorded or refused, never half of
+    each; a booking whose last two services are accepted together moves on once, and a desk
+    change at that moment is kept; a re-dispatch from a stale page cannot take a service from
+    a worker who accepted it.
+  - **More than one API copy:** rate limits counted in Redis (2026-12-02); readiness answers
+    "not ready" within about a second when Redis stops answering (2026-12-06); live desk
+    updates reach every copy (2026-12-09), and a second copy is one setting, `API_REPLICAS`,
+    with Caddy keeping each desk on one copy (R1a–R3a, `docs/socket-polling-plan.md`,
+    2026-12-15). It stays 1 until D24.
+  - **Booking form refusals** (2026-12-15/18): when the price moved, the departure closed or
+    filled, or a stay, an extra or the legal words changed, the traveler reads why in es/en/fr
+    (with the new total), and "Load the changes" updates the form without losing what they
+    typed, then opens the step to fix.
+  - **Keyboard:** long message threads (trip page, desk booking and supplier messages, Ops Lite
+    inbox) scroll by keyboard, 2026-12-11; not yet tried in Safari or with a screen reader.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and
   their steps, the SOS, earnings and payouts, documents, vehicle changes, messages and
   updates. It has never run on a phone (§5, step 10).
 - **Built, rehearsed locally:** the deployment stack (A2: images, Compose, Caddy, backups, the
-  Release workflow). The first Release run (`v0.1.0`) built all four images on its second
-  attempt (2026-11-21, §5, step 9): `ghcr.io/laura-nr/ota/{api,storefront,desk,backup}:v0.1.0`
-  are published. Nothing is deployed until a server exists. On 2026-11-22 the stack was load-
-  and memory-tested locally (§4, "Measured"), with two fixes you approved.
-- **Not built:** the traveler and admin mobile apps, real legal texts and real data.
-- **Git:** the second pull request was merged on 2026-11-20 and `v0.1.0` tagged. `vereda` has
-  180 commits since, all pushed (the owner, 2026-12-19); none are merged into `main` yet.
-  A status review of 2026-12-19 is in `docs/status-report-2026-12-19.md`.
+  Release workflow). `v0.1.0` built all four images on the second attempt (2026-11-21, §5,
+  step 9): `ghcr.io/laura-nr/ota/{api,storefront,desk,backup}:v0.1.0` are published. Load and
+  memory were tested locally on 2026-11-22 (§4, "Measured"). Nothing is deployed until a server
+  exists.
+- **Not built:** the traveler mobile app, real legal texts and real data.
+- **Git:** the second pull request was merged and `v0.1.0` tagged on 2026-11-20. `vereda` has
+  over 180 commits since, none in `main`; you pushed it up to `1f38b25` on 2026-12-19 (later
+  local commits: `git log --oneline origin/vereda..vereda`). The 2026-12-19 status review is
+  `docs/status-report-2026-12-19.md`.
 
 ## 2. What the owner decided on 2026-11-08
 
@@ -167,6 +164,8 @@ the traveler typed, and takes them to the step to fix (your pick).
 - [ ] Real catalog, suppliers, packages, departures and tenant values (§5, steps 3 and 6).
 - [ ] Hosting, storage and transactional-email accounts, and a password manager (§5, step 5).
 - [ ] Review and merge the pull request (AGENTS.md Article 9 needs a named human reviewer).
+- [ ] Add, change or drop the proposed AGENTS.md Section C lines in
+  `docs/agents-md-proposals.md` (agents never edit AGENTS.md), best before the merge.
 
 ## 4. Still open from earlier sessions
 
