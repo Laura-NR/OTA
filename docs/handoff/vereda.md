@@ -1,10 +1,11 @@
-# Handoff — vereda — updated 2026-12-20 (handoff and readiness §1 condensed)
+# Handoff — vereda — updated 2026-12-20 (builder spec date: not a failure)
 
 ## Goal
 
 `vereda` carries the work since the 2026-11-20 merge into `main`. Nothing is in progress: the
-owner picks each item (readiness §4 and §5, the status report's §4). Today's pick, from the
-2026-12-19 status review: condense this handoff and readiness §1. Docs only.
+owner picks each item (readiness §4 and §5, the status report's §4). Earlier today: condense
+this handoff and readiness §1. Then the owner's pick: the builder spec's fixed arrival date. It
+did not reproduce as a failure (Verified), so no code changed; the docs were corrected.
 
 ## State
 
@@ -21,12 +22,23 @@ owner picks each item (readiness §4 and §5, the status report's §4). Today's 
   `docs/agents-md-proposals.md` (readiness §3 B lists it for the owner).
 - **Git:** `origin/vereda` is `1f38b25` (pushed by the owner, 2026-12-19); the later commits
   are local. Over 180 commits since the merge, none in `main`.
-- **Dev stack:** the owner's, running since 2026-12-19 14:51 (detached `pnpm dev`, PPID 1,
-  Task 0 settings), with Docker's four services up. Not restarted this session.
+- **Dev stack:** the owner's, restarted 2026-12-20 after the reproduction run (detached
+  `pnpm dev`, Task 0 settings), with Docker's four services up.
+- **Found, not built:** a custom request accepts an arrival in the past end to end. The
+  builder's date input has `min={todayIso}` but no `<form>`, so a typed past date goes through;
+  `createCustomRequestSchema` (`packages/schemas/src/proposal.ts`) and
+  `ProposalsService` never compare the start with today. Question for the owner (Next).
 
 ## Verified
 
-2026-12-20, docs only:
+2026-12-20, the builder spec date (Article 7, Gate 1):
+
+- With `fill('2026-12-01')` (an arrival already past) in place of `2027-03-01`,
+  `pnpm e2e --project=default e2e/storefront-builder.spec.ts` on a fresh stack: 1 passed
+  (54.2 s). The temporary edit was reverted (`git checkout`), the run's servers killed by PID.
+- `pnpm audit --prod`: the same 7 deferred entries, nothing new.
+
+2026-12-20 earlier, docs only:
 
 - `pnpm audit --prod`: the 7 deferred entries by GHSA id (deepmerge-ts, uuid, Expo's glob and
   minimatch, minimatch c859, glob c6wh, unzipper); nothing new.
@@ -54,14 +66,15 @@ first block holds the traps of 2026-11-21 to 2026-12-18. The ones the next sessi
   variables, then check `/health/ready`, `/en` and `/login`.
 - **A full `pnpm e2e` (about 2 h) stalls late** when the dev servers run out of memory (the
   desk's `next-server` reached about 10 GB): rerun the failed specs alone on a fresh stack.
-- **`e2e/storefront-builder.spec.ts:82` types a fixed arrival `2027-03-01`** into an input with
-  `min={todayIso}`, so it likely fails from 2027-03-02 (not fixed).
+- **The builder spec's fixed arrival is not a time bomb** (2026-12-20): a past date passes
+  (Verified). It becomes one if a past-arrival guard is built; make it `daysFromToday` then.
 
 ## Next
 
-0. The owner picks the next item. From the status report's §4: Core Web Vitals on a production
-   build; the approved traveler email code (Q5, never built; against the freeze); the builder
-   spec's fixed date (Traps). Once the outside answers come: the fiscal age (counsel; then the
+0. The owner decides whether to refuse a past arrival on a custom request (State, "Found");
+   if yes, a schema refine plus the builder's check, an API test, and the builder spec's date
+   made relative. Otherwise the owner picks: Core Web Vitals on a production build; the
+   approved traveler email code (Q5, never built; against the freeze). Once the outside answers come: the fiscal age (counsel; then the
    owner sets it on the desk, no code); MINTUR's definitions; telling the worker by SMS once a
    provider exists. D24 waits for the server; `API_REPLICAS=2` waits for D24.
 1. Re-run `pnpm audit --prod` each session; 7 entries are deferred (decision log).
@@ -78,3 +91,7 @@ first block holds the traps of 2026-11-21 to 2026-12-18. The ones the next sessi
   single-spec leftover servers, so that entry was dropped, and the four kill-by-pattern
   entries became one. The §C proposals got their own file over readiness §5, which they would
   have lengthened by about 140 lines.
+- 2026-12-20 — the builder spec's fixed date was left as is: the predicted failure did not
+  reproduce (a past arrival passes), so changing it would fix nothing (Article 7). The gap it
+  exposed, a past arrival accepted by the builder and the API, goes to the owner rather than
+  being fixed, since it changes what the API accepts during the freeze.
