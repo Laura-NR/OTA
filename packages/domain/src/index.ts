@@ -429,6 +429,7 @@ export {
   type GuidingChoice,
   type TripEstimate,
 } from './proposals/estimate';
+export { isPastArrival } from './proposals/request-dates';
 export {
   REQUEST_CHANGES,
   customRequestChanges,
