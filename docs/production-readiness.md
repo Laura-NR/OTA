@@ -1,6 +1,6 @@
 # Production readiness
 
-- **Updated:** 2026-12-20
+- **Updated:** 2026-12-22
 - **Reader:** the owner. This is the list of what stands between the platform and real bookings,
   what is still open from earlier sessions, and what only the owner can do, with steps.
 - **How to use it:** tick items as they close. The deployment detail is in
@@ -45,6 +45,8 @@
     filled, or a stay, an extra or the legal words changed, the traveler reads why in es/en/fr
     (with the new total), and "Load the changes" updates the form without losing what they
     typed, then opens the step to fix.
+  - **Custom trip dates** (2026-12-22): the builder and the API refuse an arrival before
+    today (Havana's calendar day), on a new request and on an edit.
   - **Keyboard:** long message threads (trip page, desk booking and supplier messages, Ops Lite
     inbox) scroll by keyboard, 2026-12-11; not yet tried in Safari or with a screen reader.
 - **Built, tested only in a browser:** the worker app (Android, Expo): sign-in, offers, jobs and

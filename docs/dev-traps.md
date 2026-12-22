@@ -84,10 +84,12 @@ code, the code wins; correct or delete the entry. The short rules every session 
   `/book` page; the desk lists every departure), so raising trinidad-heritage-trail's lead time
   to 100 on the dev DB reproduces "the seed's dates have passed" today (put it back to 2). If a
   spec is killed before its afterAll, its departure stays on the package: delete it by date.
-  `storefront-builder.spec.ts:82` still types a fixed arrival `2027-03-01`, but a past one
-  does not fail it (2026-12-20: the spec passed with `2026-12-01`): Playwright's `fill` ignores
-  the input's `min={todayIso}`, the builder has no `<form>` validation, and neither the custom
-  request schema nor accepting a proposal compares the arrival with today.
+  Since 2026-12-22 the custom request schema refuses an arrival before Havana's today
+  (`isPastArrival`, create and edit), so a test or spec that sends a request through it needs
+  a relative date (`storefront-builder`, `storefront-keep-building`, `feature-flags.e2e`,
+  `proposals.integration` use one). Playwright's `fill` ignores the input's `min`; the builder
+  checks the arrival itself. Accepting a proposal still does not compare the arrival with
+  today.
 - **A status write after a read must be guarded** (2026-12-12, `c8fc338`): every reservation
   status write in `dispatch.service.ts` is now an `updateMany` on `{id, status: <read>}` that
   stops when `count` is 0 (`flagReservation`, `advanceIfFullyAccepted`). A plain `update`

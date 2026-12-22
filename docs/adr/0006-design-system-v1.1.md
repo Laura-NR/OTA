@@ -2509,3 +2509,23 @@ tokens; no token, icon or dependency was added.
 - **Checked** at 390, 1024 and 1280 (screenshots and computed styles; see the handoff): the
   refusal, its action and the notice stay inside the form with no sideways scroll.
 
+
+## Amendment, 2026-12-22: an arrival before today in the Custom builder
+
+The owner's pick: the Custom builder accepted a typed arrival before today (the date input's
+`min` is not enforced without a form) and so did the API. No board draws the refusal, so the
+build used the DS 02 / T-Forms §00 field as it stands; no token, icon or dependency was added.
+
+- **The field** "Arrival in Cuba" is now an `@ota/ui` `Field`. A date before today shows its
+  error in place of the hint ("Flexible by a few days? …"): the alert icon and "Choose an
+  arrival from today onwards." (es "Elige una llegada a partir de hoy.", fr "Choisissez une
+  arrivée à partir d’aujourd’hui."), `role="alert"`, with `aria-invalid` and
+  `aria-describedby` on the input. The label does not turn red.
+- **Continue** stays disabled while the arrival is in the past, as it already was while the
+  route was incomplete (the builder's own pattern, not `unavailableReason`): the error above
+  says why.
+- **Today** is Havana's calendar day, for the input's `min`, the error and the API
+  (`isPastArrival`); an arrival on today is allowed.
+- **Checked** at 390, 1024 and 1280 in English, and at 390 in Spanish and French (screenshots
+  and computed styles): the error is 14 px / 20 px in `error-600`, the French line wraps under
+  the field at 390, and no page scrolls sideways.
