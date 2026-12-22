@@ -551,6 +551,7 @@
       "lede": "Primero las fechas: las temporadas cambian precios y disponibilidad. Después elige, en orden, las provincias donde quieres dormir.",
       "arrival": "Llegada a Cuba",
       "arrivalHint": "¿Fechas flexibles? Dínoslo en las notas.",
+      "arrivalPast": "Elige una llegada a partir de hoy.",
       "nights": "Noches en total",
       "returns": "Regreso el {date}",
       "nightFewer": "Una noche menos",

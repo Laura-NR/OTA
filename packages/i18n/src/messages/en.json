@@ -551,6 +551,7 @@
       "lede": "Dates first: seasons change prices and availability. Then pick the provinces you want to sleep in, in order.",
       "arrival": "Arrival in Cuba",
       "arrivalHint": "Flexible by a few days? Say so in the notes.",
+      "arrivalPast": "Choose an arrival from today onwards.",
       "nights": "Nights in total",
       "returns": "Returns {date}",
       "nightFewer": "One night fewer",

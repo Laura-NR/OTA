@@ -551,6 +551,7 @@
       "lede": "Les dates d'abord : les saisons changent les prix et les disponibilités. Choisissez ensuite, dans l'ordre, les provinces où vous dormirez.",
       "arrival": "Arrivée à Cuba",
       "arrivalHint": "Dates flexibles ? Dites-le dans les notes.",
+      "arrivalPast": "Choisissez une arrivée à partir d’aujourd’hui.",
       "nights": "Nuits au total",
       "returns": "Retour le {date}",
       "nightFewer": "Une nuit de moins",

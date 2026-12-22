@@ -1,3 +1,4 @@
+import { zonedCalendarDay } from '@ota/domain';
 import { DEFAULT_LOCALE } from '@ota/i18n';
 import { destinationsContentSchema, type ProposalDto } from '@ota/schemas';
 import { buttonClassName } from '@ota/ui';
@@ -102,7 +103,8 @@ export default async function CustomPage({
         ]
       : [];
   });
-  const todayIso = new Date().toISOString().slice(0, 10);
+  // Havana's day, the one the API's arrival rule uses (`isPastArrival`).
+  const todayIso = zonedCalendarDay(new Date()).toISOString().slice(0, 10);
   const isDay = (value: string | undefined): value is string =>
     typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
   // An event's dates and province, when they still make a valid start.

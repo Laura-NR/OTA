@@ -18,6 +18,7 @@ import {
   Button,
   Checkbox,
   Counter,
+  Field,
   Icon,
   Input,
   Label,
@@ -267,7 +268,9 @@ export function CustomBuilder({
       })
     : null;
 
-  const routeReady = Boolean(arrival) && route.length > 0 && diff === 0;
+  // The date input's `min` is not enforced on a typed date (there is no form).
+  const arrivalPast = Boolean(arrival) && arrival < todayIso;
+  const routeReady = Boolean(arrival) && !arrivalPast && route.length > 0 && diff === 0;
   const party = t('summary.party', { adults, children });
   const nightsLabel = t('route.stopNights', { count: nightsTotal });
 
@@ -451,17 +454,22 @@ export function CustomBuilder({
     <div className="flex flex-col gap-6">
       {stepHead(t('route.title'), t('route.lede'))}
       <div className={cn(card, 'grid gap-4 sm:grid-cols-2')}>
-        <div className="flex flex-col gap-1.5">
-          <Label htmlFor="build-arrival">{t('route.arrival')}</Label>
-          <Input
-            id="build-arrival"
-            type="date"
-            min={todayIso}
-            value={arrival}
-            onChange={(event) => setArrival(event.target.value)}
-          />
-          <p className="text-caption text-muted">{t('route.arrivalHint')}</p>
-        </div>
+        <Field
+          id="build-arrival"
+          label={t('route.arrival')}
+          hint={t('route.arrivalHint')}
+          error={arrivalPast ? t('route.arrivalPast') : undefined}
+        >
+          {(control) => (
+            <Input
+              {...control}
+              type="date"
+              min={todayIso}
+              value={arrival}
+              onChange={(event) => setArrival(event.target.value)}
+            />
+          )}
+        </Field>
         <div className="flex flex-col">
           <Counter
             label={t('route.nights')}
