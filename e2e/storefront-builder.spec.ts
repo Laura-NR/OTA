@@ -1,6 +1,7 @@
 import { PrismaClient } from '@ota/db';
 import { expect, test } from '@playwright/test';
 
+import { daysFromToday } from './fixtures';
 import { signIn } from './helpers';
 
 const STOREFRONT_URL = process.env.E2E_STOREFRONT_URL ?? 'http://localhost:3000';
@@ -79,12 +80,23 @@ test.describe('custom-trip proposals', () => {
         timeout: 2_000,
       });
     }).toPass();
-    await page.getByLabel('Arrival in Cuba').fill('2027-03-01');
+    // A typed arrival skips the input's `min`; the builder refuses it itself.
+    const arrival = page.getByLabel('Arrival in Cuba');
+    await arrival.fill(daysFromToday(-3).toISOString().slice(0, 10));
     await page.getByRole('button', { name: /^Sancti Spíritus/ }).click();
     for (let night = 10; night > 3; night -= 1) {
       await page.getByRole('button', { name: 'One night fewer', exact: true }).click();
     }
     await expect(page.getByText('Your route · 3 of 3 nights placed')).toBeVisible();
+    const pastError = page.getByRole('alert').filter({
+      hasText: 'Choose an arrival from today onwards.',
+    });
+    await expect(pastError).toBeVisible();
+    await expect(arrival).toHaveAttribute('aria-invalid', 'true');
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeDisabled();
+    await arrival.fill(daysFromToday(70).toISOString().slice(0, 10));
+    await expect(pastError).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Continue' })).toBeEnabled();
     await page.getByRole('button', { name: 'Nature & birding' }).click();
     await page.getByRole('button', { name: 'Continue' }).click();
 

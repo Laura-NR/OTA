@@ -1,6 +1,7 @@
 import { PrismaClient } from '@ota/db';
 import { expect, test } from '@playwright/test';
 
+import { daysFromToday } from './fixtures';
 import { signIn } from './helpers';
 
 const STOREFRONT_URL = process.env.E2E_STOREFRONT_URL ?? 'http://localhost:3000';
@@ -24,6 +25,10 @@ async function cleanup(): Promise<void> {
   await prisma.customRequest.delete({ where: { id: request.id } });
 }
 
+// Relative, because saving the edit refuses an arrival before today.
+const ARRIVAL = daysFromToday(100);
+const DEPARTURE = daysFromToday(103);
+
 /**
  * "Keep building the trip": the traveler reopens a request that is still
  * being priced, adds a night in the builder and saves it; the desk sees what
@@ -45,8 +50,8 @@ test.describe('keep building a submitted trip', () => {
         locale: 'en',
         notes: 'Birding first.',
         payload: {
-          startDate: '2027-04-01T00:00:00.000Z',
-          endDate: '2027-04-04T00:00:00.000Z',
+          startDate: ARRIVAL.toISOString(),
+          endDate: DEPARTURE.toISOString(),
           adults: 2,
           children: 0,
           inventoryItemIds: [],
@@ -86,7 +91,9 @@ test.describe('keep building a submitted trip', () => {
       page.getByRole('heading', { level: 1, name: 'Keep building the trip' }),
     ).toBeVisible();
     await expect(page.getByText(`Change request ${REFERENCE}.`)).toBeVisible();
-    await expect(page.getByLabel('Arrival in Cuba')).toHaveValue('2027-04-01');
+    await expect(page.getByLabel('Arrival in Cuba')).toHaveValue(
+      ARRIVAL.toISOString().slice(0, 10),
+    );
     await expect(page.getByText('Your route · 3 of 3 nights placed')).toBeVisible();
 
     // One more night, placed in Sancti Spíritus.
