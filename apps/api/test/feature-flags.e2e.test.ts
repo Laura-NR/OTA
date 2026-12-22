@@ -23,7 +23,13 @@ import {
 const RESERVATION_ID = '33333333-3333-4333-8333-333333333333';
 const ITEM_ID = '44444444-4444-4444-8444-444444444444';
 
+const PROPOSAL_ID = '55555555-5555-4555-8555-555555555555';
+
 const OFF = (flag: FeatureFlag) => ({ code: 'FEATURE_OFF', feature: flag });
+
+/** A calendar day `offset` days from today (UTC), as the builder sends it. */
+const dayFromToday = (offset: number) =>
+  new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10);
 
 /**
  * Runtime feature flags at the API (M9 D8b): `GET /tenant/config` serves the
@@ -130,7 +136,7 @@ describe('runtime feature flags (GET /tenant/config and the gated routes)', () =
   it('refuses a custom request and a custom itinerary while the builder is off', async () => {
     flags = { ...flags, customItineraryBuilder: false };
     role = 'TRAVELER';
-    const trip = { startDate: '2027-03-01', endDate: '2027-03-05' };
+    const trip = { startDate: dayFromToday(60), endDate: dayFromToday(64) };
 
     const requested = await request(app.getHttpServer())
       .post('/me/custom-requests')
@@ -152,6 +158,30 @@ describe('runtime feature flags (GET /tenant/config and the gated routes)', () =
       .post('/me/custom-requests')
       .send({ startDate: 'not a date' });
     expect(response.status).toBe(400);
+  });
+
+  // The gate answers 409 only to a body that passed validation, so 400 here
+  // is the arrival rule, not the switched-off builder.
+  it('refuses a custom request arriving before today, new or edited, with 400', async () => {
+    flags = { ...flags, customItineraryBuilder: false };
+    role = 'TRAVELER';
+    const past = { startDate: dayFromToday(-2), endDate: dayFromToday(3), adults: 2 };
+    const server = app.getHttpServer();
+
+    for (const response of [
+      await request(server).post('/me/custom-requests').send(past),
+      await request(server).put(`/me/proposals/${PROPOSAL_ID}/request`).send(past),
+    ]) {
+      expect(response.status).toBe(400);
+      expect(response.body.issues).toContainEqual(
+        expect.objectContaining({ path: 'startDate' }),
+      );
+    }
+
+    const tomorrow = { ...past, startDate: dayFromToday(1), endDate: dayFromToday(4) };
+    const accepted = await request(server).post('/me/custom-requests').send(tomorrow);
+    expect(accepted.status).toBe(409);
+    expect(accepted.body).toMatchObject(OFF('customItineraryBuilder'));
   });
 
   it("refuses a traveler's transfer link while the wire rail is off", async () => {

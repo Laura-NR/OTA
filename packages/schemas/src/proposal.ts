@@ -1,5 +1,6 @@
 import {
   GUIDING_CHOICES,
+  isPastArrival,
   MAX_ROUTE_STOPS,
   PROPOSAL_LINE_KINDS,
   REQUEST_CHANGES,
@@ -82,6 +83,10 @@ export const proposalRequestPayloadSchema = z
     guiding: guidingChoiceSchema.optional(),
     interpreter: z.boolean().optional(),
     stepFree: z.boolean().optional(),
+  })
+  .refine((payload) => !isPastArrival(payload.startDate, new Date()), {
+    message: 'startDate must be today or later (Havana time)',
+    path: ['startDate'],
   })
   .refine((payload) => payload.endDate >= payload.startDate, {
     message: 'endDate must be on or after startDate',

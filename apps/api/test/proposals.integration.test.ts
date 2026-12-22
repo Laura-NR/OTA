@@ -410,10 +410,13 @@ describe.skipIf(!runIntegration)('custom proposals (live Postgres)', () => {
     ).rejects.toThrow('Unknown stay style castle');
   });
 
+  // Relative, because the schema refuses an arrival before today.
+  const tripDay = (offset: number) =>
+    new Date(Date.now() + (160 + offset) * 86_400_000).toISOString().slice(0, 10);
   const keepBuilding = (overrides: Record<string, unknown> = {}) =>
     updateCustomRequestSchema.parse({
-      startDate: '2027-06-01',
-      endDate: '2027-06-05',
+      startDate: tripDay(0),
+      endDate: tripDay(4),
       adults: 2,
       children: 0,
       inventoryItemIds: [],
@@ -447,7 +450,7 @@ describe.skipIf(!runIntegration)('custom proposals (live Postgres)', () => {
       actor,
       request.id,
       keepBuilding({
-        endDate: '2027-06-08',
+        endDate: tripDay(7),
         route: [
           { province: 'CU07', nights: 4, stay: 'comfort' },
           { province: 'CU03', nights: 3, stay: 'comfort' },
@@ -459,7 +462,7 @@ describe.skipIf(!runIntegration)('custom proposals (live Postgres)', () => {
       'CU07',
       'CU03',
     ]);
-    expect(edited.request.payload.endDate).toBe('2027-06-08T00:00:00.000Z');
+    expect(edited.request.payload.endDate).toBe(`${tripDay(7)}T00:00:00.000Z`);
     expect(edited.request.notes).toBe('Add Havana at the end.');
     expect(edited.request.lastEdit?.changed).toEqual(['dates', 'route', 'notes']);
     expect(edited.request.updatedAt).not.toBe(opened.request.updatedAt);
@@ -469,7 +472,7 @@ describe.skipIf(!runIntegration)('custom proposals (live Postgres)', () => {
       actor,
       request.id,
       keepBuilding({
-        endDate: '2027-06-08',
+        endDate: tripDay(7),
         route: [
           { province: 'CU07', nights: 4, stay: 'comfort' },
           { province: 'CU03', nights: 3, stay: 'comfort' },
