@@ -1,6 +1,7 @@
 # Next session prompt
 
-Prepared 2026-12-20, after the handoff and readiness §1 were condensed on `vereda`.
+Prepared 2026-12-20, after the handoff and readiness §1 were condensed on `vereda`; last
+adjusted 2026-12-22.
 Paste the block below to start the next session. It holds only what starts a session; the
 state of the work is in `docs/production-readiness.md` and the branch's handoff, so do not
 copy their content here.
@@ -32,13 +33,14 @@ RATE_LIMIT_MAX=100000 RATE_LIMIT_AUTH_MAX=100000
 TELEMETRY_SINK_FILE=$PWD/.telemetry/e2e-events.jsonl). A machine restart since then stops it
 and Docker's services: check `ss -ltnp` for 3000–3003 and `docker compose ps` (start Docker's
 services with `docker compose up -d` if they are down). If the stack is running, stop it by signalling turbo
-(`@turbo/linux-64/bin/turbo run dev`) before any verify. First check that it is not a detached
+(`@turbo/linux-64/bin/turbo run dev`; find it with `pgrep -f '[t]urbo run dev'`, since a bare
+pattern also matches your own shell) before any verify. First check that it is not a detached
 `pnpm e2e` left by an ended session (docs/dev-traps.md, 2026-11-18), and that no other agent
 session in this checkout is using it (list them; the handoff's stop trap).
 
 TASK 1 — v0.1.0 is published (all four images). A later Release run that fails: ask for the
 job's log; the owner re-runs jobs on GitHub (no `gh` or token here); never move or reuse a
-tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-18) stay deferred
+tag. A page's own 404 is settled (leave as is). The deferred advisories (7 audit entries on 2026-12-22, ids in the handoff's Decisions) stay deferred
 (settled); re-run `pnpm audit --prod` and ask only about a new advisory.
 
 TASK 2 — Build what the owner approves: domain rules with unit tests, DTOs, routes in the
@@ -53,7 +55,7 @@ build`; kill any listener on 3000–3003 by PID and confirm the ports are free (
 lsof misses next-server), then delete apps/*/.next; `pnpm e2e` (seven projects); kill what it
 leaves on 3000–3003 by PID; never end the session while an e2e run is still going. Run the live tests: from apps/api, RUN_DB_INTEGRATION=1
 REDIS_URL=redis://localhost:6379 on the 25 `test/*.integration.test.ts` files (106/106 on
-2026-12-18). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
+2026-12-22). Check anything built in a browser at 390, 1024 and 1280 (screenshots and computed
 styles). Then restart the owner's dev stack with the settings in Task 0 and leave it running.
 Finally, update this prompt only where the next session must act differently.
 
